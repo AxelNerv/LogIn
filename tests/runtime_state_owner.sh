@@ -105,7 +105,7 @@ reload_stable_min_age_line="$(awk -v start="$sing_box_reload_line" 'NR > start &
   fail "service/lifecycle.uc must reload sing-box through service/state.uc"
 [ -n "$reload_stable_min_age_line" ] ||
   fail "service/lifecycle.uc must use the dedicated sing-box start stability window after sing-box reload"
-grep -Fq 'Reload verification failed after sing-box was reloaded; stopping logIn runtime' "$LIFECYCLE_UC" ||
+grep -Fq 'Reload verification failed after sing-box was reloaded and rollback failed; stopping logIn runtime' "$LIFECYCLE_UC" ||
   fail "service/lifecycle.uc must fail reload when sing-box does not stay stable"
 grep -Fq 'Reload runtime restart verification failed after logIn was started; rolling back DNS changes' "$LIFECYCLE_UC" ||
   fail "service/lifecycle.uc must fail full runtime restart when sing-box does not stay stable"
