@@ -108,7 +108,13 @@ function show_help() {
     print("    service_action_status   Get background service action status\n");
     print("    latency_test_async      Start a dashboard latency test in the background\n");
     print("    latency_test_status     Get background latency test status\n");
-    print("    blockcheck              Safely compare DPI strategies on this router\n");
+    print("    dpi_auto_start TARGET MODE   Compare (once, hour, watch) or switch new Discord TCP flows (auto)\n");
+    print("    dpi_auto_status              Show the latest DPI recommendation\n");
+    print("    dpi_long_start rtc2053 SEC   Isolated Discord stability check (300 or 600)\n");
+    print("    dpi_long_status              Show the stability check separately\n");
+    print("    dpi_long_stop                Cancel only the stability check\n");
+    print("    dpi_auto_stop                Cancel only the isolated comparison\n");
+    print("    blockcheck              Compare strategies with service restarts\n");
     print("      --recover             Restore a strategy left by an interrupted BlockCheck\n");
     print("    blockcheck_test_async   Test one DPI strategy in a detached worker\n");
     print("    blockcheck_test_status  Get detached BlockCheck status\n");
@@ -189,6 +195,12 @@ function command_spec(command) {
         service_action_status: [ "service/ui.uc", "service-action-status", 1 ],
         latency_test_async: [ "service/ui.uc", "latency-test-async", 4 ],
         latency_test_status: [ "service/ui.uc", "latency-test-status", 1 ],
+        dpi_auto_start: [ "diagnostics/dpi_autotune.lua", "start", 2, "lua" ],
+        dpi_auto_status: [ "diagnostics/dpi_autotune.lua", "status", 0, "lua" ],
+        dpi_long_start: [ "diagnostics/dpi_autotune.lua", "long_start", 2, "lua" ],
+        dpi_long_status: [ "diagnostics/dpi_autotune.lua", "long_status", 0, "lua" ],
+        dpi_long_stop: [ "diagnostics/dpi_autotune.lua", "long_stop", 0, "lua" ],
+        dpi_auto_stop: [ "diagnostics/dpi_autotune.lua", "stop", 0, "lua" ],
         blockcheck: [ "diagnostics/blockcheck.uc", "run", -1 ],
         blockcheck_test_async: [ "service/ui.uc", "blockcheck-test-async", 5 ],
         blockcheck_test_status: [ "service/ui.uc", "blockcheck-test-status", 1 ],
@@ -225,6 +237,13 @@ function run_spec(command, spec, user_args) {
     }
 
     let args = [ "ucode", "-L", LIB_DIR, "--", module, spec[1] ];
+    if (spec[3] == "lua") {
+        if (!file_readable("/usr/bin/lua")) {
+            print('{"running":false,"error":"missing_runtime"}\n');
+            return 0;
+        }
+        args = [ "/usr/bin/lua", module, spec[1] ];
+    }
     let count = int(spec[2] || 0);
     if (count < 0)
         count = length(user_args);

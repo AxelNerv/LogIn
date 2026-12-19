@@ -117,6 +117,14 @@ if grep -Rqs 'require("fs")' "$LOGHORIZON_LIB"; then
   require_package_dependency "ucode-mod-fs"
 fi
 
+for dep in kmod-nft-queue lua luci-lib-nixio luci-lib-jsonc; do
+  require_package_dependency "$dep"
+done
+grep -Fq './files/etc/init.d/loghorizon-dpi-auto' "$LOGHORIZON_MAKEFILE" ||
+  fail "loghorizon/Makefile must package loghorizon-dpi-auto"
+grep -Fq 'loghorizon/files/etc/init.d/loghorizon-dpi-auto' "$BUILD_SCRIPT" ||
+  fail "build.sh must package loghorizon-dpi-auto"
+
 if grep -Rqs 'loghorizon_dnsmasq_failsafe_restore_raw' \
   "$ROOT_DIR/loghorizon/files/usr/bin" \
   "$ROOT_DIR/loghorizon/files/usr/lib" \

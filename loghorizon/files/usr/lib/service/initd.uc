@@ -208,8 +208,14 @@ function acquire_runtime_dir_lock(lock_dir, owner_pid) {
         return false;
     }
 
-    if (pid_alive(first_line_value(lock_dir + "/pid")))
+    let existing_pid = trim(first_line_value(lock_dir + "/pid"));
+    if (pid_alive(existing_pid))
         return false;
+    if (existing_pid == "") {
+        let st = fs.stat(lock_dir);
+        if (st != null && int(clock()[0]) - int(st.mtime || 0) < 5)
+            return false;
+    }
 
     command_success_from_args([ "rm", "-f", lock_dir + "/pid" ]);
     if (!command_success_from_args([ "rmdir", lock_dir ]))
@@ -710,7 +716,16 @@ function reload_service(reason, owner_pid) {
     if (plan.action != "run")
         return 0;
 
-    let status = command_status(command_from_args([ "env", "LOGHORIZON_UI_ACTION_TRACKED=1", BIN_PATH, "reload", reason ]) + " >/dev/null 2>&1");
+    let run = command_capture(command_from_args([ "env", "LOGHORIZON_UI_ACTION_TRACKED=1", BIN_PATH, "reload", reason ]) + " 2>&1");
+    let status = run.status;
+    if (status != 0) {
+        let detail = trim(replace(as_string(run.output), /[\r\n]+/g, " | "));
+        if (detail != "") {
+            if (length(detail) > 400)
+                detail = substr(detail, 0, 400) + "...";
+            command_success_from_args([ "logger", "-t", "loghorizon", "[error] reload (" + as_string(reason) + ") failed (rc=" + status + "): " + detail ]);
+        }
+    }
     let finish = reload_finish_value(reason, plan.job_id, status);
     if (finish.sync)
         print("sync\n");

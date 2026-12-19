@@ -607,11 +607,11 @@ function tick_group(state, group, runtime) {
     }
 }
 
-function write_runtime_state(groups, states) {
-    let output = { updatedAt: now_seconds(), groups: {} };
+function runtime_state_groups_snapshot(groups, states) {
+    let out = {};
     for (let group in groups) {
         let state = object_or_empty(states[group.tag]);
-        output.groups[group.tag] = {
+        out[group.tag] = {
             section: group.section,
             displayName: group.displayName,
             healthUrls: group.health_urls,
@@ -625,6 +625,11 @@ function write_runtime_state(groups, states) {
             lastError: as_string(state.lastError)
         };
     }
+    return out;
+}
+
+function write_runtime_state(groups, states) {
+    let output = { updatedAt: now_seconds(), groups: runtime_state_groups_snapshot(groups, states) };
 
     let temporary = PRIORITY_STATE_FILE + ".tmp." + as_string(now_seconds());
     if (!write_json_file(temporary, output))
@@ -651,12 +656,24 @@ function worker() {
             log_message("ignoring unknown active selector member " + group.tag + " -> " + selected, "warn");
     }
 
+    let last_written_body = "";
+    let last_written_at = 0;
+
     while (true) {
         for (let group in groups)
             tick_group(states[group.tag], group);
-        if (!write_runtime_state(groups, states))
-            log_message("failed to write runtime state", "warn");
-        system("sleep 1");
+        let now = now_seconds();
+        let current_body = sprintf("%J", runtime_state_groups_snapshot(groups, states));
+        if (current_body != last_written_body || now - last_written_at >= 60) {
+            if (write_runtime_state(groups, states)) {
+                last_written_body = current_body;
+                last_written_at = now;
+            }
+            else {
+                log_message("failed to write runtime state", "warn");
+            }
+        }
+        sleep(1000);
     }
 }
 
@@ -674,7 +691,7 @@ function supervisor() {
         if (fs.stat(PRIORITY_RUN_FILE) == null)
             break;
         log_message("worker exited unexpectedly (status " + as_string(status) + "); restarting", "warn");
-        command_success_from_args([ "sleep", "2" ]);
+        sleep(2000);
     }
 
     remove_file(PRIORITY_WORKER_PID_FILE);

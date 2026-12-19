@@ -1554,10 +1554,38 @@ function remove_legacy_server_country_cache() {
 
 function remove_cache_path(path) {
     path = as_string(path);
-    if (index(path, "*") >= 0)
-        run("rm -f " + path);
-    else
+    let star = index(path, "*");
+    if (star < 0) {
         fs.unlink(path);
+        return;
+    }
+
+    let slash = rindex(path, "/");
+    if (slash < 0 || star < slash)
+        return;
+
+    let dir_path = slash == 0 ? "/" : substr(path, 0, slash);
+    let pattern = substr(path, slash + 1);
+    let rel_star = index(pattern, "*");
+    let prefix = substr(pattern, 0, rel_star);
+    let suffix = substr(pattern, rel_star + 1);
+    let dir = fs.opendir(dir_path);
+    if (!dir)
+        return;
+
+    let entry;
+    while ((entry = dir.read()) != null) {
+        if (entry == "." || entry == "..")
+            continue;
+        if (length(entry) < length(prefix) + length(suffix))
+            continue;
+        if (prefix != "" && substr(entry, 0, length(prefix)) != prefix)
+            continue;
+        if (suffix != "" && substr(entry, length(entry) - length(suffix)) != suffix)
+            continue;
+        fs.unlink((dir_path == "/" ? "" : dir_path) + "/" + entry);
+    }
+    dir.close();
 }
 
 function apply_operations(cursor, operations) {

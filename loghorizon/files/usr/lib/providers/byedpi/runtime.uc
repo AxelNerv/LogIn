@@ -204,9 +204,32 @@ function file_first_line(path) {
     return trim(newline >= 0 ? substr(data, 0, newline) : data);
 }
 
-function kill_pidfile_process(path, signal) {
+function pid_matches_expected(pid, expected_needle) {
+    expected_needle = as_string(expected_needle);
+    if (expected_needle == "")
+        return true;
+    let cmdline = fs.readfile("/proc/" + as_string(pid) + "/cmdline");
+    if (cmdline == null)
+        return true;
+    return index(replace(cmdline, /\x00/g, " "), expected_needle) >= 0;
+}
+
+function trim_log_file_if_large(logfile) {
+    logfile = as_string(logfile);
+    if (logfile == "")
+        return;
+    let st = fs.stat(logfile);
+    if (st == null || int(st.size || 0) <= 262144)
+        return;
+    let data = fs.readfile(logfile);
+    if (data == null || length(data) <= 32768)
+        return;
+    fs.writefile(logfile, substr(data, length(data) - 32768));
+}
+
+function kill_pidfile_process(path, signal, expected_needle) {
     let pid = file_first_line(path);
-    if (pid == "")
+    if (pid == "" || !pid_matches_expected(pid, expected_needle))
         return;
     if (signal == "9") {
         if (runtime_pid_running(pid))
@@ -233,16 +256,16 @@ function pidfiles_in_dir(path) {
 
 function stop_runtime() {
     for (let pidfile in pidfiles_in_dir(BYEDPI_PID_DIR))
-        kill_pidfile_process(pidfile, "");
+        kill_pidfile_process(pidfile, "", "supervisor");
     for (let pidfile in pidfiles_in_dir(BYEDPI_CHILD_PID_DIR))
-        kill_pidfile_process(pidfile, "");
+        kill_pidfile_process(pidfile, "", "ciadpi");
 
     command_success_from_args([ "sleep", "1" ]);
 
     for (let pidfile in pidfiles_in_dir(BYEDPI_PID_DIR))
-        kill_pidfile_process(pidfile, "9");
+        kill_pidfile_process(pidfile, "9", "supervisor");
     for (let pidfile in pidfiles_in_dir(BYEDPI_CHILD_PID_DIR))
-        kill_pidfile_process(pidfile, "9");
+        kill_pidfile_process(pidfile, "9", "ciadpi");
 
     command_success_from_args([ "rm", "-rf", BYEDPI_PID_DIR, BYEDPI_CHILD_PID_DIR, BYEDPI_LOG_DIR ]);
 }
@@ -256,17 +279,32 @@ function supervisor_command(port, raw_opt, child_pidfile) {
         command_from_args(args) + " & child=$!; echo $child > " + shell_quote(child_pidfile) + "; wait $child; rc=$?; rm -f " + shell_quote(child_pidfile) + "; exit $rc";
 }
 
-function supervisor(section, port, raw_opt, child_pidfile) {
+function supervisor(section, port, raw_opt, child_pidfile, logfile) {
+    let base_delay = int(BYEDPI_RESPAWN_DELAY || "5");
+    if (base_delay < 1)
+        base_delay = 5;
+    let delay = base_delay;
+    let max_delay = 30;
+
     while (true) {
+        trim_log_file_if_large(logfile);
         if (!provider_available()) {
-            print(command_output_from_args([ "date", "+%Y-%m-%d %H:%M:%S" ]), " Provider ", BYEDPI_BIN, " is not executable; retrying in ", BYEDPI_RESPAWN_DELAY, " seconds\n");
-            command_success_from_args([ "sleep", BYEDPI_RESPAWN_DELAY ]);
+            print(command_output_from_args([ "date", "+%Y-%m-%d %H:%M:%S" ]), " Provider ", BYEDPI_BIN, " is not executable; retrying in ", delay, " seconds\n");
+            sleep(delay * 1000);
+            if (delay < max_delay)
+                delay = delay * 2 > max_delay ? max_delay : delay * 2;
             continue;
         }
 
+        let started_at = int(clock()[0]);
         let rc = command_status("sh -c " + shell_quote(supervisor_command(port, raw_opt, child_pidfile)));
-        print(command_output_from_args([ "date", "+%Y-%m-%d %H:%M:%S" ]), " ciadpi for rule ", as_string(section), " exited with code ", rc, "; respawning in ", BYEDPI_RESPAWN_DELAY, " seconds\n");
-        command_success_from_args([ "sleep", BYEDPI_RESPAWN_DELAY ]);
+        let ran_for = int(clock()[0]) - started_at;
+        if (ran_for >= 30)
+            delay = base_delay;
+        print(command_output_from_args([ "date", "+%Y-%m-%d %H:%M:%S" ]), " ciadpi for rule ", as_string(section), " exited with code ", rc, "; respawning in ", delay, " seconds\n");
+        sleep(delay * 1000);
+        if (ran_for < 30 && delay < max_delay)
+            delay = delay * 2 > max_delay ? max_delay : delay * 2;
     }
 }
 
@@ -293,7 +331,8 @@ function start_rule(section, index_value) {
         name,
         "" + port,
         raw_opt,
-        child_pidfile
+        child_pidfile,
+        logfile
     ]) + " >>" + shell_quote(logfile) + " 2>&1 1000>&- & echo $!";
     let pid = trim(command_output("sh -c " + shell_quote(command)));
     if (pid == "" || !fs.writefile(pidfile, pid + "\n")) {
@@ -301,23 +340,41 @@ function start_rule(section, index_value) {
         exit(1);
     }
 
-    command_success_from_args([ "sleep", "1" ]);
-    if (!runtime_pid_running(pid)) {
-        log_message("ciadpi failed to start for rule '" + name + "'. Check " + logfile + ". Aborted.", "fatal");
-        exit(1);
+    let child_started = false;
+    for (let attempt = 0; attempt < 3; attempt++) {
+        sleep(500);
+        if (!runtime_pid_running(pid)) {
+            log_message("ciadpi failed to start for rule '" + name + "'. Check " + logfile + ". Aborted.", "fatal");
+            exit(1);
+        }
+
+        let child_pid = file_first_line(child_pidfile);
+        if (child_pid != "" && runtime_pid_running(child_pid)) {
+            child_started = true;
+            break;
+        }
     }
 
-    let child_pid = file_first_line(child_pidfile);
-    if (child_pid == "" || !runtime_pid_running(child_pid))
-        log_message("ciadpi supervisor started for rule '" + name + "', but ciadpi is not running yet. Check " + logfile + ".", "warn");
+    if (!child_started) {
+        kill_pidfile_process(pidfile, "");
+        sleep(200);
+        kill_pidfile_process(pidfile, "9");
+        log_message("ciadpi failed to start for rule '" + name + "' (child process is not running). Check " + logfile + ". Aborted.", "fatal");
+        exit(1);
+    }
 }
 
 function start_runtime() {
     stop_runtime();
 
     let sections = enabled_byedpi_sections();
-    if (length(sections) == 0 || !provider_available())
+    if (length(sections) == 0)
         return;
+
+    if (!provider_available()) {
+        log_message("Cannot start ByeDPI runtime: provider binary is not available at " + BYEDPI_BIN, "error");
+        return;
+    }
 
     if (standalone_service_enabled())
         log_message("Standalone byedpi service is enabled. logIn manages ciadpi itself for action 'byedpi'; disable standalone byedpi autostart to avoid boot-time port conflicts.", "warn");
@@ -536,7 +593,7 @@ if (mode == "start-runtime")
 else if (mode == "stop-runtime")
     stop_runtime();
 else if (mode == "supervisor")
-    supervisor(ARGV[1], ARGV[2], ARGV[3], ARGV[4]);
+    supervisor(ARGV[1], ARGV[2], ARGV[3], ARGV[4], ARGV[5] || "");
 else if (mode == "status")
     status_json();
 else if (mode == "check")

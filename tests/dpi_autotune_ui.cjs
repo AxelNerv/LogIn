@@ -1,0 +1,168 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const base = path.join(
+  __dirname,
+  "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon",
+);
+const source = fs.readFileSync(path.join(base, "dpi_autotune.js"), "utf8");
+const entry = fs.readFileSync(path.join(base, "loghorizon.js"), "utf8");
+assert.match(entry, /require view\.loghorizon\.dpi_autotune as dpiAuto/);
+assert.match(entry, /dpiAuto\.createContent\(autoSection\)/);
+new vm.Script("(function(){\n" + entry + "\n})");
+function E(tag, attrs = {}, children = []) {
+  return {
+    tag,
+    ...attrs,
+    children,
+    isConnected: true,
+    value: attrs.value ?? children[0]?.value,
+    replaceChildren(...items) {
+      this.children = items;
+    },
+  };
+}
+function nodes(node) {
+  return [node].concat((node.children || []).flatMap(nodes));
+}
+const calls = [];
+let visible,
+  state = { phase: "idle", running: false };
+const mocks = {
+  document: {
+    documentElement: { lang: "ru" },
+    createTextNode: (text) => ({ text }),
+  },
+  E,
+  form: {},
+  baseclass: { extend: (x) => x },
+  setTimeout: () => 0,
+  clearTimeout: () => {},
+  fs: {
+    exec: async (bin, args) => {
+      assert.equal(bin, "/usr/bin/loghorizon");
+      calls.push([...args]);
+      return { code: 0, stdout: JSON.stringify(state) };
+    },
+  },
+  IntersectionObserver: class {
+    constructor(cb) {
+      visible = cb;
+    }
+    observe() {}
+  },
+};
+const moduleUI = vm.runInNewContext(
+  "(function(){\n" + source + "\n})()",
+  mocks,
+);
+const option = {};
+moduleUI.createContent({ option: () => option });
+const panel = option.cfgvalue();
+const [start, stop] = nodes(panel).filter((n) => n.tag === "button");
+const [target, mode] = nodes(panel).filter((n) => n.tag === "select");
+assert.equal(calls.length, 0);
+target.value = "youtube";
+mode.value = "auto";
+target.onchange();
+assert.equal(mode.value, "watch");
+assert.equal(start.type, "button");
+assert.equal(stop.type, "button");
+(async () => {
+  visible([{ isIntersecting: true }]);
+  await new Promise((resolve) => setImmediate(resolve));
+  target.value = "rtc2096";
+  mode.value = "watch";
+  state = {
+    running: true,
+    phase: "starting",
+    target: "rtc2096",
+    cycles: 0,
+    cycle: 1,
+  };
+  await start.onclick();
+  assert.ok(start.disabled && !stop.disabled);
+  state = { running: false, phase: "cancelled" };
+  await stop.onclick();
+  assert.ok(!start.disabled && stop.disabled);
+  state = {
+    phase: "complete",
+    running: false,
+    decision: "keep",
+    target: "rtc2096",
+    winner: "overlap681",
+    profile: "--filter-tcp=2096",
+    rows: [{ id: "overlap681", ok: 5, n: 5, median: 170 }],
+  };
+  visible([{ isIntersecting: true }]);
+  await new Promise((resolve) => setImmediate(resolve));
+  const rendered = nodes(panel)
+    .map((n) => n.text)
+    .join(" ");
+  assert.match(rendered, /5 \/ 5/);
+  assert.match(rendered, /170 мс/);
+  assert.match(rendered, /Оставить сохранённый/);
+  assert.deepEqual(calls, [
+    ["dpi_auto_status"],
+    ["dpi_auto_start", "rtc2096", "watch"],
+    ["dpi_auto_stop"],
+    ["dpi_auto_status"],
+  ]);
+  state = {
+    running: true, phase: "waiting", target: "rtc", automatic: true, cycles: 0,
+    cycle: 2, switched: {id: "overlap768", port: 2096, expires: 1797600000},
+  };
+  target.value = "rtc";
+  target.onchange();
+  mode.value = "auto";
+  mode.onchange();
+  await start.onclick();
+  assert.deepEqual(calls.at(-1), ["dpi_auto_start", "rtc", "auto"]);
+  assert.equal(mode.value, "auto");
+  assert.match(nodes(panel).map((n) => n.text).join(" "), /Для новых подключений.*overlap768.*2096/);
+  assert.match(source, /#cbi-loghorizon-dpi_autotune > h3 \{display:none\}/);
+  const endurance = nodes(panel).find((n) => n.tag === "details" && n.class === "la-endurance");
+  assert.ok(endurance);
+  state = {
+    phase: "complete",
+    running: false,
+    duration: 300,
+    elapsed: 300,
+    addresses: 2,
+    decision: "keep",
+    winner: "overlap681",
+    rows: [
+      {
+        id: "overlap681",
+        hello: 2,
+        ok: 2,
+        samples: [
+          { reason: "held", replies: 21, rto: 0, http: 403 },
+          { reason: "retransmit", replies: 21, rto: 1, http: 403 },
+        ],
+      },
+      {
+        id: "two_splits",
+        hello: 1,
+        ok: 0,
+        samples: [
+          { reason: "hello_timeout", replies: 0, rto: 0 },
+          { reason: "closed", replies: 3, rto: 0, http: 403 },
+        ],
+      },
+    ],
+  };
+  endurance.open = true;
+  endurance.ontoggle();
+  await new Promise((resolve) => setImmediate(resolve));
+  const enduranceText = nodes(endurance).map((n) => n.text).join(" ");
+  assert.match(enduranceText, /готово/);
+  assert.match(enduranceText, /повторы TCP \(RTO\)/);
+  assert.match(enduranceText, /HELLO: тайм-аут/);
+  assert.match(enduranceText, /разрыв соединения/);
+  console.log("DPI autotune LuCI checks passed");
+})().catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});

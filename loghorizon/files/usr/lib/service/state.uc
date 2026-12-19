@@ -1,6 +1,7 @@
 #!/usr/bin/env ucode
 
 let fs = require("fs");
+let common = require("core.common");
 let uci_core = require("core.uci");
 let netstat = require("core.netstat");
 let rule_config = require("config.rule");
@@ -307,8 +308,14 @@ function acquire_runtime_dir_lock(lock_dir, owner_pid) {
         return false;
     }
 
-    if (pid_alive(first_line_value(lock_dir + "/pid")))
+    let existing_pid = trim(first_line_value(lock_dir + "/pid"));
+    if (pid_alive(existing_pid))
         return false;
+    if (existing_pid == "") {
+        let st = fs.stat(lock_dir);
+        if (st != null && int(clock()[0]) - int(st.mtime || 0) < 5)
+            return false;
+    }
 
     command_success_from_args([ "rm", "-f", lock_dir + "/pid" ]);
     if (!command_success_from_args([ "rmdir", lock_dir ]))
@@ -776,20 +783,7 @@ function signature_add_value(body, key, value) {
 }
 
 function signature_hash(body) {
-    let path = trim(command_output_from_args([ "mktemp" ]));
-    if (path == "")
-        return "";
-
-    if (!write_text_file(path, body)) {
-        unlink_file(path);
-        return "";
-    }
-
-    let hash_line = command_output_from_args([ "md5sum", path ]);
-    unlink_file(path);
-    hash_line = trim(hash_line);
-
-    return length(hash_line) >= 32 ? substr(hash_line, 0, 32) : "";
+    return common.md5_hex(body);
 }
 
 function print_signature_hash(body) {

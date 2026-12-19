@@ -103,10 +103,7 @@ grep -Fq 'restore_sing_box_after_failed_package_install' "$ACTION_UC" ||
   fail "stable and tiny sing-box package installs must restore the previous variant after validation failures"
 grep -Fq 'let package_spec = package_name + "=" + package_version;' "$ACTION_UC" ||
   fail "APK sing-box installs must pin the concrete package version instead of selecting a provider"
-grep -Fq 'Package rollback failed; restored the previous sing-box binary backup' "$ACTION_UC" ||
-  fail "package rollback must accept a successfully restored binary backup"
-# Reinstalling the extended package during rollback resolves the latest release,
-# i.e. the build that just failed. The saved binary must be tried first.
+# Never reinstall the failed build when the previous binary is available.
 awk '
   /^function restore_sing_box_install_backup\(/ { inside = 1; next }
   inside && /^}/ { exit }
@@ -115,8 +112,8 @@ awk '
   END { exit backup_first ? 0 : 1 }
 ' "$ACTION_UC" ||
   fail "extended rollback must restore the saved binary before reinstalling the latest package"
-grep -Fq 'if (previous_variant == "extended" && as_string(backup_binary) != ""' "$ACTION_UC" ||
-  fail "extended rollback must prefer the saved binary only when one exists"
+grep -Fq 'if (as_string(backup_binary) != "" && file_nonempty(backup_binary))' "$ACTION_UC" ||
+  fail "rollback must prefer the saved binary only when one exists"
 grep -Fq '!file_exists("/etc/init.d/sing-box") && file_nonempty("/usr/bin/sing-box")' "$ACTION_UC" ||
   fail "binary rollback must restore a managed sing-box service when the package script is missing"
 grep -Fq 'fail_package_sing_box_install(action, tiny, "package was installed, but sing-box binary is not available"' "$ACTION_UC" ||
@@ -379,7 +376,7 @@ if ucode "$UPDATER" sing-box-tag-within-minor v1.14.3-extended-2.7.3 1.13; then
 fi
 ucode "$UPDATER" sing-box-tag-within-minor v2.0.0 1.13 &&
   fail "a newer major sing-box tag must be outside the 1.13 cap" || true
-grep -Fq 'SING_BOX_EXTENDED_MAX_SUPPORTED_MINOR = getenv("LOGHORIZON_SING_BOX_MAX_SUPPORTED_MINOR") || "1.13"' "$ACTION_UC" ||
+grep -Fq 'SING_BOX_MAX_SUPPORTED_MINOR = getenv("LOGHORIZON_SING_BOX_MAX_SUPPORTED_MINOR") || "1.13"' "$ACTION_UC" ||
   fail "sing-box-extended updates must stay on 1.13 until the generator supports 1.14"
 
 component_actions_dir="$WORK_DIR/component-actions"

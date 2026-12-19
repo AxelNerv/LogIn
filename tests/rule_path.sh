@@ -199,4 +199,42 @@ fi
 grep -Fq '"server": "fakeip-server"' <<<"$output" ||
   fail "ordinary client DNS rule was not selected after health rule"
 
+cat >"$WORK_DIR/config.json" <<JSON
+{
+  "route": {
+    "rules": [
+      { "action": "route", "inbound": ["tproxy-in", "tproxy6-in"], "outbound": "wanted-out", "port": [80, 443], "port_range": ["50000:65535"], "domain": "combo.example" },
+      { "action": "route", "inbound": ["tproxy-in", "tproxy6-in"], "outbound": "other-out", "domain": "combo.example" }
+    ]
+  },
+  "dns": {
+    "rules": [
+      {
+        "type": "logical",
+        "mode": "and",
+        "rules": [
+          { "domain_suffix": "sxs.example", "inbound": ["source-dns-in"], "source_ip_cidr": "192.0.2.9/32" },
+          { "ip_cidr": "198.18.0.0/15", "invert": true }
+        ],
+        "action": "route",
+        "server": "fakeip-server"
+      },
+      { "action": "route", "server": "fakeip-server", "domain": "combo.example" }
+    ]
+  },
+  "outbounds": [
+    { "type": "selector", "tag": "wanted-out" },
+    { "type": "direct", "tag": "other-out" }
+  ]
+}
+JSON
+if ! output="$(run_check wanted combo.example 2>&1)"; then
+  printf '%s\n' "$output" >&2
+  fail "combined port+port_range route or logical source-dns-in rule failed"
+fi
+grep -Fq '"actual_outbound": "wanted-out"' <<<"$output" ||
+  fail "port+port_range must match when port matches even if port_range does not"
+grep -Fq '"server": "fakeip-server"' <<<"$output" ||
+  fail "logical source-dns-in rule hid ordinary client DNS rule"
+
 printf 'Rule path tests passed\n'

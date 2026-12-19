@@ -1485,6 +1485,29 @@ function download_failure_reason(status) {
     return "";
 }
 
+// A rule cannot be configured to download its own subscription: on a cold
+// start that tunnel does not exist yet. But once sing-box runs on the cached
+// copy it does, and when the provider's panel is blocked on the direct path
+// (seen 12.11.2026: TCP connect never completes) the only way to refresh the
+// subscription is through that rule. Lists already travel through it when
+// "download lists through a section" points at the same rule, so a direct
+// network failure retries once through that service inbound.
+function subscription_failure_is_network(status) {
+    return status == 5 || status == 6 || status == 7 || status == 28 ||
+        status == 35 || status == 52 || status == 55 || status == 56;
+}
+
+function own_rule_lists_tunnel_address(section_name_value) {
+    let settings = object_or_empty(uci_core.get_all(CONFIG_NAME, "settings"));
+    if (!bool_option(settings, "download_lists_via_proxy", false))
+        return "";
+    if (as_string(settings.download_lists_via_proxy_section) != as_string(section_name_value))
+        return "";
+    if (!sing_box_service_running())
+        return "";
+    return SB_SERVICE_MIXED_INBOUND_ADDRESS + ":" + SB_SERVICE_MIXED_INBOUND_PORT;
+}
+
 function download_subscription(url, filepath, http_proxy_address, headers_filepath, effective_user_agent, effective_hwid) {
     let retries = 3;
     let wait_seconds = 2;
@@ -1646,6 +1669,17 @@ function download_subscription_into_cache(section_name_value, subscription_url, 
 
         let effective_hwid = get_subscription_hwid(subscription_hwid);
         let download_status = download_subscription(subscription_url, raw_tmpfile, service_proxy_address_value, headers_tmpfile, effective_user_agent, effective_hwid);
+        if (download_status != 0 && service_proxy_address_value == "" && subscription_failure_is_network(download_status)) {
+            let fallback_address = own_rule_lists_tunnel_address(section_name_value);
+            if (fallback_address != "") {
+                log_message("Direct subscription download for rule '" + section_name_value + "' failed (" + download_failure_reason(download_status) + "); retrying through the lists tunnel of the same rule", "warn");
+                unlink_path(raw_tmpfile);
+                unlink_path(headers_tmpfile);
+                download_status = download_subscription(subscription_url, raw_tmpfile, fallback_address, headers_tmpfile, effective_user_agent, effective_hwid);
+                if (download_status == 0)
+                    service_proxy_address_value = fallback_address;
+            }
+        }
         if (download_status != 0) {
             if (metadata_output_path != "")
                 unlink_path(metadata_output_path);
@@ -2301,6 +2335,8 @@ function trigger_subscription_recovery_reload(worker) {
 }
 
 function subscription_bootstrap_retry_result(deferred_sections) {
+    uci_core.reload(CONFIG_NAME);
+    connections.reset_cache();
     let sections = uci_sections();
     let default_user_agent = get_subscription_user_agent("");
     let result = {
@@ -2436,9 +2472,12 @@ function run_deferred_subscription_bootstrap(deferred_sections) {
 
 function deferred_subscription_bootstrap_retry_worker(remaining_sections) {
     remaining_sections = trim(as_string(remaining_sections));
+    let max_attempts = 12;
+    let attempt = 0;
+    let delay_seconds = 30;
 
-    while (remaining_sections != "") {
-        system("sleep 30");
+    while (remaining_sections != "" && attempt < max_attempts) {
+        sleep(delay_seconds * 1000);
         if (!sing_box_service_running()) {
             log_message("Stopping subscription bootstrap retry worker because sing-box is not running", "warn");
             break;
@@ -2450,16 +2489,26 @@ function deferred_subscription_bootstrap_retry_worker(remaining_sections) {
             continue;
         }
 
+        attempt++;
         let result = subscription_bootstrap_retry_result(remaining_sections);
         state_ucode_status([ "release-runtime-dir-lock", LOGHORIZON_SUBSCRIPTION_UPDATE_LOCK_DIR ]);
 
         if (result.recovered != "") {
             log_message("Recovered deferred subscription rule(s): " + result.recovered + "; reloading logIn", "info");
             trigger_subscription_recovery_reload(true);
+            delay_seconds = 30;
+        }
+        else if (delay_seconds < 300) {
+            delay_seconds = delay_seconds * 2;
+            if (delay_seconds > 300)
+                delay_seconds = 300;
         }
 
         remaining_sections = result.remaining;
     }
+
+    if (remaining_sections != "")
+        log_message("Subscription bootstrap retry worker reached retry limit (" + max_attempts + ") for rule(s): " + remaining_sections + "; waiting for scheduled or manual update", "warn");
 
     unlink_path(LOGHORIZON_SUBSCRIPTION_BOOTSTRAP_RETRY_PID_FILE);
 }

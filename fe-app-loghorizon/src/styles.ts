@@ -811,6 +811,20 @@ body.modal-overlay-active > #modal_overlay > .modal.cbi-modal .cbi-value-field t
         min-height: 44px;
     }
 
+    .lh-shell .cbi-section {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .lh-shell .cbi-section-table .td.cbi-section-actions,
+    .lh-shell .table .td.cbi-section-actions {
+        white-space: normal;
+    }
+
+    .lh-shell .cbi-section-actions > * {
+        flex-wrap: wrap;
+    }
+
     body.modal-overlay-active > #modal_overlay > .modal.cbi-modal {
         width: calc(100vw - 12px) !important;
         max-width: calc(100vw - 12px) !important;

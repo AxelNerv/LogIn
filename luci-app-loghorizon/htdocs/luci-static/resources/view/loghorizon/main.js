@@ -2511,46 +2511,6 @@ function getOutboundTagBySection(sectionName) {
   return allocateRuntimeTag(sectionName, "out");
 }
 
-// src/loghorizon/methods/shell/callBaseMethod.ts
-async function callBaseMethod(method, args = [], command = "/usr/bin/loghorizon", options = {}) {
-  try {
-    const response = await executeShellCommand({
-      command,
-      args: [method, ...args],
-      timeout: options.timeout ?? 15e3
-    });
-    const exitCode = response.code ?? 0;
-    if (exitCode !== 0 && !(options.allowNonZeroWithStdout && response.stdout)) {
-      return {
-        success: false,
-        error: response.stderr || response.stdout || ""
-      };
-    }
-    if (response.stdout) {
-      try {
-        return {
-          success: true,
-          data: JSON.parse(response.stdout)
-        };
-      } catch (_e) {
-        return {
-          success: true,
-          data: response.stdout
-        };
-      }
-    }
-    return {
-      success: false,
-      error: response.stderr || ""
-    };
-  } catch (error) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : ""
-    };
-  }
-}
-
 // src/loghorizon/types.ts
 var logIn;
 ((logIn2) => {
@@ -2607,6 +2567,69 @@ var logIn;
     AvailableClashAPIMethods2["CLOSE_ALL_CONNECTIONS"] = "close_all_connections";
   })(AvailableClashAPIMethods = logIn2.AvailableClashAPIMethods || (logIn2.AvailableClashAPIMethods = {}));
 })(logIn || (logIn = {}));
+
+// src/loghorizon/methods/shell/callBaseMethod.ts
+var TEXT_OUTPUT_METHODS = /* @__PURE__ */ new Set([
+  logIn.AvailableMethods.GLOBAL_CHECK,
+  logIn.AvailableMethods.CHECK_LOGS,
+  logIn.AvailableMethods.CHECK_SING_BOX_LOGS
+]);
+async function callBaseMethod(method, args = [], command = "/usr/bin/loghorizon", options = {}) {
+  try {
+    const response = await executeShellCommand({
+      command,
+      args: [method, ...args],
+      timeout: options.timeout ?? 15e3
+    });
+    const exitCode = response.code ?? 0;
+    if (exitCode !== 0 && !(options.allowNonZeroWithStdout && response.stdout)) {
+      return {
+        success: false,
+        error: response.stderr || response.stdout || ""
+      };
+    }
+    if (response.stdout) {
+      if (options.expectText || TEXT_OUTPUT_METHODS.has(method)) {
+        return {
+          success: true,
+          data: response.stdout
+        };
+      }
+      try {
+        return {
+          success: true,
+          data: JSON.parse(response.stdout)
+        };
+      } catch (_e) {
+        if (method === logIn.AvailableMethods.SHOW_SING_BOX_CONFIG) {
+          return {
+            success: true,
+            data: response.stdout
+          };
+        }
+        return {
+          success: false,
+          error: "Invalid JSON response from backend"
+        };
+      }
+    }
+    if (options.allowEmptyStdout) {
+      return {
+        success: true,
+        data: void 0
+      };
+    }
+    return {
+      success: false,
+      error: response.stderr || ""
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : ""
+    };
+  }
+}
 
 // src/loghorizon/helpers/isTransientRpcError.ts
 var TRANSIENT_RPC_ERROR_PATTERNS = [
@@ -2855,21 +2878,36 @@ var LogHorizonShellMethods = {
   enable: async () => callBaseMethod(
     logIn.AvailableMethods.ENABLE,
     [],
-    "/etc/init.d/loghorizon"
+    "/etc/init.d/loghorizon",
+    { allowEmptyStdout: true, expectText: true }
   ),
   disable: async () => callBaseMethod(
     logIn.AvailableMethods.DISABLE,
     [],
-    "/etc/init.d/loghorizon"
+    "/etc/init.d/loghorizon",
+    { allowEmptyStdout: true, expectText: true }
   ),
-  globalCheck: async (masked = true) => callBaseMethod(logIn.AvailableMethods.GLOBAL_CHECK, [
-    masked ? "masked" : "raw"
-  ]),
+  globalCheck: async (masked = true) => callBaseMethod(
+    logIn.AvailableMethods.GLOBAL_CHECK,
+    [masked ? "masked" : "raw"],
+    "/usr/bin/loghorizon",
+    { expectText: true }
+  ),
   showSingBoxConfig: async (masked = true) => callBaseMethod(logIn.AvailableMethods.SHOW_SING_BOX_CONFIG, [
     masked ? "masked" : "raw"
   ]),
-  checkLogs: async () => callBaseMethod(logIn.AvailableMethods.CHECK_LOGS),
-  checkSingBoxLogs: async () => callBaseMethod(logIn.AvailableMethods.CHECK_SING_BOX_LOGS),
+  checkLogs: async () => callBaseMethod(
+    logIn.AvailableMethods.CHECK_LOGS,
+    [],
+    "/usr/bin/loghorizon",
+    { expectText: true }
+  ),
+  checkSingBoxLogs: async () => callBaseMethod(
+    logIn.AvailableMethods.CHECK_SING_BOX_LOGS,
+    [],
+    "/usr/bin/loghorizon",
+    { expectText: true }
+  ),
   getSystemInfo: async () => callBaseMethod(logIn.AvailableMethods.GET_SYSTEM_INFO),
   getServerCapabilities: async () => callBaseMethod(
     logIn.AvailableMethods.GET_SERVER_CAPABILITIES
@@ -5344,10 +5382,12 @@ var SocketManager = class _SocketManager {
     if (!this.listeners.has(url)) this.listeners.set(url, /* @__PURE__ */ new Set());
     if (!this.errorListeners.has(url)) this.errorListeners.set(url, /* @__PURE__ */ new Set());
     ws.addEventListener("open", () => {
+      if (this.sockets.get(url) !== ws) return;
       this.connected.set(url, true);
       logger.info("[SOCKET]", "Connected to", url);
     });
     ws.addEventListener("message", (event) => {
+      if (this.sockets.get(url) !== ws) return;
       const handlers = this.listeners.get(url);
       if (handlers) {
         for (const handler of handlers) {
@@ -5360,11 +5400,14 @@ var SocketManager = class _SocketManager {
       }
     });
     ws.addEventListener("close", () => {
+      if (this.sockets.get(url) !== ws) return;
+      this.sockets.delete(url);
       this.connected.set(url, false);
       logger.warn("[SOCKET]", `Disconnected: ${url}`);
       this.triggerError(url, "Connection closed");
     });
     ws.addEventListener("error", (err) => {
+      if (this.sockets.get(url) !== ws) return;
       logger.error("[SOCKET]", `Socket error for ${url}:`, err);
       this.triggerError(url, err);
     });
@@ -6068,8 +6111,21 @@ async function handleChooseOutbound(sectionName, selector, tag) {
   }
   setSelectorSwitching(sectionName, tag);
   try {
-    await LogHorizonShellMethods.setClashApiGroupProxy(selector, tag);
+    const response = await LogHorizonShellMethods.setClashApiGroupProxy(
+      selector,
+      tag
+    );
+    if (!response.success) {
+      logger.error("[DASHBOARD]", "handleChooseOutbound: failed", response);
+      showToast(response.error || _("Failed to switch proxy"), "error");
+    }
     await fetchDashboardSections({ force: true });
+  } catch (error) {
+    logger.error("[DASHBOARD]", "handleChooseOutbound: failed", error);
+    showToast(
+      error instanceof Error && error.message ? error.message : _("Failed to switch proxy"),
+      "error"
+    );
   } finally {
     setSelectorSwitching(sectionName);
   }
@@ -6121,11 +6177,23 @@ async function handleTestLatency(latencyType, sectionName, tag, timeout) {
     }
     followedLatencyJobs.add(jobId);
     ownsJobFollow = true;
-    await LogHorizonShellMethods.waitLatencyTestJob(jobId);
+    const waitResponse = await LogHorizonShellMethods.waitLatencyTestJob(jobId);
+    if (!waitResponse.success) {
+      throw new Error(waitResponse.error || _("Latency test failed"));
+    }
+    if (waitResponse.data.success === false) {
+      throw new Error(waitResponse.data.message || _("Latency test failed"));
+    }
     await completeLatencyTestJob(jobId, sectionName);
     completed = true;
   } catch (error) {
     logger.error("[DASHBOARD]", "handleTestLatency: failed", error);
+    if (!pageUnloading) {
+      showToast(
+        error instanceof Error && error.message ? error.message : _("Latency test failed"),
+        "error"
+      );
+    }
   } finally {
     if (ownsJobFollow) {
       followedLatencyJobs.delete(jobId);
@@ -10481,10 +10549,21 @@ async function followServiceActionState(state) {
   }
   try {
     if (state.running) {
-      await LogHorizonShellMethods.waitServiceActionJob(jobId);
+      const result = await LogHorizonShellMethods.waitServiceActionJob(jobId);
+      if (!result.success) {
+        showToast(result.error || _("Service action failed"), "error");
+      } else if (result.data.success === false) {
+        showToast(result.data.message || _("Service action failed"), "error");
+      }
+    } else if (state.success === false) {
+      showToast(state.message || _("Service action failed"), "error");
     }
   } catch (error) {
     logger.error("[DIAGNOSTIC]", "followServiceActionState failed", error);
+    showToast(
+      error instanceof Error && error.message ? error.message : _("Service action failed"),
+      "error"
+    );
   } finally {
     handledServiceActionJobs.add(jobId);
     setServiceActionStateLoading(state, false);
@@ -10713,9 +10792,16 @@ async function handleServiceRuntimeAction({
     if (result.data.success === false) {
       throw new Error(result.data.message || _("Service action failed"));
     }
-    await waitForLogHorizonRunningState(expectedRunning);
+    const reached = await waitForLogHorizonRunningState(expectedRunning);
+    if (!reached) {
+      throw new Error(_("Service action timed out"));
+    }
   } catch (e) {
     logger.error("[DIAGNOSTIC]", `handleServiceRuntimeAction(${action})`, e);
+    showToast(
+      e instanceof Error && e.message ? e.message : _("Service action failed"),
+      "error"
+    );
   } finally {
     if (!delegatedToWatcher) {
       if (ownsJobFollow) {
@@ -10760,9 +10846,17 @@ async function handleStop() {
 async function handleEnable() {
   setDiagnosticActionLoading("enable", true);
   try {
-    await LogHorizonShellMethods.enable();
+    const response = await LogHorizonShellMethods.enable();
+    if (!response.success) {
+      logger.error("[DIAGNOSTIC]", "handleEnable - failed", response);
+      showToast(response.error || _("Failed to enable service"), "error");
+    }
   } catch (e) {
     logger.error("[DIAGNOSTIC]", "handleEnable - e", e);
+    showToast(
+      e instanceof Error && e.message ? e.message : _("Failed to enable service"),
+      "error"
+    );
   } finally {
     await refreshDiagnosticServicesInfo({
       force: true,
@@ -10774,9 +10868,17 @@ async function handleEnable() {
 async function handleDisable() {
   setDiagnosticActionLoading("disable", true);
   try {
-    await LogHorizonShellMethods.disable();
+    const response = await LogHorizonShellMethods.disable();
+    if (!response.success) {
+      logger.error("[DIAGNOSTIC]", "handleDisable - failed", response);
+      showToast(response.error || _("Failed to disable service"), "error");
+    }
   } catch (e) {
     logger.error("[DIAGNOSTIC]", "handleDisable - e", e);
+    showToast(
+      e instanceof Error && e.message ? e.message : _("Failed to disable service"),
+      "error"
+    );
   } finally {
     await refreshDiagnosticServicesInfo({
       force: true,
@@ -10802,9 +10904,14 @@ async function handleShowGlobalCheck() {
       );
     } else {
       logger.error("[DIAGNOSTIC]", "handleShowGlobalCheck - e", globalCheck);
+      showToast(globalCheck.error || _("Failed to run global check"), "error");
     }
   } catch (e) {
     logger.error("[DIAGNOSTIC]", "handleShowGlobalCheck - e", e);
+    showToast(
+      e instanceof Error && e.message ? e.message : _("Failed to run global check"),
+      "error"
+    );
   } finally {
     setDiagnosticActionLoading("globalCheck", false);
   }
@@ -10825,7 +10932,7 @@ async function handleViewLogs() {
         _("View logs"),
         renderModal(viewLogs.data, "view_logs", {
           getText: getLatestLogs,
-          refreshMs: 250,
+          refreshMs: 1500,
           initialAutoRefresh: true,
           showAutoRefreshToggle: true,
           startAtEnd: true
@@ -10833,9 +10940,14 @@ async function handleViewLogs() {
       );
     } else {
       logger.error("[DIAGNOSTIC]", "handleViewLogs - e", viewLogs);
+      showToast(viewLogs.error || _("Failed to load logs"), "error");
     }
   } catch (e) {
     logger.error("[DIAGNOSTIC]", "handleViewLogs - e", e);
+    showToast(
+      e instanceof Error && e.message ? e.message : _("Failed to load logs"),
+      "error"
+    );
   } finally {
     setDiagnosticActionLoading("viewLogs", false);
   }
@@ -10865,9 +10977,17 @@ async function handleShowSingBoxConfig() {
         "handleShowSingBoxConfig - e",
         showSingBoxConfig
       );
+      showToast(
+        showSingBoxConfig.error || _("Failed to load sing-box config"),
+        "error"
+      );
     }
   } catch (e) {
     logger.error("[DIAGNOSTIC]", "handleShowSingBoxConfig - e", e);
+    showToast(
+      e instanceof Error && e.message ? e.message : _("Failed to load sing-box config"),
+      "error"
+    );
   } finally {
     setDiagnosticActionLoading("showSingBoxConfig", false);
   }
@@ -11209,7 +11329,7 @@ var styles4 = `
 }
 
 .lgh_diagnostic-page__right-bar__wiki {
-    border: 2px var(--background-color-low, lightgray) solid;
+    border: 2px var(--background-color-low, var(--lh-border, rgba(135, 154, 158, 0.45))) solid;
     border-radius: 4px;
     padding: 10px;
 
@@ -11234,7 +11354,7 @@ var styles4 = `
 .lgh_diagnostic-page__right-bar__wiki__texts {}
 
 .lgh_diagnostic-page__right-bar__actions {
-    border: 2px var(--background-color-low, lightgray) solid;
+    border: 2px var(--background-color-low, var(--lh-border, rgba(135, 154, 158, 0.45))) solid;
     border-radius: 4px;
     padding: 10px;
 
@@ -11251,7 +11371,7 @@ var styles4 = `
 }
 
 .lgh_diagnostic-page__right-bar__system-info {
-    border: 2px var(--background-color-low, lightgray) solid;
+    border: 2px var(--background-color-low, var(--lh-border, rgba(135, 154, 158, 0.45))) solid;
     border-radius: 4px;
     padding: 10px;
 
@@ -11278,8 +11398,8 @@ var styles4 = `
 }
 
 .lgh_diagnostic-page__right-bar__system-info__row__tag--neutral {
-    border: 1px var(--background-color-high, gray) solid;
-    color: var(--text-color-medium, gray);
+    border: 1px var(--background-color-high, var(--lh-border-strong, rgba(135, 154, 158, 0.55))) solid;
+    color: var(--text-color-medium, var(--lh-muted, #9fb0b4));
 }
 
 .lgh_diagnostic-page__right-bar__system-info__row__tag--warning {
@@ -11324,7 +11444,7 @@ var styles4 = `
     flex: 1 1 100%;
     min-width: 0;
     margin: 0;
-    color: var(--text-color-medium, #888);
+    color: var(--text-color-medium, var(--lh-muted, #9fb0b4));
     font-size: 12px;
     overflow-wrap: anywhere;
 }
@@ -11353,7 +11473,7 @@ var styles4 = `
 }
 
 .lgh_diagnostic_alert {
-    border: 2px var(--background-color-low, lightgray) solid;
+    border: 2px var(--background-color-low, var(--lh-border, rgba(135, 154, 158, 0.45))) solid;
     border-radius: 4px;
 
     display: grid;
@@ -11403,7 +11523,7 @@ var styles4 = `
     gap: 4px 8px;
     margin-top: 8px;
     font-size: 12px;
-    color: var(--text-color-medium, #888);
+    color: var(--text-color-medium, var(--lh-muted, #9fb0b4));
 }
 
 .lgh_diagnostic_alert__last-checked time {
@@ -14485,7 +14605,7 @@ var styles6 = `
 }
 
 .lgh_updates-page__component {
-    border: 2px var(--background-color-low, lightgray) solid;
+    border: 2px var(--background-color-low, var(--lh-border, rgba(135, 154, 158, 0.45))) solid;
     border-radius: 4px;
     padding: 10px;
     display: flex;
@@ -14499,20 +14619,20 @@ var styles6 = `
     align-items: center;
     flex-wrap: wrap;
     gap: 8px;
-    border-bottom: 1px var(--background-color-low, lightgray) solid;
+    border-bottom: 1px var(--background-color-low, var(--lh-border, rgba(135, 154, 158, 0.45))) solid;
     padding-bottom: 8px;
     margin-bottom: 2px;
 }
 
 .lgh_updates-page__component__title {
-    color: var(--text-color-high);
+    color: var(--text-color-high, var(--lh-ink, inherit));
     font-size: 16px;
     font-weight: bold;
     line-height: 1.2;
 }
 
 .lgh_updates-page__component__header-version {
-    color: var(--text-color-medium, #888);
+    color: var(--text-color-medium, var(--lh-muted, #9fb0b4));
     font-size: 13px;
     font-weight: normal;
     min-width: 0;
@@ -14537,12 +14657,12 @@ var styles6 = `
 }
 
 .lgh_updates-page__component__info-label {
-    color: var(--text-color-medium, #888);
+    color: var(--text-color-medium, var(--lh-muted, #9fb0b4));
     font-size: 12px;
 }
 
 .lgh_updates-page__component__info-value {
-    color: var(--text-color-high, #000);
+    color: var(--text-color-high, var(--lh-ink, inherit));
     font-weight: 500;
     font-size: 13px;
     text-align: left;
@@ -14578,7 +14698,7 @@ var styles6 = `
 }
 
 .lgh_updates-page__component__actions--with-details {
-    border-top: 1px var(--background-color-low, lightgray) solid;
+    border-top: 1px var(--background-color-low, var(--lh-border, rgba(135, 154, 158, 0.45))) solid;
     padding-top: 10px;
 }
 
@@ -14601,7 +14721,7 @@ var styles6 = `
 .lgh_updates-page__component__variants-title {
     font-size: 11px;
     font-weight: bold;
-    color: var(--text-color-medium, gray);
+    color: var(--text-color-medium, var(--lh-muted, #9fb0b4));
 }
 
 .lgh_updates-page__component__variants-buttons {
@@ -15431,6 +15551,20 @@ body.modal-overlay-active > #modal_overlay > .modal.cbi-modal .cbi-value-field t
 
     .lh-shell .cbi-tabmenu li a {
         min-height: 44px;
+    }
+
+    .lh-shell .cbi-section {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .lh-shell .cbi-section-table .td.cbi-section-actions,
+    .lh-shell .table .td.cbi-section-actions {
+        white-space: normal;
+    }
+
+    .lh-shell .cbi-section-actions > * {
+        flex-wrap: wrap;
     }
 
     body.modal-overlay-active > #modal_overlay > .modal.cbi-modal {

@@ -6,6 +6,8 @@ on:
       - 'loghorizon/files/**'
       - 'loghorizon/Makefile'
       - 'build.sh'
+      - 'uninstall.sh'
+      - 'tools/openwrt/**'
       - 'tests/**'
       - '.github/workflows/build.yml'
       - '.github/workflows/backend-ci.yml'
@@ -16,6 +18,8 @@ on:
       - 'loghorizon/files/**'
       - 'loghorizon/Makefile'
       - 'build.sh'
+      - 'uninstall.sh'
+      - 'tools/openwrt/**'
       - 'tests/**'
       - '.github/workflows/build.yml'
       - '.github/workflows/backend-ci.yml'
@@ -35,7 +39,7 @@ jobs:
         shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential cmake git libjson-c-dev pkg-config
+          sudo apt-get install -y build-essential cmake git libjson-c-dev lua5.1 pkg-config
           git clone --depth 1 --branch v0.0.20250529 https://github.com/jow-/ucode.git /tmp/ucode
           cmake -S /tmp/ucode -B /tmp/ucode/build \
             -DUBUS_SUPPORT=OFF \
@@ -50,8 +54,16 @@ jobs:
       - name: Check ucode syntax
         shell: bash
         run: |
+          ucode -c -o /dev/null loghorizon/files/usr/bin/loghorizon
+          ucode -S -c -o /dev/null loghorizon/files/usr/bin/loghorizon
           find loghorizon/files/usr/lib -name '*.uc' -print0 | xargs -0 -n1 ucode -c -o /dev/null
           find loghorizon/files/usr/lib -name '*.uc' -print0 | xargs -0 -n1 ucode -S -c -o /dev/null
+
+      - name: Run Lua tests
+        shell: bash
+        run: |
+          lua5.1 tests/dpi_autotune.lua
+          lua5.1 tests/dpi_switch.lua
 
       - name: Run backend tests
         shell: bash

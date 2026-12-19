@@ -142,6 +142,10 @@ function set_item_sections_from_data(data) {
     set_item_sections(item_index_from_data(data));
 }
 
+function reset_cache() {
+    item_sections = null;
+}
+
 function get_item_sections() {
     if (item_sections == null)
         item_sections = item_index_from_uci();
@@ -1222,5 +1226,6 @@ return {
     priority_level_regex,
     priority_level_detect_server_country,
     subscription_download_targets,
-    subscription_download_target_port
+    subscription_download_target_port,
+    reset_cache
 };

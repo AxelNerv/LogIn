@@ -329,6 +329,7 @@ function worker() {
 
     while (true) {
         let now = now_seconds();
+        uci_core.reload(CONFIG_NAME);
         let current_cfg = settings();
         if (!runtime_dns.state_matches(runtime_dns.state_template(current_cfg), state))
             return 0;

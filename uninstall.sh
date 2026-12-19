@@ -86,7 +86,13 @@ remove_packages_by_prefix() {
 # This is the part that hands dnsmasq back and drops the routing rules. Doing
 # it before removing packages matters: afterwards the binary is gone.
 
+if [ -x /etc/init.d/loghorizon-dpi-auto ]; then
+    /etc/init.d/loghorizon-dpi-auto disable >/dev/null 2>&1 || true
+fi
+
 if [ -x "$BIN_PATH" ]; then
+    "$BIN_PATH" dpi_auto_stop >/dev/null 2>&1 || true
+    "$BIN_PATH" dpi_long_stop >/dev/null 2>&1 || true
     msg "Asking logIn to remove its own runtime"
     "$BIN_PATH" uninstall >/dev/null 2>&1 ||
         warn "logIn could not remove its runtime cleanly; continuing"
@@ -108,6 +114,11 @@ if [ "$KEEP_COMPONENTS" -eq 0 ]; then
     for component in sing-box sing-box-extended sing-box-tiny zapret zapret2 byedpi; do
         remove_package "$component"
     done
+    if [ -f /etc/init.d/sing-box ] && grep -Fq "logIn managed sing-box service for binary variants" /etc/init.d/sing-box 2>/dev/null; then
+        /etc/init.d/sing-box stop >/dev/null 2>&1 || true
+        /etc/init.d/sing-box disable >/dev/null 2>&1 || true
+        rm -f /etc/init.d/sing-box /usr/bin/sing-box /usr/lib/libcronet.so
+    fi
 fi
 
 # --- Leftovers the package manager does not own -----------------------------
@@ -116,12 +127,15 @@ for path in \
     /usr/bin/loghorizon \
     /usr/lib/loghorizon \
     /etc/init.d/loghorizon \
+    /etc/init.d/loghorizon-dpi-auto \
     /www/luci-static/resources/view/loghorizon \
     /usr/share/luci/menu.d/luci-app-loghorizon.json \
     /usr/share/rpcd/acl.d/luci-app-loghorizon.json \
     /etc/uci-defaults/50_luci-loghorizon \
     /var/run/loghorizon \
-    /tmp/loghorizon; do
+    /tmp/loghorizon \
+    /tmp/loghorizon-dpi-auto \
+    /tmp/loghorizon-dpi-long; do
     [ -e "$path" ] && rm -rf "$path"
 done
 
@@ -140,15 +154,26 @@ if command -v nft >/dev/null 2>&1; then
         nft list table inet "$table" >/dev/null 2>&1 &&
             nft delete table inet "$table" >/dev/null 2>&1 || true
     done
+    nft list tables 2>/dev/null |
+        awk '$1 == "table" && $2 == "inet" && $3 ~ /^lgh_(auto|pick|long)_[0-9a-f]+$/ { print $3 }' |
+        while read -r table; do
+            [ -n "$table" ] && nft delete table inet "$table" >/dev/null 2>&1 || true
+        done
 fi
 
+ip -4 rule del fwmark 0x04000000/0x04000000 table 105 priority 105 2>/dev/null || true
+ip -6 rule del fwmark 0x04000000/0x04000000 table 105 priority 105 2>/dev/null || true
+ip -4 route flush table 105 2>/dev/null || true
+ip -6 route flush table 105 2>/dev/null || true
 ip rule del fwmark 0x08000000 lookup 100 2>/dev/null || true
 ip route flush table 100 2>/dev/null || true
 
 crontab -l 2>/dev/null | grep -v loghorizon | crontab - 2>/dev/null || true
 
 rm -f /var/luci-indexcache* /tmp/luci-indexcache* 2>/dev/null || true
-[ -x /etc/init.d/rpcd ] && /etc/init.d/rpcd reload >/dev/null 2>&1
+if [ -x /etc/init.d/rpcd ]; then
+    /etc/init.d/rpcd reload >/dev/null 2>&1 || true
+fi
 
 # --- Make sure name resolution is working before we walk away ---------------
 

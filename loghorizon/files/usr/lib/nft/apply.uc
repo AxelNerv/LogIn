@@ -953,8 +953,16 @@ function nft_provider_mark_hex(route_mark_base, index) {
 }
 
 function nft_create_provider_output_rules_from_sections(sections, table, action, provider_bin, route_mark_base, queue_base, desync_mark, desync_mark_postnat) {
-    if (!file_executable(provider_bin))
+    if (!file_executable(provider_bin)) {
+        for (let section in sections) {
+            section = object_or_empty(section);
+            if (bool_option(section, "enabled", true) && option(section, "action", "") == action) {
+                run_args([ "logger", "-t", "loghorizon", "[error] Skipping " + action + " NFQUEUE nftables rules: provider binary is not executable at " + provider_bin ]);
+                break;
+            }
+        }
         return true;
+    }
 
     let index = 0;
     let added = false;
@@ -1403,20 +1411,7 @@ function signature_add_value(body, key, value) {
 }
 
 function signature_hash(body) {
-    let path = trim(command_output_from_args([ "mktemp" ]));
-    if (path == "")
-        return "";
-
-    if (!write_text_file(path, body)) {
-        unlink_file(path);
-        return "";
-    }
-
-    let hash_line = command_output_from_args([ "md5sum", path ]);
-    unlink_file(path);
-    hash_line = trim(hash_line);
-
-    return length(hash_line) >= 32 ? substr(hash_line, 0, 32) : "";
+    return common.md5_hex(body);
 }
 
 function nft_rule_signature_body(body, section) {

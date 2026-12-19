@@ -102,13 +102,14 @@ function restore_dnsmasq_if_needed() {
 function remove_managed_sing_box() {
     let data = fs.readfile(SING_BOX_INIT);
     if (data == null || index(data, SING_BOX_MANAGED_MARKER) < 0)
-        return;
+        return true;
 
     command_success_from_args([ SING_BOX_INIT, "stop" ]);
     command_success_from_args([ SING_BOX_INIT, "disable" ]);
     unlink_if_exists(SING_BOX_INIT);
     unlink_if_exists(SING_BOX_BIN);
     unlink_if_exists(SING_BOX_CRONET);
+    return true;
 }
 
 function remember_runtime_state() {
@@ -139,7 +140,6 @@ function prerm_cleanup(action) {
     if (!PACKAGE_TEST_MODE) {
         command_success_from_args([ INIT_PATH, "stop" ]);
         restore_dnsmasq_if_needed();
-        remove_managed_sing_box();
     }
     return remove_rt_tables_entry();
 }
@@ -204,7 +204,9 @@ else if (mode == "luci-postinst")
     exit(luci_postinst() ? 0 : 1);
 else if (mode == "secure-config")
     exit(secure_config_file() ? 0 : 1);
+else if (mode == "remove-managed-sing-box")
+    exit(remove_managed_sing_box() ? 0 : 1);
 else {
-    warn("Usage: service/package.uc <prerm|postinst|remove-rt-tables-entry|luci-postinst|secure-config>\n");
+    warn("Usage: service/package.uc <prerm|postinst|remove-rt-tables-entry|luci-postinst|secure-config|remove-managed-sing-box>\n");
     exit(1);
 }

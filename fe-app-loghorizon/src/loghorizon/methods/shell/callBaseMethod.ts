@@ -3,8 +3,16 @@ import { logIn } from '../../types';
 
 interface CallBaseMethodOptions {
   allowNonZeroWithStdout?: boolean;
+  allowEmptyStdout?: boolean;
+  expectText?: boolean;
   timeout?: number;
 }
+
+const TEXT_OUTPUT_METHODS = new Set<logIn.AvailableMethods>([
+  logIn.AvailableMethods.GLOBAL_CHECK,
+  logIn.AvailableMethods.CHECK_LOGS,
+  logIn.AvailableMethods.CHECK_SING_BOX_LOGS,
+]);
 
 export async function callBaseMethod<T>(
   method: logIn.AvailableMethods,
@@ -31,17 +39,38 @@ export async function callBaseMethod<T>(
     }
 
     if (response.stdout) {
+      if (options.expectText || TEXT_OUTPUT_METHODS.has(method)) {
+        return {
+          success: true,
+          data: response.stdout as T,
+        };
+      }
+
       try {
         return {
           success: true,
           data: JSON.parse(response.stdout) as T,
         };
       } catch (_e) {
+        if (method === logIn.AvailableMethods.SHOW_SING_BOX_CONFIG) {
+          return {
+            success: true,
+            data: response.stdout as T,
+          };
+        }
+
         return {
-          success: true,
-          data: response.stdout as T,
+          success: false,
+          error: 'Invalid JSON response from backend',
         };
       }
+    }
+
+    if (options.allowEmptyStdout) {
+      return {
+        success: true,
+        data: undefined as T,
+      };
     }
 
     return {

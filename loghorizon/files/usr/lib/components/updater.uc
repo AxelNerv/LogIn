@@ -905,12 +905,12 @@ function byedpi_select_asset(series, asset_ext, arch_candidates) {
 function sing_box_tag_within_minor(tag, max_minor) {
     if (as_string(max_minor) == "")
         return true;
-    let have = match(as_string(tag), /^v?([0-9]+)\.([0-9]+)/);
-    let limit = match(as_string(max_minor), /^([0-9]+)\.([0-9]+)/);
+    let have = match(as_string(tag), /^v?([0-9]+)\.([0-9]+)\.[0-9]+([-+~_][a-zA-Z0-9.+~_-]+)?$/);
+    let limit = match(as_string(max_minor), /^([0-9]+)\.([0-9]+)$/);
     if (have == null || limit == null)
         return false;
-    let major = int(have[1]), minor = int(have[2]);
-    let max_major = int(limit[1]), max_minor_num = int(limit[2]);
+    let major = int(have[1], 10), minor = int(have[2], 10);
+    let max_major = int(limit[1], 10), max_minor_num = int(limit[2], 10);
     return major < max_major || (major == max_major && minor <= max_minor_num);
 }
 

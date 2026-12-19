@@ -231,4 +231,28 @@ LOGHORIZON_START_LOG="$WORK_DIR/upgrade-start.log" \
 grep -Fxq start "$WORK_DIR/upgrade-start.log" ||
   fail "package postinst must start an enabled service when an old prerm did not leave replacement state"
 
+# Upgrading logIn (even through opkg remove + install) must NOT delete a
+# managed binary sing-box installation; only explicit remove-managed-sing-box may.
+printf '%s\n' '#!/bin/sh' '# logIn managed sing-box service for binary variants' >"$WORK_DIR/managed-sb-init"
+printf '%s\n' 'fake-sing-box-bin' >"$WORK_DIR/managed-sb-bin"
+printf '%s\n' 'fake-cronet' >"$WORK_DIR/managed-sb-cronet"
+printf '105 loghorizon\n' >"$WORK_DIR/rt_tables_sb"
+LOGHORIZON_UCI_STATE_FILE="$WORK_DIR/dont-touch.state" \
+LOGHORIZON_INIT="$WORK_DIR/missing-init" \
+LOGHORIZON_BIN="$WORK_DIR/missing-bin" \
+LOGHORIZON_DNS_APPLY_UC="$WORK_DIR/missing-dns-apply.uc" \
+LOGHORIZON_SING_BOX_INIT="$WORK_DIR/managed-sb-init" \
+LOGHORIZON_SING_BOX_BIN="$WORK_DIR/managed-sb-bin" \
+LOGHORIZON_SING_BOX_CRONET="$WORK_DIR/managed-sb-cronet" \
+LOGHORIZON_RT_TABLES="$WORK_DIR/rt_tables_sb" \
+  ucode -L "$LOGHORIZON_LIB" "$PACKAGE_UC" prerm remove
+[ -f "$WORK_DIR/managed-sb-bin" ] && [ -f "$WORK_DIR/managed-sb-init" ] && [ -f "$WORK_DIR/managed-sb-cronet" ] ||
+  fail "package prerm must not delete managed sing-box binaries during upgrade/replacement"
+LOGHORIZON_SING_BOX_INIT="$WORK_DIR/managed-sb-init" \
+LOGHORIZON_SING_BOX_BIN="$WORK_DIR/managed-sb-bin" \
+LOGHORIZON_SING_BOX_CRONET="$WORK_DIR/managed-sb-cronet" \
+  ucode -L "$LOGHORIZON_LIB" "$PACKAGE_UC" remove-managed-sing-box
+[ ! -e "$WORK_DIR/managed-sb-bin" ] && [ ! -e "$WORK_DIR/managed-sb-init" ] && [ ! -e "$WORK_DIR/managed-sb-cronet" ] ||
+  fail "explicit remove-managed-sing-box must clean managed sing-box files"
+
 printf 'package lifecycle checks passed\n'

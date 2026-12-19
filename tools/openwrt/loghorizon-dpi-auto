@@ -1,0 +1,28 @@
+#!/bin/sh /etc/rc.common
+# Optional Cudy boot hook. Runs after S99loghorizon, never restarts logIn.
+# shellcheck disable=SC2034
+START=99
+
+boot() {
+    [ -x /etc/init.d/loghorizon ] && /etc/init.d/loghorizon enabled || return 0
+    start
+}
+
+start() {
+    local cli=/usr/bin/loghorizon
+    [ -x "$cli" ] || return 0
+
+    # Preserve a manually started comparison. The CLI also locks concurrent starts.
+    if "$cli" dpi_auto_status 2>/dev/null |
+        ucode -e 'let fs=require("fs"),o; try{o=json(fs.stdin.read("all"));}catch(e){exit(1);} exit(type(o)=="object" && o.running===true ? 0 : 1);' >/dev/null 2>&1; then
+        return 0
+    fi
+
+    # The detached worker waits for the local API and a live Discord RTC node.
+    if "$cli" dpi_auto_start rtc auto 2>/dev/null |
+        ucode -e 'let fs=require("fs"),o; try{o=json(fs.stdin.read("all"));}catch(e){exit(1);} exit(type(o)=="object" && ((o.running===true && o.target=="rtc" && o.automatic===true) || o.error=="busy") ? 0 : 1);' >/dev/null 2>&1; then
+        return 0
+    fi
+    logger -t loghorizon-dpi-auto "Discord RTC automatic selection failed to start"
+    return 1
+}

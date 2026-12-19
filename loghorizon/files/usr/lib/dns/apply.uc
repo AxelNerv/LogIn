@@ -32,15 +32,15 @@ function uci_exists(path) {
 }
 
 function uci_delete(path) {
-    uci.delete(path);
+    return uci.delete(path);
 }
 
 function uci_set(path, value) {
-    uci.set(path, value);
+    return uci.set(path, value);
 }
 
 function uci_add_list(path, value) {
-    uci.add_list(path, value);
+    return uci.add_list(path, value);
 }
 
 function uci_del_list(path, value) {
@@ -48,7 +48,7 @@ function uci_del_list(path, value) {
 }
 
 function uci_commit(package_name) {
-    uci.commit(package_name);
+    return uci.commit(package_name);
 }
 
 function words(value) {
@@ -227,8 +227,10 @@ function dnsmasq_restore_default_instance() {
 }
 
 function dnsmasq_configure(force) {
-    if (!uci_available())
-        return true;
+    if (!uci_available()) {
+        log("UCI is unavailable; cannot configure dnsmasq", "error");
+        return false;
+    }
 
     if (as_string(force) != "force" && uci_get(CONFIG_NAME + ".settings.shutdown_correctly") == "0") {
         if (dnsmasq_default_config_is_complete()) {
@@ -241,14 +243,19 @@ function dnsmasq_configure(force) {
     log("Configuring dnsmasq to forward DNS to sing-box", "info");
     dnsmasq_cleanup_legacy_instance();
     dnsmasq_configure_default_instance();
-    uci_commit("dhcp");
+    if (!uci_commit("dhcp")) {
+        log("Failed to commit dhcp UCI configuration while configuring dnsmasq", "error");
+        return false;
+    }
 
     return restart_dnsmasq();
 }
 
 function dnsmasq_restore(force, quiet) {
-    if (!uci_available())
-        return true;
+    if (!uci_available()) {
+        log("UCI is unavailable; cannot restore dnsmasq", "error");
+        return false;
+    }
 
     if (!quiet)
         log("Restoring DNS settings in dnsmasq", "info");
@@ -262,14 +269,19 @@ function dnsmasq_restore(force, quiet) {
 
     dnsmasq_cleanup_legacy_instance();
     dnsmasq_restore_default_instance();
-    uci_commit("dhcp");
+    if (!uci_commit("dhcp")) {
+        log("Failed to commit dhcp UCI configuration while restoring dnsmasq", "error");
+        return false;
+    }
 
     return restart_dnsmasq();
 }
 
 function failsafe_restore() {
-    if (!uci_available())
-        return true;
+    if (!uci_available()) {
+        log("UCI is unavailable; cannot run failsafe dnsmasq restore", "error");
+        return false;
+    }
 
     if (dnsmasq_management_disabled()) {
         if (!dnsmasq_has_loghorizon_managed_state()) {
@@ -283,8 +295,7 @@ function failsafe_restore() {
         log("Rolling back logIn DNS changes in dnsmasq", "warn");
     }
 
-    dnsmasq_restore("force", true);
-    return true;
+    return dnsmasq_restore("force", true);
 }
 
 let mode = ARGV[0] || "";

@@ -335,8 +335,11 @@ function regex_valid(pattern) {
     if (pattern == "")
         return true;
 
+    // sing-box uses Go RE2 regexes, which support inline flags such as (?i)
+    // that POSIX ucode regexp() rejects; strip valid RE2 flag groups first.
+    let posix_candidate = replace(pattern, /\(\?[imsU-]+\)/g, "");
     try {
-        regexp(pattern);
+        regexp(posix_candidate);
         return true;
     }
     catch (e) {
@@ -996,7 +999,7 @@ function validate_dns_settings(settings, sections, context) {
     if (!target.enabled)
         fail_validation("DNS through a section references disabled rule '" + target_name + "'. Aborted.");
     if (!download_section_action_available(target.action, context.byedpi_installed, context.zapret_installed, context.zapret2_installed))
-        fail_validation("DNS through a section references rule '" + target_name + "' with unsupported action '" + target.action + "'. Select an enabled Connection, VPN, Zapret, Zapret2, or ByeDPI section. Aborted.");
+        fail_validation("DNS through a section references rule '" + target_name + "' with unsupported action '" + target.action + "'. Select an enabled Connection or VPN section. Aborted.");
 }
 
 function normalize_port_number_value(value) {
@@ -1501,7 +1504,7 @@ function validate_dns_action(section, sections, context) {
     if (!section_enabled(target))
         fail_validation("DNS rule '" + name + "' references disabled detour section '" + target_name + "'. Aborted.");
     if (!download_section_action_available(rule_action(target), context.byedpi_installed, context.zapret_installed, context.zapret2_installed))
-        fail_validation("DNS rule '" + name + "' references detour section '" + target_name + "' with unsupported action '" + rule_action(target) + "'. Select an enabled Connection, VPN, Zapret, Zapret2, or ByeDPI section. Aborted.");
+        fail_validation("DNS rule '" + name + "' references detour section '" + target_name + "' with unsupported action '" + rule_action(target) + "'. Select an enabled Connection or VPN section. Aborted.");
 }
 
 function validate_rule(section, sections, context) {

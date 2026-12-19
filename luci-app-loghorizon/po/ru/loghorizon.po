@@ -7,8 +7,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: LOGHORIZON\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-28 15:24+0300\n"
-"PO-Revision-Date: 2026-10-28 15:24+0300\n"
+"POT-Creation-Date: 2026-12-19 16:54+0300\n"
+"PO-Revision-Date: 2026-12-19 16:54+0300\n"
 "Last-Translator: logIn\n"
 "Language-Team: none\n"
 "Language: ru\n"
@@ -869,8 +869,26 @@ msgstr "Не удалось закрыть подключения"
 msgid "Failed to copy!"
 msgstr "Не удалось скопировать!"
 
+msgid "Failed to disable service"
+msgstr "Не удалось отключить автозапуск службы"
+
+msgid "Failed to enable service"
+msgstr "Не удалось включить автозапуск службы"
+
 msgid "Failed to execute"
 msgstr "Не удалось выполнить"
+
+msgid "Failed to load logs"
+msgstr "Не удалось загрузить логи"
+
+msgid "Failed to load sing-box config"
+msgstr "Не удалось загрузить конфигурацию sing-box"
+
+msgid "Failed to run global check"
+msgstr "Не удалось выполнить общую проверку"
+
+msgid "Failed to switch proxy"
+msgstr "Не удалось переключить прокси"
 
 msgid "Failed to update subscriptions"
 msgstr "Не удалось обновить подписки"
@@ -2068,6 +2086,9 @@ msgstr "Серверы в дашборде"
 
 msgid "Service action failed"
 msgstr "Действие сервиса не выполнено"
+
+msgid "Service action timed out"
+msgstr "Истекло время ожидания действия службы"
 
 msgid "Service list"
 msgstr "Список сервисов"

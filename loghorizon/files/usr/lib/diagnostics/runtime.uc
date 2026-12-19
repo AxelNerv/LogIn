@@ -1215,8 +1215,10 @@ function get_outbound_metadata(section) {
     if (metadata_path == "")
         return print_subscription_result(subscription_cache([ "empty-outbound-metadata" ]), "");
     let result = subscription_cache([ "get-outbound-metadata", SECTION_CACHE_DIR, section, metadata_path ]);
-    if (result.status != 0)
+    if (result.status != 0) {
+        command_success_from_args([ "logger", "-t", "loghorizon", "[warn] Failed to read outbound metadata for section '" + as_string(section) + "'" ]);
         result = subscription_cache([ "empty-outbound-metadata" ]);
+    }
     return print_subscription_result(result, "");
 }
 
@@ -1232,6 +1234,8 @@ function get_subscription_metadata(section) {
         return 0;
     }
     let result = subscription_cache([ "get-subscription-metadata", SECTION_CACHE_DIR, section, metadata_path ]);
+    if (result.status != 0)
+        command_success_from_args([ "logger", "-t", "loghorizon", "[warn] Failed to read subscription metadata for section '" + as_string(section) + "'" ]);
     return print_subscription_result(result, "{}\n");
 }
 
@@ -1239,16 +1243,20 @@ function validate_nfqws_strategy_json(raw_opt) {
     let result = module_capture(ZAPRET_VALIDATOR_UC, [
         "validate-json", "nfqws", as_string(raw_opt), ZAPRET_LEGACY_DEFAULT_NFQWS_OPT
     ]);
-    if (result.output != "")
+    if (result.output != "") {
         print(result.output);
-    return 0;
+        return 0;
+    }
+    return result.status != 0 ? result.status : 1;
 }
 
 function validate_nfqws2_strategy_json(raw_opt) {
     let result = module_capture(ZAPRET2_VALIDATOR_UC, [ "validate-json", "nfqws2", as_string(raw_opt) ]);
-    if (result.output != "")
+    if (result.output != "") {
         print(result.output);
-    return 0;
+        return 0;
+    }
+    return result.status != 0 ? result.status : 1;
 }
 
 function url_host(value) {
@@ -2073,8 +2081,10 @@ function connectivity_history_store(result) {
     let history = null;
     if (file_exists(CONNECTIVITY_HISTORY_FILE)) {
         history = read_json_file(CONNECTIVITY_HISTORY_FILE);
-        if (history == null || type(object_or_empty(history).entries) != "array")
-            return { saved: 0, reason: "history_invalid" };
+        if (history == null || type(object_or_empty(history).entries) != "array") {
+            command_success_from_args([ "logger", "-t", "loghorizon", "[warn] Connectivity history file was invalid; recreating " + CONNECTIVITY_HISTORY_FILE ]);
+            history = null;
+        }
     }
     let updated = connectivity_history_updated(history, result, int(clock()[0]));
     let temporary = CONNECTIVITY_HISTORY_FILE + ".tmp." + as_string(int(clock()[0])) + "." + as_string(int(clock()[1]));
@@ -2213,7 +2223,7 @@ function check_nft_rules() {
             continue;
         let family = fields[1];
         let table_name = fields[2];
-        if (table_name == NFT_TABLE_NAME)
+        if (table_name == NFT_TABLE_NAME || (family == "inet" && match(table_name, /^lgh_(auto|pick|long)_[0-9a-f]+$/) != null))
             continue;
         if (nft_table_has_other_mark_rules(family, table_name)) {
             rules_other_mark_exist = 1;

@@ -193,6 +193,12 @@ const BLOCKCHECK_COUNT = "8";
 const BLOCKCHECK_SETTLE = "22";
 const DPI_PRESET_CATALOG_PATH = "/usr/lib/loghorizon/dpi-presets.json";
 let dpiPresetCatalogPromise = null;
+let activeBlockcheckPollId = 0;
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", () => {
+    activeBlockcheckPollId += 1;
+  });
+}
 const ANNOTATED_TEXTAREA_STYLE_ID = "lgh-annotated-textarea-styles";
 const CONNECTIONS_DYNLIST_STYLE_ID = "lgh-connections-dynlist-styles";
 const NFQWS_REMOTE_VALIDATION_DEBOUNCE_MS = 500;
@@ -206,13 +212,19 @@ const byedpiRemoteValidationInflight = new Map();
 
 function loadDpiPresetCatalog() {
   if (!dpiPresetCatalogPromise) {
-    dpiPresetCatalogPromise = fs.read(DPI_PRESET_CATALOG_PATH).then((raw) => {
-      const catalog = JSON.parse(raw);
-      if (!catalog || !Array.isArray(catalog.presets)) {
-        throw new Error(_("DPI preset catalog is invalid"));
-      }
-      return catalog.presets;
-    });
+    dpiPresetCatalogPromise = fs
+      .read(DPI_PRESET_CATALOG_PATH)
+      .then((raw) => {
+        const catalog = JSON.parse(raw);
+        if (!catalog || !Array.isArray(catalog.presets)) {
+          throw new Error(_("DPI preset catalog is invalid"));
+        }
+        return catalog.presets;
+      })
+      .catch((error) => {
+        dpiPresetCatalogPromise = null;
+        throw error;
+      });
   }
   return dpiPresetCatalogPromise;
 }
@@ -252,14 +264,20 @@ function blockcheckResultModal(state) {
   ]);
 }
 
-async function waitForBlockcheck(jobId, deadline) {
-  while (Date.now() < deadline) {
+async function waitForBlockcheck(jobId, deadline, pollId) {
+  while (pollId === activeBlockcheckPollId && Date.now() < deadline) {
     await new Promise((resolve) => window.setTimeout(resolve, 2500));
+    if (pollId !== activeBlockcheckPollId) {
+      return;
+    }
     try {
       const response = await fs.exec(BLOCKCHECK_COMMAND, [
         "blockcheck_test_status",
         jobId,
       ]);
+      if (pollId !== activeBlockcheckPollId) {
+        return;
+      }
       const state = parseCommandJson(response);
       if (state && state.running === false) {
         blockcheckResultModal(state);
@@ -269,6 +287,9 @@ async function waitForBlockcheck(jobId, deadline) {
       // A candidate restart can briefly make LuCI unreachable. Keep polling;
       // the worker is detached on the router and continues independently.
     }
+  }
+  if (pollId !== activeBlockcheckPollId) {
+    return;
   }
   ui.addNotification(
     null,
@@ -308,7 +329,8 @@ async function startBlockcheck(sectionId, strategy) {
       ),
       "info",
     );
-    waitForBlockcheck(result.job_id, Date.now() + 12 * 60 * 1000);
+    const pollId = ++activeBlockcheckPollId;
+    waitForBlockcheck(result.job_id, Date.now() + 12 * 60 * 1000, pollId);
   } catch (error) {
     ui.addNotification(
       null,

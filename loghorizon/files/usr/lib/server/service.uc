@@ -1000,8 +1000,8 @@ function prepare_all_server_defaults() {
     SERVER_DEFAULTS_CHANGED = false;
     for (let section in uci_sections("server"))
         prepare_server_defaults(section);
-    if (SERVER_DEFAULTS_CHANGED)
-        uci_commit(CONFIG_NAME);
+    if (SERVER_DEFAULTS_CHANGED && !uci_commit(CONFIG_NAME))
+        fatal("Failed to commit generated server defaults to UCI. Aborted.");
 }
 
 let mode = ARGV[0] || "";

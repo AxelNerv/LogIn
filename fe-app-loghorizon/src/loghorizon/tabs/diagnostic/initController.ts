@@ -1,4 +1,5 @@
 import { onMount, preserveScrollForPage } from '../../../helpers';
+import { showToast } from '../../../helpers/showToast';
 import { DIAGNOSTICS_CHECKS } from './checks/contstants';
 import {
   DiagnosticsProviderOptions,
@@ -290,10 +291,24 @@ async function followServiceActionState(state: logIn.ServiceActionState) {
 
   try {
     if (state.running) {
-      await LogHorizonShellMethods.waitServiceActionJob(jobId);
+      const result = await LogHorizonShellMethods.waitServiceActionJob(jobId);
+
+      if (!result.success) {
+        showToast(result.error || _('Service action failed'), 'error');
+      } else if (result.data.success === false) {
+        showToast(result.data.message || _('Service action failed'), 'error');
+      }
+    } else if (state.success === false) {
+      showToast(state.message || _('Service action failed'), 'error');
     }
   } catch (error) {
     logger.error('[DIAGNOSTIC]', 'followServiceActionState failed', error);
+    showToast(
+      error instanceof Error && error.message
+        ? error.message
+        : _('Service action failed'),
+      'error',
+    );
   } finally {
     handledServiceActionJobs.add(jobId);
     setServiceActionStateLoading(state, false);
@@ -592,9 +607,17 @@ async function handleServiceRuntimeAction({
       throw new Error(result.data.message || _('Service action failed'));
     }
 
-    await waitForLogHorizonRunningState(expectedRunning);
+    const reached = await waitForLogHorizonRunningState(expectedRunning);
+
+    if (!reached) {
+      throw new Error(_('Service action timed out'));
+    }
   } catch (e) {
     logger.error('[DIAGNOSTIC]', `handleServiceRuntimeAction(${action})`, e);
+    showToast(
+      e instanceof Error && e.message ? e.message : _('Service action failed'),
+      'error',
+    );
   } finally {
     if (!delegatedToWatcher) {
       if (ownsJobFollow) {
@@ -648,9 +671,20 @@ async function handleEnable() {
   setDiagnosticActionLoading('enable', true);
 
   try {
-    await LogHorizonShellMethods.enable();
+    const response = await LogHorizonShellMethods.enable();
+
+    if (!response.success) {
+      logger.error('[DIAGNOSTIC]', 'handleEnable - failed', response);
+      showToast(response.error || _('Failed to enable service'), 'error');
+    }
   } catch (e) {
     logger.error('[DIAGNOSTIC]', 'handleEnable - e', e);
+    showToast(
+      e instanceof Error && e.message
+        ? e.message
+        : _('Failed to enable service'),
+      'error',
+    );
   } finally {
     await refreshDiagnosticServicesInfo({
       force: true,
@@ -664,9 +698,20 @@ async function handleDisable() {
   setDiagnosticActionLoading('disable', true);
 
   try {
-    await LogHorizonShellMethods.disable();
+    const response = await LogHorizonShellMethods.disable();
+
+    if (!response.success) {
+      logger.error('[DIAGNOSTIC]', 'handleDisable - failed', response);
+      showToast(response.error || _('Failed to disable service'), 'error');
+    }
   } catch (e) {
     logger.error('[DIAGNOSTIC]', 'handleDisable - e', e);
+    showToast(
+      e instanceof Error && e.message
+        ? e.message
+        : _('Failed to disable service'),
+      'error',
+    );
   } finally {
     await refreshDiagnosticServicesInfo({
       force: true,
@@ -696,9 +741,16 @@ async function handleShowGlobalCheck() {
       );
     } else {
       logger.error('[DIAGNOSTIC]', 'handleShowGlobalCheck - e', globalCheck);
+      showToast(globalCheck.error || _('Failed to run global check'), 'error');
     }
   } catch (e) {
     logger.error('[DIAGNOSTIC]', 'handleShowGlobalCheck - e', e);
+    showToast(
+      e instanceof Error && e.message
+        ? e.message
+        : _('Failed to run global check'),
+      'error',
+    );
   } finally {
     setDiagnosticActionLoading('globalCheck', false);
   }
@@ -725,7 +777,7 @@ async function handleViewLogs() {
         _('View logs'),
         renderModal(viewLogs.data as string, 'view_logs', {
           getText: getLatestLogs,
-          refreshMs: 250,
+          refreshMs: 1500,
           initialAutoRefresh: true,
           showAutoRefreshToggle: true,
           startAtEnd: true,
@@ -733,9 +785,14 @@ async function handleViewLogs() {
       );
     } else {
       logger.error('[DIAGNOSTIC]', 'handleViewLogs - e', viewLogs);
+      showToast(viewLogs.error || _('Failed to load logs'), 'error');
     }
   } catch (e) {
     logger.error('[DIAGNOSTIC]', 'handleViewLogs - e', e);
+    showToast(
+      e instanceof Error && e.message ? e.message : _('Failed to load logs'),
+      'error',
+    );
   } finally {
     setDiagnosticActionLoading('viewLogs', false);
   }
@@ -770,9 +827,19 @@ async function handleShowSingBoxConfig() {
         'handleShowSingBoxConfig - e',
         showSingBoxConfig,
       );
+      showToast(
+        showSingBoxConfig.error || _('Failed to load sing-box config'),
+        'error',
+      );
     }
   } catch (e) {
     logger.error('[DIAGNOSTIC]', 'handleShowSingBoxConfig - e', e);
+    showToast(
+      e instanceof Error && e.message
+        ? e.message
+        : _('Failed to load sing-box config'),
+      'error',
+    );
   } finally {
     setDiagnosticActionLoading('showSingBoxConfig', false);
   }

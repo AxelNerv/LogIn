@@ -41,8 +41,8 @@ APP_DESCRIPTION="logIn routing and DPI control UI with logIn-compatible runtime"
 I18N_DESCRIPTION="Translation for luci-app-loghorizon - Русский (Russian)"
 MAINTAINER="AxelNerv <AxelNerv@users.noreply.github.com>"
 PROJECT_URL="https://github.com/AxelNerv/LogIn"
-BACKEND_DEPENDS_IPK="libc, ca-bundle, kmod-inet-diag, kmod-netlink-diag, kmod-tun, curl, ucode, ucode-mod-fs, ucode-mod-uci, kmod-nft-tproxy, coreutils-base64, bind-dig, nftables, kmod-nft-nat, ip-full, unzip, gzip"
-BACKEND_DEPENDS_APK="bind-dig ca-bundle coreutils-base64 curl ip-full kmod-inet-diag kmod-netlink-diag kmod-nft-nat kmod-nft-tproxy kmod-tun libc nftables ucode ucode-mod-fs ucode-mod-uci unzip gzip !https-dns-proxy !nextdns !luci-app-passwall !luci-app-passwall2"
+BACKEND_DEPENDS_IPK="libc, ca-bundle, kmod-inet-diag, kmod-netlink-diag, kmod-tun, curl, ucode, ucode-mod-fs, ucode-mod-uci, kmod-nft-tproxy, kmod-nft-queue, coreutils-base64, bind-dig, nftables, kmod-nft-nat, ip-full, unzip, gzip, lua, luci-lib-nixio, luci-lib-jsonc"
+BACKEND_DEPENDS_APK="bind-dig ca-bundle coreutils-base64 curl ip-full kmod-inet-diag kmod-netlink-diag kmod-nft-nat kmod-nft-queue kmod-nft-tproxy kmod-tun libc lua luci-lib-jsonc luci-lib-nixio nftables ucode ucode-mod-fs ucode-mod-uci unzip gzip !https-dns-proxy !nextdns !luci-app-passwall !luci-app-passwall2"
 BACKEND_CONFLICTS_IPK="https-dns-proxy, nextdns, luci-app-passwall, luci-app-passwall2"
 APP_DEPENDS_IPK="libc, luci-base, loghorizon"
 APP_DEPENDS_APK="libc luci-base loghorizon"
@@ -170,6 +170,7 @@ build_backend_root() {
   make_dir "$output_root/usr/lib/loghorizon"
 
   install -m 0755 "$ROOT_DIR/loghorizon/files/etc/init.d/loghorizon" "$output_root/etc/init.d/loghorizon"
+  install -m 0755 "$ROOT_DIR/loghorizon/files/etc/init.d/loghorizon-dpi-auto" "$output_root/etc/init.d/loghorizon-dpi-auto"
   install -m 0600 "$ROOT_DIR/loghorizon/files/etc/config/loghorizon" "$output_root/etc/config/loghorizon"
   install -m 0755 "$ROOT_DIR/loghorizon/files/usr/bin/loghorizon" "$output_root/usr/bin/loghorizon"
   cp -a "$ROOT_DIR/loghorizon/files/usr/lib/." "$output_root/usr/lib/loghorizon/"
@@ -178,7 +179,7 @@ build_backend_root() {
     "$output_root/usr/lib/loghorizon/core/constants.uc"
 
   normalize_package_root_modes "$output_root"
-  chmod 0755 "$output_root/etc/init.d/loghorizon" "$output_root/usr/bin/loghorizon"
+  chmod 0755 "$output_root/etc/init.d/loghorizon" "$output_root/etc/init.d/loghorizon-dpi-auto" "$output_root/usr/bin/loghorizon"
   chmod 0600 "$output_root/etc/config/loghorizon"
 }
 

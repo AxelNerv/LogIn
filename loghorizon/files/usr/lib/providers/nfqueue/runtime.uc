@@ -311,9 +311,32 @@ function file_first_line(path) {
     return trim(newline >= 0 ? substr(data, 0, newline) : data);
 }
 
-function kill_pidfile_process(path, signal) {
+function pid_matches_expected(pid, expected_needle) {
+    expected_needle = as_string(expected_needle);
+    if (expected_needle == "")
+        return true;
+    let cmdline = fs.readfile("/proc/" + as_string(pid) + "/cmdline");
+    if (cmdline == null)
+        return true;
+    return index(replace(cmdline, /\x00/g, " "), expected_needle) >= 0;
+}
+
+function trim_log_file_if_large(logfile) {
+    logfile = as_string(logfile);
+    if (logfile == "")
+        return;
+    let st = fs.stat(logfile);
+    if (st == null || int(st.size || 0) <= 262144)
+        return;
+    let data = fs.readfile(logfile);
+    if (data == null || length(data) <= 32768)
+        return;
+    fs.writefile(logfile, substr(data, length(data) - 32768));
+}
+
+function kill_pidfile_process(path, signal, expected_needle) {
     let pid = file_first_line(path);
-    if (pid == "")
+    if (pid == "" || !pid_matches_expected(pid, expected_needle))
         return;
     if (signal == "9") {
         if (runtime_pid_running(pid))
@@ -468,32 +491,47 @@ function supervisor_command(cfg, queue, raw_opt, child_pidfile) {
     return command_from_args(args) + " & child=$!; echo $child > " + shell_quote(child_pidfile) + "; wait $child; rc=$?; rm -f " + shell_quote(child_pidfile) + "; exit $rc";
 }
 
-function supervisor(cfg, section, queue, raw_opt, child_pidfile) {
+function supervisor(cfg, section, queue, raw_opt, child_pidfile, logfile) {
+    let base_delay = int(cfg.respawn_delay || "5");
+    if (base_delay < 1)
+        base_delay = 5;
+    let delay = base_delay;
+    let max_delay = 30;
+
     while (true) {
+        trim_log_file_if_large(logfile);
         if (!provider_available(cfg)) {
-            print(command_output_from_args([ "date", "+%Y-%m-%d %H:%M:%S" ]), " Provider ", cfg.binary, " is not executable; retrying in ", cfg.respawn_delay, " seconds\n");
-            command_success_from_args([ "sleep", cfg.respawn_delay ]);
+            print(command_output_from_args([ "date", "+%Y-%m-%d %H:%M:%S" ]), " Provider ", cfg.binary, " is not executable; retrying in ", delay, " seconds\n");
+            sleep(delay * 1000);
+            if (delay < max_delay)
+                delay = delay * 2 > max_delay ? max_delay : delay * 2;
             continue;
         }
 
+        let started_at = int(clock()[0]);
         let rc = command_status("sh -c " + shell_quote(supervisor_command(cfg, queue, raw_opt, child_pidfile)));
-        print(command_output_from_args([ "date", "+%Y-%m-%d %H:%M:%S" ]), " ", cfg.binary_name, " for rule ", as_string(section), " exited with code ", rc, "; respawning in ", cfg.respawn_delay, " seconds\n");
-        command_success_from_args([ "sleep", cfg.respawn_delay ]);
+        let ran_for = int(clock()[0]) - started_at;
+        if (ran_for >= 30)
+            delay = base_delay;
+        print(command_output_from_args([ "date", "+%Y-%m-%d %H:%M:%S" ]), " ", cfg.binary_name, " for rule ", as_string(section), " exited with code ", rc, "; respawning in ", delay, " seconds\n");
+        sleep(delay * 1000);
+        if (ran_for < 30 && delay < max_delay)
+            delay = delay * 2 > max_delay ? max_delay : delay * 2;
     }
 }
 
 function stop_runtime(cfg) {
     for (let pidfile in pidfiles_in_dir(cfg.pid_dir))
-        kill_pidfile_process(pidfile, "");
+        kill_pidfile_process(pidfile, "", "supervisor");
     for (let pidfile in pidfiles_in_dir(cfg.child_pid_dir))
-        kill_pidfile_process(pidfile, "");
+        kill_pidfile_process(pidfile, "", cfg.binary_name);
 
     command_success_from_args([ "sleep", "1" ]);
 
     for (let pidfile in pidfiles_in_dir(cfg.pid_dir))
-        kill_pidfile_process(pidfile, "9");
+        kill_pidfile_process(pidfile, "9", "supervisor");
     for (let pidfile in pidfiles_in_dir(cfg.child_pid_dir))
-        kill_pidfile_process(pidfile, "9");
+        kill_pidfile_process(pidfile, "9", cfg.binary_name);
 
     let remove_args = [ "rm", "-rf", cfg.pid_dir, cfg.child_pid_dir, cfg.log_dir ];
     if (cfg.hostlist_dir != "")
@@ -523,7 +561,8 @@ function start_rule(cfg, section, index_value) {
         name,
         "" + queue,
         raw_opt,
-        child_pidfile
+        child_pidfile,
+        logfile
     ]) + " >>" + shell_quote(logfile) + " 2>&1 1000>&- & echo $!";
     let pid = trim(command_output("sh -c " + shell_quote(command)));
     if (pid == "" || fs.writefile(pidfile, pid + "\n") == null) {
@@ -531,23 +570,41 @@ function start_rule(cfg, section, index_value) {
         exit(1);
     }
 
-    command_success_from_args([ "sleep", "1" ]);
-    if (!runtime_pid_running(pid)) {
-        log_message(cfg.binary_name + " failed to start for rule '" + name + "'. Check " + logfile + ". Aborted.", "fatal");
-        exit(1);
+    let child_started = false;
+    for (let attempt = 0; attempt < 3; attempt++) {
+        sleep(500);
+        if (!runtime_pid_running(pid)) {
+            log_message(cfg.binary_name + " failed to start for rule '" + name + "'. Check " + logfile + ". Aborted.", "fatal");
+            exit(1);
+        }
+
+        let child_pid = file_first_line(child_pidfile);
+        if (child_pid != "" && runtime_pid_running(child_pid)) {
+            child_started = true;
+            break;
+        }
     }
 
-    let child_pid = file_first_line(child_pidfile);
-    if (child_pid == "" || !runtime_pid_running(child_pid))
-        log_message(cfg.binary_name + " supervisor started for rule '" + name + "', but " + cfg.binary_name + " is not running yet. Check " + logfile + ".", "warn");
+    if (!child_started) {
+        kill_pidfile_process(pidfile, "");
+        sleep(200);
+        kill_pidfile_process(pidfile, "9");
+        log_message(cfg.binary_name + " failed to start for rule '" + name + "' (child process is not running). Check " + logfile + ". Aborted.", "fatal");
+        exit(1);
+    }
 }
 
 function start_runtime(cfg) {
     stop_runtime(cfg);
 
     let sections = enabled_sections(cfg);
-    if (length(sections) == 0 || !provider_available(cfg))
+    if (length(sections) == 0)
         return;
+
+    if (!provider_available(cfg)) {
+        log_message("Cannot start " + cfg.status_label + " runtime: provider binary is not available at " + cfg.provider_bin, "error");
+        return;
+    }
 
     cleanup_legacy_runtime(cfg);
     if (!ensure_runtime_dirs(cfg)) {
@@ -740,18 +797,29 @@ function check_json(cfg) {
 
 function create_nft_rules(cfg) {
     let sections = enabled_sections(cfg);
-    if (length(sections) == 0 || !provider_available(cfg))
+    if (length(sections) == 0)
         return;
 
-    command_success_from_args([ "nft", "add", "rule", "inet", NFT_TABLE_NAME, "mangle_output", "meta", "mark", "&", cfg.desync_mark, "==", cfg.desync_mark, "return" ]);
-    command_success_from_args([ "nft", "add", "rule", "inet", NFT_TABLE_NAME, "mangle_output", "meta", "mark", "&", cfg.desync_mark_postnat, "==", cfg.desync_mark_postnat, "return" ]);
+    if (!provider_available(cfg)) {
+        log_message("Skipping " + cfg.status_label + " NFQUEUE nftables rules: provider binary is not available at " + cfg.provider_bin, "error");
+        return;
+    }
+
+    if (!command_success_from_args([ "nft", "add", "rule", "inet", NFT_TABLE_NAME, "mangle_output", "meta", "mark", "&", cfg.desync_mark, "==", cfg.desync_mark, "return" ]) ||
+        !command_success_from_args([ "nft", "add", "rule", "inet", NFT_TABLE_NAME, "mangle_output", "meta", "mark", "&", cfg.desync_mark_postnat, "==", cfg.desync_mark_postnat, "return" ])) {
+        log_message("Failed to add " + cfg.status_label + " desync bypass nftables rules in " + NFT_TABLE_NAME + ". Aborted.", "fatal");
+        exit(1);
+    }
 
     let index_value = 1;
     for (let section in sections) {
         let mark = route_mark_hex(cfg, index_value);
         let queue = "" + queue_number(cfg, index_value);
-        command_success_from_args([ "nft", "add", "rule", "inet", NFT_TABLE_NAME, "mangle_output", "meta", "mark", mark, "meta", "l4proto", "tcp", "counter", "queue", "num", queue, "bypass" ]);
-        command_success_from_args([ "nft", "add", "rule", "inet", NFT_TABLE_NAME, "mangle_output", "meta", "mark", mark, "meta", "l4proto", "udp", "counter", "queue", "num", queue, "bypass" ]);
+        if (!command_success_from_args([ "nft", "add", "rule", "inet", NFT_TABLE_NAME, "mangle_output", "meta", "mark", mark, "meta", "l4proto", "tcp", "counter", "queue", "num", queue, "bypass" ]) ||
+            !command_success_from_args([ "nft", "add", "rule", "inet", NFT_TABLE_NAME, "mangle_output", "meta", "mark", mark, "meta", "l4proto", "udp", "counter", "queue", "num", queue, "bypass" ])) {
+            log_message("Failed to add " + cfg.status_label + " NFQUEUE nftables rules for queue " + queue + " (check kmod-nft-queue and " + NFT_TABLE_NAME + "). Aborted.", "fatal");
+            exit(1);
+        }
         index_value++;
     }
 }
@@ -763,7 +831,7 @@ function run(provider, argv) {
     let kind = cfg.kind;
 
     if (mode == "supervisor")
-        supervisor(cfg, argv[1], argv[2], argv[3], argv[4]);
+        supervisor(cfg, argv[1], argv[2], argv[3], argv[4], argv[5] || "");
     else if (mode == "start-runtime")
         start_runtime(cfg);
     else if (mode == "stop-runtime")

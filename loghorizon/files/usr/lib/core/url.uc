@@ -91,12 +91,12 @@ function strip_first_scheme_marker(value) {
 
 function authority(value) {
     value = strip_first_scheme_marker(value);
-    let at = rindex(value, "@");
-    if (at >= 0)
-        value = substr(value, at + 1);
-
     let end = first_index_any(value, ["/", "?", "#"], 0);
-    return end >= 0 ? substr(value, 0, end) : value;
+    if (end >= 0)
+        value = substr(value, 0, end);
+
+    let at = rindex(value, "@");
+    return at >= 0 ? substr(value, at + 1) : value;
 }
 
 function host(value) {
@@ -142,9 +142,9 @@ function path(value) {
     let slash = index(value, "/");
     value = slash >= 0 ? substr(value, slash) : "";
 
-    let query = index(value, "?");
-    if (query >= 0)
-        value = substr(value, 0, query);
+    let end = first_index_any(value, ["?", "#"], 0);
+    if (end >= 0)
+        value = substr(value, 0, end);
 
     return value;
 }

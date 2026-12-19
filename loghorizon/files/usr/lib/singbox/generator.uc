@@ -2072,21 +2072,54 @@ function manual_trojan_outbound(link, tag_name) {
     return outbound;
 }
 
+function parse_hysteria2_port_ranges(value) {
+    value = trim(as_string(value));
+    if (value == "" || (index(value, ",") < 0 && index(value, "-") < 0))
+        return null;
+
+    let result = [];
+    for (let entry in split(value, ",")) {
+        entry = trim(as_string(entry));
+        if (entry == "")
+            return null;
+        let dash = index(entry, "-");
+        if (dash >= 0) {
+            let start = parse_port(substr(entry, 0, dash));
+            let finish = parse_port(substr(entry, dash + 1));
+            if (start == null || finish == null || start > finish)
+                return null;
+            push(result, start + ":" + finish);
+        }
+        else {
+            let single = parse_port(entry);
+            if (single == null)
+                return null;
+            push(result, single + ":" + single);
+        }
+    }
+    return length(result) > 0 ? result : null;
+}
+
 function manual_hysteria2_outbound(link, tag_name) {
     let query = url_query_params(link);
     let host = url_host(link);
-    let port = parse_port(as_string(query.mport || "") != "" ? query.mport : url_port(link));
+    let port_raw = as_string(query.mport || "") != "" ? query.mport : url_port(link);
+    let server_ports = parse_hysteria2_port_ranges(port_raw);
+    let port = server_ports == null ? parse_port(port_raw) : null;
     let password = url_userinfo(link);
-    if (host == "" || port == null || password == "")
+    if (host == "" || (server_ports == null && port == null) || password == "")
         runtime_generate_unsupported("manual Hysteria2 proxy link is invalid");
 
     let outbound = {
         type: "hysteria2",
         tag: tag_name,
         server: host,
-        server_port: port,
         password
     };
+    if (server_ports != null)
+        outbound.server_ports = server_ports;
+    else
+        outbound.server_port = port;
     if (as_string(query.obfs || "") != "")
         outbound.obfs = { type: as_string(query.obfs), password: as_string(query["obfs-password"] || "") };
     if (as_string(query.upmbps || "") != "")
@@ -2102,7 +2135,7 @@ function manual_link_outbound(link, tag_name) {
     if (scheme == "vmess")
         return manual_vmess_outbound(link, tag_name);
 
-    link = url_strip_fragment_value(url_decode(link));
+    link = url_strip_fragment_value(link);
     scheme = url_scheme(link);
     if (scheme == "socks4" || scheme == "socks4a" || scheme == "socks5")
         return manual_socks_outbound(link, tag_name);
@@ -2460,19 +2493,22 @@ function source_file_exists(path) {
 function rebuild_local_domain_ip_list_ruleset(section_name, references, domains_only) {
     let ruleset_path = domain_ip_list_ruleset_path(section_name);
     let has_local = false;
+    let has_remote = false;
 
     for (let reference in references) {
-        if (reference_is_local(reference)) {
+        if (reference_is_local(reference))
             has_local = true;
-            break;
-        }
+        else if (trim(as_string(reference)) != "")
+            has_remote = true;
     }
 
     if (!has_local)
         return;
 
-    fs.unlink(ruleset_path);
-    source_rulesets.create_source(ruleset_path);
+    if (!has_remote || !source_file_exists(ruleset_path)) {
+        fs.unlink(ruleset_path);
+        source_rulesets.create_source(ruleset_path);
+    }
 
     for (let reference in references) {
         reference = as_string(reference);

@@ -739,6 +739,35 @@ function restart_loghorizon_after_successful_change() {
     run_logged("Restarting logIn after successful component change", command_from_args([ SERVICE_INIT, "restart" ]));
 }
 
+// Package scripts may replace /etc/sing-box/config.json. Keep a private copy
+// for a syntax check before starting the new binary with the active rules.
+let sing_box_check_snapshot = "";
+
+function snapshot_sing_box_config(action, current_version) {
+    sing_box_check_snapshot = "";
+    let active_path = uci_core.available() ? uci_core.get("sing-box.main.conffile") : "";
+    let config = getenv("LOGHORIZON_SING_BOX_CONFIG_PATH") || active_path || "/etc/sing-box/config.json";
+    if (!loghorizon_was_running && (substr(config, 0, 1) != "/" || !file_nonempty(config)))
+        return;
+    if (!init_tmp_dir())
+        action_fail("sing_box", action, "Failed to prepare configuration validation", current_version);
+    sing_box_check_snapshot = tmp_dir + "/previous-config.json";
+    if (substr(config, 0, 1) != "/" || !file_nonempty(config) || !command_success("umask 077 && " +
+        command_from_args([ "cp", config, sing_box_check_snapshot ])))
+        action_fail("sing_box", action, "Failed to save the sing-box configuration for validation", current_version);
+}
+
+function accepts_sing_box_config(binary_path, library_dir) {
+    if (!file_nonempty(sing_box_check_snapshot))
+        return !loghorizon_was_running;
+    binary_path = as_string(binary_path) != "" ? as_string(binary_path) : "/usr/bin/sing-box";
+    let env_prefix = as_string(library_dir) != "" ? "LD_LIBRARY_PATH=" + shell_quote(library_dir) + " " : "";
+    if (command_success(env_prefix + command_from_args([ binary_path, "check", "-c", sing_box_check_snapshot ])))
+        return true;
+    updates_log("New sing-box rejected the previous configuration; restoring the working version", "error");
+    return false;
+}
+
 function stop_loghorizon_before_sing_box_change() {
     if (loghorizon_stopped_for_sing_box_change)
         return;
@@ -1069,9 +1098,17 @@ function read_sing_box_binary_version(binary, library_dir) {
     return trim(helper_output_input(command_output(command), "stdin-first-line-last-field", []));
 }
 
+// The generator still emits an ip_cidr response filter in logical DNS rules.
+// Enforce the same limit for all variants until the 1.14 migration is tested.
+const SING_BOX_MAX_SUPPORTED_MINOR = getenv("LOGHORIZON_SING_BOX_MAX_SUPPORTED_MINOR") || "1.13";
+
+function sing_box_version_supported(version) {
+    return helper_success("sing-box-tag-within-minor", [ version, SING_BOX_MAX_SUPPORTED_MINOR ]);
+}
+
 function validate_sing_box_extended_binary(binary, library_dir) {
     let version = read_sing_box_binary_version(binary, library_dir || "");
-    return index(version, "extended") >= 0 ? version : "";
+    return index(version, "extended") >= 0 && sing_box_version_supported(version) ? version : "";
 }
 
 function move_file_portable(source_path, target_path) {
@@ -1145,21 +1182,85 @@ function sing_box_extended_tag_is_stable(tag) {
     return tag != "" && index(tag, "alpha") < 0 && index(tag, "beta") < 0 && index(tag, "rc") < 0;
 }
 
-// Newest sing-box line the config generator is verified against. sing-box 1.14
-// rejects the legacy ip_cidr response filter in logical DNS rules (the
-// source-aware bypass rule), so updates stay on 1.13 until the generator emits
-// evaluate + match_response. Raise this once that is done and tested.
-const SING_BOX_EXTENDED_MAX_SUPPORTED_MINOR = getenv("LOGHORIZON_SING_BOX_MAX_SUPPORTED_MINOR") || "1.13";
+// The release tag alone does not identify the contents of an OpenWrt IPK.
+// Read the control record without unpacking files or running package scripts.
+function extended_package_matches_release(package_file, release_tag) {
+    if (is_apk())
+        return true; // APK has a different container. Check the tag and installed binary.
+    let control = "";
+    for (let prefix in [ "", "./" ]) {
+        let archive = command_from_args([ "tar", "-xOzf", package_file, prefix + "control.tar.gz" ]);
+        control = command_output(archive + " 2>/dev/null | tar -xOzf - ./control 2>/dev/null");
+        if (control != "")
+            break;
+    }
+    let pkg = match(control, /(^|\n)Package: ([^ \r\n]+)/);
+    let ver = match(control, /(^|\n)Version: ([^ \r\n]+)/);
+    if (!pkg || pkg[2] != "sing-box-extended" || !ver)
+        return false;
+    let version = replace(ver[2], /~/g, "-");
+    return sing_box_version_supported(version) &&
+        normalize_sing_box_version(version) == normalize_sing_box_version(release_tag);
+}
 
-function sing_box_extended_tag_is_supported(tag) {
-    return helper_success("sing-box-tag-within-minor", [ tag, SING_BOX_EXTENDED_MAX_SUPPORTED_MINOR ]);
+function stage_verify_extended_ipk_before_stop(package_file, latest_version) {
+    if (is_apk() || !init_tmp_dir())
+        return true;
+
+    let stage_dir = tmp_dir + "/ipk-precheck." + owner_pid();
+    if (!ensure_dir(stage_dir))
+        return true;
+
+    let data_tar = stage_dir + "/data.tar.gz";
+    let extracted_data = false;
+    for (let prefix in [ "", "./" ]) {
+        if (command_success(command_from_args([ "tar", "-xOzf", package_file, prefix + "data.tar.gz" ]) +
+            " >" + shell_quote(data_tar) + " 2>/dev/null") && file_nonempty(data_tar)) {
+            extracted_data = true;
+            break;
+        }
+    }
+    if (!extracted_data) {
+        command_success_from_args([ "rm", "-rf", stage_dir ]);
+        return true;
+    }
+
+    let bin_member = select_archive_member_path(data_tar, "sing-box");
+    if (bin_member == "") {
+        command_success_from_args([ "rm", "-rf", stage_dir ]);
+        return true;
+    }
+
+    let staged_bin = stage_dir + "/sing-box";
+    if (!command_success(command_from_args([ "tar", "-xzf", data_tar, "-O", bin_member ]) +
+        " >" + shell_quote(staged_bin) + " 2>/dev/null") ||
+        !file_nonempty(staged_bin) ||
+        !command_success_from_args([ "chmod", "0755", staged_bin ])) {
+        command_success_from_args([ "rm", "-rf", stage_dir ]);
+        return true;
+    }
+
+    let cronet_member = select_archive_member_path(data_tar, "libcronet.so");
+    if (cronet_member != "") {
+        let staged_cronet = stage_dir + "/libcronet.so";
+        if (command_success(command_from_args([ "tar", "-xzf", data_tar, "-O", cronet_member ]) +
+            " >" + shell_quote(staged_cronet) + " 2>/dev/null") && file_nonempty(staged_cronet))
+            command_success_from_args([ "chmod", "0644", staged_cronet ]);
+    }
+
+    let staged_version = validate_sing_box_extended_binary(staged_bin, stage_dir);
+    let ok = staged_version != "" &&
+        normalize_sing_box_version(staged_version) == latest_version &&
+        accepts_sing_box_config(staged_bin, stage_dir);
+    command_success_from_args([ "rm", "-rf", stage_dir ]);
+    return ok;
 }
 
 function set_sing_box_extended_release_from_json(release_json, compressed) {
     if (as_string(release_json) == "")
         return null;
     let tag = trim(helper_output_input(release_json, "object-get-default", [ "tag_name", "" ]));
-    if (!sing_box_extended_tag_is_stable(tag) || !sing_box_extended_tag_is_supported(tag))
+    if (!sing_box_extended_tag_is_stable(tag) || !sing_box_version_supported(tag))
         return null;
 
     let asset_url = "";
@@ -1194,10 +1295,10 @@ function resolve_sing_box_extended_release(compressed) {
     if (resolved != null)
         return resolved;
 
-    let releases_json = fetch_github_releases_json("shtorm-7", "sing-box-extended", "30");
+    let releases_json = fetch_github_releases_json("shtorm-7", "sing-box-extended", "100");
     if (releases_json == "")
         return null;
-    let tag = trim(helper_output_input(releases_json, "sing-box-extended-release-tag", [ SING_BOX_EXTENDED_MAX_SUPPORTED_MINOR ]));
+    let tag = trim(helper_output_input(releases_json, "sing-box-extended-release-tag", [ SING_BOX_MAX_SUPPORTED_MINOR ]));
     if (tag == "")
         return null;
     release_json = helper_output_input(releases_json, "release-by-tag", [ tag ]);
@@ -1236,7 +1337,8 @@ function restore_sing_box_extended_package_variant() {
     if (release == null)
         return false;
     let package_file = tmp_dir + "/" + release.asset_name;
-    if (!download_with_retry(release.asset_url, package_file, release.asset_name))
+    if (!download_with_retry(release.asset_url, package_file, release.asset_name) ||
+        !extended_package_matches_release(package_file, release.tag))
         return false;
     prepare_sing_box_package_service_install();
     pkg_remove_sing_box_conflict("sing-box-tiny");
@@ -1254,6 +1356,10 @@ function restore_sing_box_extended_package_variant() {
 }
 
 function replace_sing_box_package_variant(target_package, conflict_package, target_version) {
+    // opkg selects by name. Recheck the index before removing a conflicting package.
+    if (!sing_box_version_supported(target_version) ||
+        (!is_apk() && available_package_version(target_package) != target_version))
+        return false;
     prepare_sing_box_package_service_install();
     if ((as_string(conflict_package) == "" || !pkg_is_installed(conflict_package)) &&
         (target_package == "sing-box-extended" || !pkg_is_installed("sing-box-extended")))
@@ -1284,34 +1390,14 @@ function restore_sing_box_package_variant(previous_variant) {
     return false;
 }
 
-function sing_box_variant_is_package_managed(variant) {
-    return variant == "stable" || variant == "tiny" || variant == "extended";
-}
-
 function restore_sing_box_install_backup(previous_variant, backup_binary) {
-    // Reinstalling the extended package resolves the latest release, which is
-    // the very build that just failed. The saved binary is the one that worked.
-    if (previous_variant == "extended" && as_string(backup_binary) != "" &&
-        file_nonempty(backup_binary)) {
-        if (restore_sing_box_backup(backup_binary)) {
-            updates_log("Restored the previous sing-box-extended binary", "warn");
-            return true;
-        }
-        updates_log("Failed to restore the previous sing-box-extended binary backup", "error");
+    // Resolving "latest" during rollback can reinstall the exact build that failed.
+    if (as_string(backup_binary) != "" && file_nonempty(backup_binary)) {
+        let restored = restore_sing_box_backup(backup_binary);
+        updates_log(restored ? "Restored the previous sing-box binary" :
+            "Failed to restore the previous sing-box binary", restored ? "warn" : "error");
+        return restored;
     }
-
-    if (sing_box_variant_is_package_managed(previous_variant)) {
-        if (restore_sing_box_package_variant(previous_variant))
-            return true;
-        if (as_string(backup_binary) != "" && restore_sing_box_backup(backup_binary)) {
-            updates_log("Package rollback failed; restored the previous sing-box binary backup", "warn");
-            return true;
-        }
-        return false;
-    }
-
-    if (as_string(backup_binary) != "")
-        return restore_sing_box_backup(backup_binary);
     return restore_sing_box_package_variant(previous_variant);
 }
 
@@ -1319,28 +1405,13 @@ function restore_sing_box_after_failed_extended_install(previous_variant, backup
     if (as_string(archive_file) != "")
         remove_file(archive_file);
     let restore_status = true;
-    if (cronet_touched)
-        restore_file_backup("/usr/lib/libcronet.so", backup_cronet);
+    if (cronet_touched && !restore_file_backup("/usr/lib/libcronet.so", backup_cronet))
+        restore_status = false;
     if (!restore_sing_box_install_backup(previous_variant, backup_binary))
         restore_status = false;
     restore_sing_box_variant_state(previous_marker, previous_version_state);
-    restore_sing_box_service_from_marker(previous_marker);
-    clear_version_caches();
-    return restore_status;
-}
-
-function restore_sing_box_after_failed_extended_package_install(previous_variant, backup_binary, backup_cronet, previous_marker, previous_version_state, package_file, cronet_touched) {
-    if (as_string(package_file) != "")
-        remove_file(package_file);
-    pkg_remove_sing_box_conflict("sing-box-extended");
-    let restore_status = restore_sing_box_install_backup(previous_variant, backup_binary);
-    if (cronet_touched) {
-        restore_file_backup("/usr/lib/libcronet.so", backup_cronet);
-        if (file_nonempty("/usr/lib/libcronet.so"))
-            command_success_from_args([ "chmod", "0644", "/usr/lib/libcronet.so" ]);
-    }
-    restore_sing_box_variant_state(previous_marker, previous_version_state);
-    restore_sing_box_service_from_marker(previous_marker);
+    if (!restore_sing_box_service_from_marker(previous_marker))
+        restore_status = false;
     clear_version_caches();
     return restore_status;
 }
@@ -1363,6 +1434,13 @@ function restore_sing_box_after_failed_package_install(target_package, previous_
     }
     clear_version_caches();
     return restore_status;
+}
+
+function restore_sing_box_after_failed_extended_package_install(previous_variant, backup_binary, backup_cronet, previous_marker, previous_version_state, package_file, cronet_touched) {
+    if (as_string(package_file) != "")
+        remove_file(package_file);
+    return restore_sing_box_after_failed_package_install("sing-box-extended", previous_variant,
+        backup_binary, backup_cronet, previous_marker, previous_version_state, cronet_touched);
 }
 
 function fail_package_sing_box_install(action, tiny, reason, current_version, latest_version,
@@ -1403,32 +1481,39 @@ function install_sing_box_extended_package(action) {
     let package_file = tmp_dir + "/" + release.asset_name;
     if (!download_with_retry(release.asset_url, package_file, release.asset_name))
         action_fail("sing_box", action, "Failed to download sing-box-extended package", current_version, latest_version);
+    if (!extended_package_matches_release(package_file, release.tag))
+        action_fail("sing_box", action, "Incompatible or mismatched sing-box-extended package", current_version);
+
+    snapshot_sing_box_config(action, current_version);
+    if (!stage_verify_extended_ipk_before_stop(package_file, latest_version)) {
+        remove_file(package_file);
+        action_fail("sing_box", action, "Downloaded sing-box-extended package failed pre-install validation; running service was not stopped", current_version, latest_version);
+    }
 
     if (!run_logged("Updating package lists before sing-box-extended package installation", pkg_list_update_command()))
         action_fail("sing_box", action, "Failed to update package lists", current_version, latest_version);
 
     stop_loghorizon_before_sing_box_change();
-    prepare_sing_box_package_service_install();
 
+    // Preserve the installed files before opkg removes any conflicting variant.
     let backup_binary = "";
     let backup_cronet = "";
-    let cronet_touched = false;
-    if (current_variant == "extended" || current_variant == "extended-compressed") {
-        if (file_exists("/usr/bin/sing-box")) {
-            backup_binary = "/usr/bin/sing-box.loghorizon-backup." + owner_pid();
-            if (!move_file_to_backup("/usr/bin/sing-box", backup_binary))
-                action_fail("sing_box", action, "Failed to backup current sing-box binary", current_version, latest_version);
-        }
-        if (file_exists("/usr/lib/libcronet.so")) {
-            cronet_touched = true;
-            backup_cronet = "/usr/lib/libcronet.so.loghorizon-backup." + owner_pid();
-            if (!move_file_to_backup("/usr/lib/libcronet.so", backup_cronet)) {
-                restore_sing_box_after_failed_extended_package_install(current_variant, backup_binary, backup_cronet, previous_marker, previous_version_state, package_file, cronet_touched);
-                action_fail("sing_box", action, "Failed to backup current libcronet.so", current_version, latest_version);
-            }
+    let cronet_touched = file_exists("/usr/lib/libcronet.so");
+    if (file_exists("/usr/bin/sing-box")) {
+        backup_binary = "/usr/bin/sing-box.loghorizon-backup." + owner_pid();
+        if (!move_file_to_backup("/usr/bin/sing-box", backup_binary))
+            action_fail("sing_box", action, "Failed to backup current sing-box binary", current_version, latest_version);
+    }
+    if (cronet_touched) {
+        backup_cronet = "/usr/lib/libcronet.so.loghorizon-backup." + owner_pid();
+        if (!move_file_to_backup("/usr/lib/libcronet.so", backup_cronet)) {
+            if (backup_binary != "")
+                restore_sing_box_backup(backup_binary);
+            action_fail("sing_box", action, "Failed to backup current libcronet.so", current_version, latest_version);
         }
     }
 
+    prepare_sing_box_package_service_install();
     if (!run_logged_pkg_remove_sing_box_conflict("sing-box-tiny", "Removing sing-box-tiny before sing-box-extended package installation")) {
         restore_sing_box_after_failed_extended_package_install(current_variant, backup_binary, backup_cronet, previous_marker, previous_version_state, package_file, cronet_touched);
         action_fail("sing_box", action, "Failed to remove sing-box-tiny before sing-box-extended package installation", current_version, latest_version);
@@ -1438,22 +1523,6 @@ function install_sing_box_extended_package(action) {
         action_fail("sing_box", action, "Failed to remove sing-box before sing-box-extended package installation", current_version, latest_version);
     }
 
-    if (backup_binary == "" && file_exists("/usr/bin/sing-box")) {
-        backup_binary = "/usr/bin/sing-box.loghorizon-backup." + owner_pid();
-        if (!move_file_to_backup("/usr/bin/sing-box", backup_binary)) {
-            restore_sing_box_after_failed_extended_package_install(current_variant, backup_binary, backup_cronet, previous_marker, previous_version_state, package_file, cronet_touched);
-            action_fail("sing_box", action, "Failed to backup existing sing-box binary", current_version, latest_version);
-        }
-    }
-    if (!cronet_touched && file_exists("/usr/lib/libcronet.so")) {
-        cronet_touched = true;
-        backup_cronet = "/usr/lib/libcronet.so.loghorizon-backup." + owner_pid();
-        if (!move_file_to_backup("/usr/lib/libcronet.so", backup_cronet)) {
-            restore_sing_box_after_failed_extended_package_install(current_variant, backup_binary, backup_cronet, previous_marker, previous_version_state, package_file, cronet_touched);
-            action_fail("sing_box", action, "Failed to backup current libcronet.so", current_version, latest_version);
-        }
-    }
-
     if (!run_logged("Installing sing-box-extended package " + release.asset_name, pkg_install_files_command([ package_file ]))) {
         restore_sing_box_after_failed_extended_package_install(current_variant, backup_binary, backup_cronet, previous_marker, previous_version_state, package_file, cronet_touched);
         action_fail("sing_box", action, "Failed to install sing-box-extended package", current_version, latest_version);
@@ -1461,7 +1530,7 @@ function install_sing_box_extended_package(action) {
     remove_file(package_file);
 
     let new_version = validate_sing_box_extended_binary("/usr/bin/sing-box", "/usr/lib");
-    if (new_version == "") {
+    if (new_version == "" || normalize_sing_box_version(new_version) != latest_version || !accepts_sing_box_config()) {
         if (restore_sing_box_after_failed_extended_package_install(current_variant, backup_binary, backup_cronet, previous_marker, previous_version_state, package_file, cronet_touched))
             action_fail("sing_box", action, "Installed sing-box-extended package failed validation; previous sing-box variant was restored", current_version, latest_version);
         action_fail("sing_box", action, "Installed sing-box-extended package failed validation and previous sing-box variant could not be restored", current_version, latest_version);
@@ -1552,13 +1621,14 @@ function install_sing_box_extended(action, compressed) {
         }
     }
 
+    snapshot_sing_box_config(action, current_version);
     remove_file(archive_file);
     stop_loghorizon_before_sing_box_change();
     let new_version = validate_sing_box_extended_binary(tmp_binary, tmp_dir);
-    if (new_version == "") {
+    if (new_version == "" || normalize_sing_box_version(new_version) != latest_version || !accepts_sing_box_config(tmp_binary, tmp_dir)) {
         remove_file(tmp_binary);
         remove_file(tmp_cronet);
-        action_fail("sing_box", action, "Downloaded " + label + " failed validation", current_version, latest_version);
+        action_fail("sing_box", action, "Downloaded " + label + " failed validation; installed sing-box was not modified", current_version, latest_version);
     }
 
     let backup_binary = "";
@@ -1625,7 +1695,7 @@ function install_sing_box_extended(action, compressed) {
     remove_file(archive_file);
 
     new_version = validate_sing_box_extended_binary("/usr/bin/sing-box", "/usr/lib");
-    if (new_version == "") {
+    if (new_version == "" || !accepts_sing_box_config()) {
         if (restore_sing_box_after_failed_extended_install(current_variant, backup_binary, backup_cronet, previous_marker, previous_version_state, archive_file, cronet_touched))
             action_fail("sing_box", action, "Installed " + label + " failed validation; previous sing-box variant was restored", current_version, latest_version);
         action_fail("sing_box", action, "Installed " + label + " failed validation and previous sing-box variant could not be restored", current_version, latest_version);
@@ -1652,6 +1722,14 @@ function install_sing_box_extended(action, compressed) {
     action_success("sing_box", action, label + " has been installed", new_version, latest_version, 1, "latest", release.release_url);
 }
 
+function require_supported_package_version(action, package_name, version, current_version) {
+    if (version == "")
+        action_fail("sing_box", action, "Failed to resolve " + package_name + " package version", current_version);
+    if (!sing_box_version_supported(version))
+        action_fail("sing_box", action, "Unsupported " + package_name + " version. Maximum supported branch is " +
+            SING_BOX_MAX_SUPPORTED_MINOR, current_version);
+}
+
 function install_package_sing_box(action, tiny) {
     let package_name = tiny ? "sing-box-tiny" : "sing-box";
     let conflict = tiny ? "sing-box" : "sing-box-tiny";
@@ -1664,28 +1742,23 @@ function install_package_sing_box(action, tiny) {
     if (current_version == "")
         current_version = binary_version;
     let latest_version = available_package_version(package_name);
-    if (latest_version == "")
-        latest_version = installed_package_version(package_name);
 
     if (action == "check_update") {
-        if (latest_version == "")
-            action_fail("sing_box", action, "Failed to resolve " + (tiny ? "tiny" : "stable") + " sing-box package version", current_version);
+        require_supported_package_version(action, package_name, latest_version, current_version);
         if (tiny && !sing_box_runtime_success("is-tiny", [ binary_version ]))
             action_fail("sing_box", action, "sing-box-tiny is not installed", current_version, latest_version);
         check_success("sing_box", current_version, latest_version, "");
     }
 
     if (!run_logged("Updating package lists before " + package_name + " installation", pkg_list_update_command()))
-        action_fail("sing_box", action, "Failed to update package lists", current_version, latest_version);
+        action_fail("sing_box", action, "Failed to update package lists", current_version);
     latest_version = available_package_version(package_name);
-    if (latest_version == "")
-        latest_version = installed_package_version(package_name);
-    if (latest_version == "")
-        action_fail("sing_box", action, "Failed to resolve " + (tiny ? "tiny" : "stable") + " sing-box package version", current_version);
+    require_supported_package_version(action, package_name, latest_version, current_version);
 
     let previous_variant = sing_box_runtime_output("variant", []);
     let previous_marker = sing_box_runtime_output("read-variant-marker", []);
     let previous_version_state = sing_box_runtime_output("read-version-state", []);
+    snapshot_sing_box_config(action, current_version);
     stop_loghorizon_before_sing_box_change();
 
     let backup_binary = "";
@@ -1708,8 +1781,8 @@ function install_package_sing_box(action, tiny) {
         }
     }
 
-    if (!run_logged("Installing " + label + " package", "sh -c " + shell_quote("exit 0")) ||
-        !replace_sing_box_package_variant(package_name, conflict, latest_version))
+    updates_log("Installing " + label + " package");
+    if (!replace_sing_box_package_variant(package_name, conflict, latest_version))
         fail_package_sing_box_install(action, tiny, "package installation failed", current_version, latest_version,
             package_name, previous_variant, backup_binary, backup_cronet, previous_marker, previous_version_state, cronet_touched);
 
@@ -1719,6 +1792,9 @@ function install_package_sing_box(action, tiny) {
             package_name, previous_variant, backup_binary, backup_cronet, previous_marker, previous_version_state, cronet_touched);
     if (sing_box_runtime_success("is-extended", [ new_version ]))
         fail_package_sing_box_install(action, tiny, "package was installed, but the active binary is still sing-box-extended", new_version, latest_version,
+            package_name, previous_variant, backup_binary, backup_cronet, previous_marker, previous_version_state, cronet_touched);
+    if (!sing_box_version_supported(new_version) || !accepts_sing_box_config())
+        fail_package_sing_box_install(action, tiny, "failed version or configuration validation", current_version, latest_version,
             package_name, previous_variant, backup_binary, backup_cronet, previous_marker, previous_version_state, cronet_touched);
     write_sing_box_variant_state(tiny ? "tiny" : "stable", new_version);
     restart_loghorizon_after_successful_change();

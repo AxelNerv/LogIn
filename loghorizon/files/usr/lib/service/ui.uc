@@ -120,6 +120,26 @@ function command_output_from_args(args) {
     return command_output(command_from_args(args));
 }
 
+function command_capture(command) {
+    let pipe = fs.popen(command, "r");
+    if (!pipe)
+        return { status: 1, output: "" };
+
+    let data = pipe.read("all");
+    let raw_status = int(pipe.close());
+    let status = raw_status > 255 ? int(raw_status / 256) : raw_status;
+    return { status, output: data == null ? "" : as_string(data) };
+}
+
+function log_worker_failure(label, status, output) {
+    let detail = trim(replace(as_string(output), /[\r\n]+/g, " | "));
+    if (detail == "")
+        return;
+    if (length(detail) > 400)
+        detail = substr(detail, 0, 400) + "...";
+    command_success_from_args([ "logger", "-t", "loghorizon", "[error] " + as_string(label) + " failed (rc=" + status + "): " + detail ]);
+}
+
 function command_status(command) {
     let status = int(system(command));
     return status > 255 ? int(status / 256) : status;
@@ -1402,9 +1422,11 @@ function service_action_worker(path, action, job_id_value, reason) {
     reason = as_string(reason || "");
     if (reason != "")
         push(args, reason);
-    let command = "LOGHORIZON_UI_ACTION_TRACKED=1 " + command_from_args(args) + " >/dev/null 2>&1";
-    let status = command_status(command);
-    finish_service_action_after_command(action, job_id_value, status, false);
+    let command = "LOGHORIZON_UI_ACTION_TRACKED=1 " + command_from_args(args) + " 2>&1";
+    let run = command_capture(command);
+    if (run.status != 0)
+        log_worker_failure("UI service action '" + as_string(action) + "'", run.status, run.output);
+    finish_service_action_after_command(action, job_id_value, run.status, false);
 }
 
 function service_action_wait_worker(path, action, job_id_value) {
@@ -1460,11 +1482,13 @@ function latency_clash_method(latency_type) {
 
 function latency_worker(path, latency_type, tag, timeout) {
     let method = latency_clash_method(latency_type).method;
-    let status = command_status(command_from_args([ BIN_PATH, "clash_api", method, tag, timeout, path ]) + " >/dev/null 2>&1");
-    if (status == 0)
-        write_finished_action_state(path, true, "Latency test completed", status);
-    else
-        write_finished_action_state(path, false, "Latency test failed", status);
+    let run = command_capture(command_from_args([ BIN_PATH, "clash_api", method, tag, timeout, path ]) + " 2>&1");
+    if (run.status == 0)
+        write_finished_action_state(path, true, "Latency test completed", run.status);
+    else {
+        log_worker_failure("UI latency test '" + as_string(method) + "'", run.status, run.output);
+        write_finished_action_state(path, false, "Latency test failed", run.status);
+    }
 }
 
 function latency_test_async(latency_type, section, tag, requested_timeout) {

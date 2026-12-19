@@ -9,6 +9,8 @@ on:
     paths:
       - 'build.sh'
       - 'install.sh'
+      - 'uninstall.sh'
+      - 'tools/openwrt/**'
       - 'loghorizon/files/etc/init.d/**'
       - 'luci-app-loghorizon/root/etc/uci-defaults/**'
       - 'tests/**/*.sh'
@@ -20,6 +22,8 @@ on:
     paths:
       - 'build.sh'
       - 'install.sh'
+      - 'uninstall.sh'
+      - 'tools/openwrt/**'
       - 'loghorizon/files/etc/init.d/**'
       - 'luci-app-loghorizon/root/etc/uci-defaults/**'
       - 'tests/**/*.sh'
@@ -48,6 +52,8 @@ jobs:
           mapfile -d '' scripts < <(
             find . -type f \
               \( -name '*.sh' -o -path './build.sh' -o -path './install.sh' \
+                 -o -path './uninstall.sh' \
+                 -o -path './tools/openwrt/*' \
                  -o -path './loghorizon/files/etc/init.d/*' \
                  -o -path './luci-app-loghorizon/root/etc/uci-defaults/*' \) \
               -print0

@@ -249,6 +249,14 @@ function queue_token_overlaps(token, range_start, range_end) {
     return first <= range_end && last >= range_start;
 }
 
+function is_managed_nft_table(family, table_name, own_table) {
+    if (family != "inet")
+        return false;
+    if (table_name == own_table)
+        return true;
+    return match(table_name, /^lgh_(auto|pick|long)_[0-9a-f]+$/) != null;
+}
+
 function nft_queue_overlap(own_table, range_start, range_end) {
     own_table = as_string(own_table);
     range_start = int(range_start || 0);
@@ -261,7 +269,7 @@ function nft_queue_overlap(own_table, range_start, range_end) {
             continue;
 
         if (fields[0] == "table")
-            in_own_table = length(fields) >= 3 && fields[1] == "inet" && fields[2] == own_table;
+            in_own_table = length(fields) >= 3 && is_managed_nft_table(fields[1], fields[2], own_table);
 
         if (in_own_table)
             continue;

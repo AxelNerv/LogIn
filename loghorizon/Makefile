@@ -22,7 +22,7 @@ include $(INCLUDE_DIR)/package.mk
 define Package/loghorizon
 	SECTION:=net
 	CATEGORY:=Network
-	DEPENDS:=+ca-bundle +kmod-inet-diag +kmod-netlink-diag +kmod-tun +curl +ucode +ucode-mod-fs +ucode-mod-uci +kmod-nft-tproxy +coreutils-base64 +bind-dig +nftables +kmod-nft-nat +ip-full +unzip +gzip
+	DEPENDS:=+ca-bundle +kmod-inet-diag +kmod-netlink-diag +kmod-tun +curl +ucode +ucode-mod-fs +ucode-mod-uci +kmod-nft-tproxy +kmod-nft-queue +coreutils-base64 +bind-dig +nftables +kmod-nft-nat +ip-full +unzip +gzip +lua +luci-lib-nixio +luci-lib-jsonc
 	CONFLICTS:=https-dns-proxy nextdns luci-app-passwall luci-app-passwall2
 	TITLE:=logIn backend service (logIn compatibility)
 	URL:=https://github.com/AxelNerv/LogIn
@@ -63,6 +63,7 @@ endef
 define Package/loghorizon/install
 	$(INSTALL_DIR) $(1)/etc/init.d
 	$(INSTALL_BIN) ./files/etc/init.d/loghorizon $(1)/etc/init.d/loghorizon
+	$(INSTALL_BIN) ./files/etc/init.d/loghorizon-dpi-auto $(1)/etc/init.d/loghorizon-dpi-auto
 
 	$(INSTALL_DIR) $(1)/etc/config
 	$(INSTALL_CONF) ./files/etc/config/loghorizon $(1)/etc/config/loghorizon

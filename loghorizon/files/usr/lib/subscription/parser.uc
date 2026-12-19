@@ -823,13 +823,11 @@ function process_socks(raw, url) {
     if (url.userinfo != "") {
         let colon = index(url.userinfo, ":");
         if (colon >= 0) {
-            username = urldecode(substr(url.userinfo, 0, colon));
-            password = urldecode(substr(url.userinfo, colon + 1));
-            if (username == password)
-                password = "";
+            username = substr(url.userinfo, 0, colon);
+            password = substr(url.userinfo, colon + 1);
         }
         else {
-            username = urldecode(url.userinfo);
+            username = url.userinfo;
         }
     }
 
@@ -2735,17 +2733,35 @@ function normalize_sing_box_json_value(value, output_file) {
     });
 }
 
+let parser_temp_seq = 0;
+
 function temp_path(prefix) {
     let stamp = clock();
-    return sprintf("/tmp/%s.%d.%d", prefix, stamp[0], stamp[1]);
+    let stat_line = trim(as_string(fs.readfile("/proc/self/stat") || ""));
+    let space = index(stat_line, " ");
+    let pid = space > 0 ? substr(stat_line, 0, space) : "0";
+    parser_temp_seq++;
+    return sprintf("/tmp/%s.%s.%d.%d.%d", prefix, pid, stamp[0], stamp[1], parser_temp_seq);
 }
 
 function shell_quote(value) {
     return "'" + replace(as_string(value), /'/g, "'\\''") + "'";
 }
 
+function file_has_gzip_magic(path) {
+    let fp = fs.open(path, "r");
+    if (!fp)
+        return false;
+    let header = fp.read(2);
+    fp.close();
+    return header != null && length(header) >= 2 && ord(header, 0) == 0x1f && ord(header, 1) == 0x8b;
+}
+
 function gzip_decode_file(input_file, output_file) {
     if (as_string(input_file) == "" || as_string(output_file) == "" || !fs.stat(input_file))
+        return false;
+
+    if (!file_has_gzip_magic(input_file))
         return false;
 
     for (let command in [ "gzip -dc", "gunzip -c", "zcat" ]) {

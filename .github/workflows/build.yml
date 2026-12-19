@@ -39,15 +39,17 @@ jobs:
         run: |
           if [ -n "$INPUT_VERSION" ]; then
             VERSION="$INPUT_VERSION"
+            COMMITISH=$(git rev-parse --verify "refs/tags/${VERSION}^{commit}" 2>/dev/null || git rev-parse HEAD)
           else
             VERSION=$(git describe --tags --exact-match 2>/dev/null || true)
+            COMMITISH=$(git rev-parse HEAD)
           fi
           if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "Release version must use x.y.z format, got: ${VERSION:-<empty>}" >&2
             exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "commitish=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "commitish=$COMMITISH" >> "$GITHUB_OUTPUT"
           python3 - <<'PY'
           import os
           import uuid
@@ -65,6 +67,8 @@ jobs:
     needs: preparation
     steps:
       - uses: actions/checkout@v5.0.0
+        with:
+          ref: ${{ needs.preparation.outputs.commitish }}
 
       - name: Install build dependencies
         run: |
@@ -113,6 +117,8 @@ jobs:
       - build
     steps:
       - uses: actions/checkout@v5.0.0
+        with:
+          ref: ${{ needs.preparation.outputs.commitish }}
       - name: Create release dir
         run: mkdir -p ./filtered-bin/release
 

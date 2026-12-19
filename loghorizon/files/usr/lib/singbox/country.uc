@@ -167,23 +167,36 @@ function resolve_service_host(host, resolver) {
     ]));
 }
 
-function resolve_server(value) {
+function resolve_server(value, resolver) {
     let server = normalized_server(value);
     if (server == "")
         return "";
     if (valid_ipv4(server) || valid_ipv6(server))
         return server;
 
-    let output = command_output_from_args([ "dig", "+short", server, "A", "+time=2", "+tries=1" ]);
+    let dns_server = normalized_resolver(resolver);
+    let dig_a = [ "dig", "+short" ];
+    let dig_aaaa = [ "dig", "+short" ];
+    if (dns_server != "") {
+        push(dig_a, "@" + dns_server);
+        push(dig_aaaa, "@" + dns_server);
+    }
+    push(dig_a, server, "A", "+time=2", "+tries=1");
+    push(dig_aaaa, server, "AAAA", "+time=2", "+tries=1");
+
+    let output = command_output_from_args(dig_a);
     let address = first_ipv4_line(output);
     if (address == "") {
-        output = command_output_from_args([ "dig", "+short", server, "AAAA", "+time=2", "+tries=1" ]);
+        output = command_output_from_args(dig_aaaa);
         address = first_ipv6_line(output);
     }
     if (address != "")
         return address;
 
-    return first_nslookup_address(command_output_from_args([ "nslookup", server ]));
+    let nslookup_args = [ "nslookup", server ];
+    if (dns_server != "")
+        push(nslookup_args, dns_server);
+    return first_nslookup_address(command_output_from_args(nslookup_args));
 }
 
 function lookup_ip_batch(ips, resolver) {
@@ -297,7 +310,7 @@ function detect(servers, previous_state, resolver) {
     }
 
     for (let server, tags in pending_tags_by_server) {
-        let ip = resolve_server(server);
+        let ip = resolve_server(server, resolver);
         if (!public_ip(ip))
             continue;
         if (!tags_by_ip[ip]) {

@@ -26,6 +26,7 @@
 
 // Updates
 "require view.loghorizon.updates as updates";
+"require view.loghorizon.dpi_autotune as dpiAuto";
 
 const UCI_PACKAGE = main.LOGHORIZON_UCI_PACKAGE;
 
@@ -583,6 +584,16 @@ const EntryPoint = {
       return ["updates"];
     };
     updates.createUpdatesContent(updatesSection);
+
+    const autoSection = loghorizonMap.section(
+      form.TypedSection,
+      "dpi_autotune",
+      /^en/i.test(document.documentElement.lang || "") ? "DPI comparison" : "Автоподбор DPI",
+    );
+    autoSection.anonymous = true;
+    autoSection.addremove = false;
+    autoSection.cfgsections = () => ["dpi_autotune"];
+    dpiAuto.createContent(autoSection);
 
     await loadUiCapabilities().catch((error) => {
       // Without this the page renders as if nothing were installed: no Zapret,

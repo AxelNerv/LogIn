@@ -323,25 +323,40 @@ export const LogHorizonShellMethods = {
       logIn.AvailableMethods.ENABLE,
       [],
       '/etc/init.d/loghorizon',
+      { allowEmptyStdout: true, expectText: true },
     ),
   disable: async () =>
     callBaseMethod<unknown>(
       logIn.AvailableMethods.DISABLE,
       [],
       '/etc/init.d/loghorizon',
+      { allowEmptyStdout: true, expectText: true },
     ),
   globalCheck: async (masked = true) =>
-    callBaseMethod<unknown>(logIn.AvailableMethods.GLOBAL_CHECK, [
-      masked ? 'masked' : 'raw',
-    ]),
+    callBaseMethod<unknown>(
+      logIn.AvailableMethods.GLOBAL_CHECK,
+      [masked ? 'masked' : 'raw'],
+      '/usr/bin/loghorizon',
+      { expectText: true },
+    ),
   showSingBoxConfig: async (masked = true) =>
     callBaseMethod<unknown>(logIn.AvailableMethods.SHOW_SING_BOX_CONFIG, [
       masked ? 'masked' : 'raw',
     ]),
   checkLogs: async () =>
-    callBaseMethod<unknown>(logIn.AvailableMethods.CHECK_LOGS),
+    callBaseMethod<unknown>(
+      logIn.AvailableMethods.CHECK_LOGS,
+      [],
+      '/usr/bin/loghorizon',
+      { expectText: true },
+    ),
   checkSingBoxLogs: async () =>
-    callBaseMethod<unknown>(logIn.AvailableMethods.CHECK_SING_BOX_LOGS),
+    callBaseMethod<unknown>(
+      logIn.AvailableMethods.CHECK_SING_BOX_LOGS,
+      [],
+      '/usr/bin/loghorizon',
+      { expectText: true },
+    ),
   getSystemInfo: async () =>
     callBaseMethod<logIn.GetSystemInfo>(logIn.AvailableMethods.GET_SYSTEM_INFO),
   getServerCapabilities: async () =>

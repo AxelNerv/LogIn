@@ -49,4 +49,17 @@ describe('socket service', () => {
 
     expect(onError).toHaveBeenCalledOnce();
   });
+
+  it('removes closed sockets so subsequent subscribe or connect can reconnect', () => {
+    const onError = vi.fn();
+
+    socket.subscribe('ws://router.test', vi.fn(), onError);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+
+    FakeWebSocket.instances[0].emit('close');
+    expect(onError).toHaveBeenCalledWith('Connection closed');
+
+    socket.subscribe('ws://router.test', vi.fn(), onError);
+    expect(FakeWebSocket.instances).toHaveLength(2);
+  });
 });

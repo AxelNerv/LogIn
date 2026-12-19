@@ -73,4 +73,41 @@ describe('callBaseMethod', () => {
       timeout: 60000,
     });
   });
+
+  it('fails when a JSON method returns non-JSON stdout', async () => {
+    mocks.executeShellCommand.mockResolvedValue({
+      stdout: 'Warning: broken output',
+      stderr: '',
+      code: 0,
+    });
+
+    const response = await callBaseMethod(
+      logIn.AvailableMethods.CHECK_DNS_AVAILABLE,
+    );
+
+    expect(response).toEqual({
+      success: false,
+      error: 'Invalid JSON response from backend',
+    });
+  });
+
+  it('allows empty stdout when allowEmptyStdout is enabled', async () => {
+    mocks.executeShellCommand.mockResolvedValue({
+      stdout: '',
+      stderr: '',
+      code: 0,
+    });
+
+    const response = await callBaseMethod(
+      logIn.AvailableMethods.ENABLE,
+      [],
+      '/etc/init.d/loghorizon',
+      { allowEmptyStdout: true, expectText: true },
+    );
+
+    expect(response).toEqual({
+      success: true,
+      data: undefined,
+    });
+  });
 });

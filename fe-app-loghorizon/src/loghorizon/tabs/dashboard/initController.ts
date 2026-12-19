@@ -652,8 +652,25 @@ async function handleChooseOutbound(
   setSelectorSwitching(sectionName, tag);
 
   try {
-    await LogHorizonShellMethods.setClashApiGroupProxy(selector, tag);
+    const response = await LogHorizonShellMethods.setClashApiGroupProxy(
+      selector,
+      tag,
+    );
+
+    if (!response.success) {
+      logger.error('[DASHBOARD]', 'handleChooseOutbound: failed', response);
+      showToast(response.error || _('Failed to switch proxy'), 'error');
+    }
+
     await fetchDashboardSections({ force: true });
+  } catch (error) {
+    logger.error('[DASHBOARD]', 'handleChooseOutbound: failed', error);
+    showToast(
+      error instanceof Error && error.message
+        ? error.message
+        : _('Failed to switch proxy'),
+      'error',
+    );
   } finally {
     setSelectorSwitching(sectionName);
   }
@@ -723,11 +740,28 @@ async function handleTestLatency(
 
     followedLatencyJobs.add(jobId);
     ownsJobFollow = true;
-    await LogHorizonShellMethods.waitLatencyTestJob(jobId);
+    const waitResponse = await LogHorizonShellMethods.waitLatencyTestJob(jobId);
+
+    if (!waitResponse.success) {
+      throw new Error(waitResponse.error || _('Latency test failed'));
+    }
+
+    if (waitResponse.data.success === false) {
+      throw new Error(waitResponse.data.message || _('Latency test failed'));
+    }
+
     await completeLatencyTestJob(jobId, sectionName);
     completed = true;
   } catch (error) {
     logger.error('[DASHBOARD]', 'handleTestLatency: failed', error);
+    if (!pageUnloading) {
+      showToast(
+        error instanceof Error && error.message
+          ? error.message
+          : _('Latency test failed'),
+        'error',
+      );
+    }
   } finally {
     if (ownsJobFollow) {
       followedLatencyJobs.delete(jobId);

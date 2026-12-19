@@ -724,7 +724,11 @@ function start_main() {
     if (status != 0)
         return status;
 
-    module_success(BYEDPI_UC, [ "start-runtime" ]);
+    status = module_status(BYEDPI_UC, [ "start-runtime" ]);
+    if (status != 0) {
+        log_message("Failed to start ByeDPI runtime. Aborted.", "fatal");
+        return status;
+    }
 
     if (!command_success_from_args([ "/etc/init.d/sing-box", "start" ])) {
         log_message("Failed to start sing-box. Aborted.", "fatal");
@@ -755,8 +759,16 @@ function start_main() {
         return status;
 
     release_start_subscription_update_lock();
-    module_success(ZAPRET_UC, [ "start-runtime" ]);
-    module_success(ZAPRET2_UC, [ "start-runtime" ]);
+    status = module_status(ZAPRET_UC, [ "start-runtime" ]);
+    if (status != 0) {
+        log_message("Failed to start Zapret runtime. Aborted.", "fatal");
+        return status;
+    }
+    status = module_status(ZAPRET2_UC, [ "start-runtime" ]);
+    if (status != 0) {
+        log_message("Failed to start Zapret2 runtime. Aborted.", "fatal");
+        return status;
+    }
 
     module_background(UPDATES_UC, [ "list-update" ]);
     return 0;
@@ -1049,6 +1061,108 @@ function sing_box_runtime_pid() {
     return result.status == 0 ? trim(result.output) : "";
 }
 
+function copy_file_atomic(src_path, dst_path) {
+    src_path = as_string(src_path);
+    dst_path = as_string(dst_path);
+    if (src_path == "" || dst_path == "")
+        return false;
+
+    let data = fs.readfile(src_path);
+    if (data == null)
+        return false;
+
+    let tmp_path = dst_path + ".restore." + owner_pid();
+    if (fs.writefile(tmp_path, data) == null) {
+        remove_file(tmp_path);
+        return false;
+    }
+
+    if (!fs.rename(tmp_path, dst_path)) {
+        remove_file(tmp_path);
+        return false;
+    }
+
+    return true;
+}
+
+function backup_sing_box_config(config_path) {
+    config_path = as_string(config_path);
+    if (config_path == "" || fs.stat(config_path) == null)
+        return "";
+
+    let backup_path = trim(command_output_from_args([ "mktemp" ]));
+    if (backup_path == "")
+        return "";
+
+    if (!copy_file_atomic(config_path, backup_path)) {
+        remove_file(backup_path);
+        return "";
+    }
+
+    return backup_path;
+}
+
+function rollback_reload_preserve_runtime(config_path, backup_path, sing_box_reloaded, stopped_aux, stopped_providers) {
+    let restored = true;
+
+    if (backup_path != "" && config_path != "" && fs.stat(backup_path) != null) {
+        if (!copy_file_atomic(backup_path, config_path)) {
+            log_message("Failed to restore previous sing-box config after reload failure", "error");
+            restored = false;
+        }
+    }
+
+    if (restored && sing_box_reloaded) {
+        log_message("Reload failed after updating sing-box; restoring previous working configuration", "error");
+        let pid_before = sing_box_runtime_pid();
+        let reload_status = module_status(STATE_UC, [
+            "reload-sing-box-runtime",
+            pid_before,
+            "reload-failed",
+            "reload-restored",
+            "1"
+        ]);
+        if (reload_status != 0) {
+            restored = false;
+        }
+        else {
+            let stable_status = module_status(STATE_UC, [
+                "wait-loghorizon-stable-start",
+                RT_TABLE_NAME,
+                NFT_TABLE_NAME,
+                NFT_FAKEIP_MARK,
+                as_string(SING_BOX_START_STABLE_MIN_AGE),
+                as_string(SING_BOX_START_VERIFY_TIMEOUT)
+            ]);
+            if (stable_status != 0)
+                restored = false;
+        }
+    }
+    else if (restored) {
+        if (!module_success(STATE_UC, [ "loghorizon-running", RT_TABLE_NAME, NFT_TABLE_NAME, NFT_FAKEIP_MARK ]))
+            restored = false;
+    }
+
+    if (restored) {
+        if (stopped_aux) {
+            module_success(PRIORITY_UC, [ "start-runtime" ]);
+            module_success(DNS_FAILOVER_UC, [ "start-runtime" ]);
+        }
+        if (stopped_providers.zapret)
+            module_success(ZAPRET_UC, [ "start-runtime" ]);
+        if (stopped_providers.zapret2)
+            module_success(ZAPRET2_UC, [ "start-runtime" ]);
+        if (stopped_providers.byedpi)
+            module_success(BYEDPI_UC, [ "start-runtime" ]);
+        log_message("Reload aborted; previous live runtime was preserved", "warn");
+    }
+
+    if (backup_path != "")
+        remove_file(backup_path);
+
+    return restored;
+}
+
 function wait_dns_failover_state(candidate_state_path, attempts) {
     attempts = int(attempts || 1);
     for (let i = 0; i < attempts; i++) {
@@ -1209,14 +1323,25 @@ function reload(reason) {
     if (actions != "")
         log_message("Applying reload changes: " + actions, "info");
 
-    if (plan.needs_zapret_restart == 1)
-        module_success(ZAPRET_UC, [ "stop-runtime" ]);
-    if (plan.needs_zapret2_restart == 1)
-        module_success(ZAPRET2_UC, [ "stop-runtime" ]);
-    if (plan.needs_byedpi_restart == 1)
-        module_success(BYEDPI_UC, [ "stop-runtime" ]);
+    let stopped_providers = { zapret: false, zapret2: false, byedpi: false };
+    let stopped_aux = false;
+    let sing_box_config_path = "";
+    let sing_box_config_backup = "";
 
     if (plan.needs_nft_rebuild == 1) {
+        if (plan.needs_zapret_restart == 1) {
+            module_success(ZAPRET_UC, [ "stop-runtime" ]);
+            stopped_providers.zapret = true;
+        }
+        if (plan.needs_zapret2_restart == 1) {
+            module_success(ZAPRET2_UC, [ "stop-runtime" ]);
+            stopped_providers.zapret2 = true;
+        }
+        if (plan.needs_byedpi_restart == 1) {
+            module_success(BYEDPI_UC, [ "stop-runtime" ]);
+            stopped_providers.byedpi = true;
+        }
+
         log_message("Rebuilding nftables rules", "info");
         status = nft_rebuild_runtime();
         if (status != 0)
@@ -1226,18 +1351,28 @@ function reload(reason) {
     if (plan.needs_sing_box_reload == 1) {
         module_success(DNS_FAILOVER_UC, [ "stop-runtime" ]);
         module_success(PRIORITY_UC, [ "stop-runtime" ]);
-        status = module_status(SINGBOX_UC, [ "configure-service" ]);
-        if (status != 0)
-            return abort_reload(status, true);
-        let sing_box_config_path = config_get(CONFIG_NAME + ".settings.config_path", "");
+        stopped_aux = true;
+
+        sing_box_config_path = config_get(CONFIG_NAME + ".settings.config_path", "");
         let sing_box_config_hash_before = file_md5(sing_box_config_path);
+        sing_box_config_backup = backup_sing_box_config(sing_box_config_path);
+
+        status = module_status(SINGBOX_UC, [ "configure-service" ]);
+        if (status != 0) {
+            let preserved = rollback_reload_preserve_runtime(sing_box_config_path, sing_box_config_backup, false, stopped_aux, stopped_providers);
+            return abort_reload(status, !preserved);
+        }
+
         let sing_box_pid_result = module_capture(STATE_UC, [ "sing-box-service-runtime-pid" ]);
         let sing_box_pid_before = sing_box_pid_result.status == 0 ? trim(sing_box_pid_result.output) : "";
         nft_populate_enabled = plan.needs_nft_rebuild == 1 ? 1 : 0;
         status = singbox_init_config();
-        if (status != 0)
-            return abort_reload(status, true);
         nft_populate_enabled = NFT_POPULATE_ENABLED_DEFAULT;
+        if (status != 0) {
+            let preserved = rollback_reload_preserve_runtime(sing_box_config_path, sing_box_config_backup, false, stopped_aux, stopped_providers);
+            return abort_reload(status, !preserved);
+        }
+
         status = module_status(STATE_UC, [
             "reload-sing-box-runtime",
             sing_box_pid_before,
@@ -1245,8 +1380,10 @@ function reload(reason) {
             file_md5(sing_box_config_path),
             as_string(force_runtime_reload)
         ]);
-        if (status != 0)
-            return abort_reload(status, true);
+        if (status != 0) {
+            let preserved = rollback_reload_preserve_runtime(sing_box_config_path, sing_box_config_backup, true, stopped_aux, stopped_providers);
+            return abort_reload(status, !preserved);
+        }
         status = module_status(STATE_UC, [
             "wait-loghorizon-stable-start",
             RT_TABLE_NAME,
@@ -1256,21 +1393,28 @@ function reload(reason) {
             as_string(SING_BOX_START_VERIFY_TIMEOUT)
         ]);
         if (status != 0) {
-            log_message("Reload verification failed after sing-box was reloaded; stopping logIn runtime", "fatal");
-            cleanup_failed_runtime();
-            return status;
+            let preserved = rollback_reload_preserve_runtime(sing_box_config_path, sing_box_config_backup, true, stopped_aux, stopped_providers);
+            if (!preserved) {
+                log_message("Reload verification failed after sing-box was reloaded and rollback failed; stopping logIn runtime", "fatal");
+                return abort_reload(status, true);
+            }
+            return abort_reload(status, false);
         }
+        if (sing_box_config_backup != "") {
+            remove_file(sing_box_config_backup);
+            sing_box_config_backup = "";
+        }
+
         status = module_status(PRIORITY_UC, [ "start-runtime" ]);
         if (status != 0) {
-            log_message("Failed to start Priority runtime after sing-box reload", "fatal");
-            cleanup_failed_runtime();
-            return status;
+            log_message("Failed to start Priority runtime after sing-box reload", "error");
+            module_success(DNS_FAILOVER_UC, [ "start-runtime" ]);
+            return abort_reload(status, false);
         }
         status = module_status(DNS_FAILOVER_UC, [ "start-runtime" ]);
         if (status != 0) {
-            log_message("Failed to restart DNS failover runtime after sing-box reload", "fatal");
-            cleanup_failed_runtime();
-            return status;
+            log_message("Failed to restart DNS failover runtime after sing-box reload", "error");
+            return abort_reload(status, false);
         }
     }
     else if (plan.needs_nft_rebuild == 1 && nft_populate_enabled == 1) {
@@ -1279,23 +1423,47 @@ function reload(reason) {
             return abort_reload(status, true);
     }
 
-    if (plan.needs_zapret_restart == 1)
-        module_success(ZAPRET_UC, [ "start-runtime" ]);
-    if (plan.needs_zapret2_restart == 1)
-        module_success(ZAPRET2_UC, [ "start-runtime" ]);
-    if (plan.needs_byedpi_restart == 1)
-        module_success(BYEDPI_UC, [ "start-runtime" ]);
+    let provider_reload_status = 0;
+    if (plan.needs_zapret_restart == 1) {
+        status = module_status(ZAPRET_UC, [ "start-runtime" ]);
+        if (status != 0) {
+            log_message("Failed to restart Zapret runtime during reload", "error");
+            provider_reload_status = status;
+        }
+    }
+    if (plan.needs_zapret2_restart == 1) {
+        status = module_status(ZAPRET2_UC, [ "start-runtime" ]);
+        if (status != 0) {
+            log_message("Failed to restart Zapret2 runtime during reload", "error");
+            if (provider_reload_status == 0)
+                provider_reload_status = status;
+        }
+    }
+    if (plan.needs_byedpi_restart == 1) {
+        status = module_status(BYEDPI_UC, [ "start-runtime" ]);
+        if (status != 0) {
+            log_message("Failed to restart ByeDPI runtime during reload", "error");
+            if (provider_reload_status == 0)
+                provider_reload_status = status;
+        }
+    }
+    if (provider_reload_status != 0)
+        return abort_reload(provider_reload_status, false);
 
     if (plan.needs_dnsmasq_configure == 1) {
         status = dnsmasq_configure(true);
-        if (status != 0)
-            return abort_reload(status, true);
+        if (status != 0) {
+            log_message("Failed to reconfigure dnsmasq during reload; keeping live runtime", "error");
+            return abort_reload(status, false);
+        }
         module_success(STATE_UC, [ "capture-reload-state", RELOAD_STATE_SNAPSHOT_FILE, as_string(RELOAD_STATE_FORMAT) ]);
     }
     else if (plan.needs_dnsmasq_restore == 1) {
         status = dnsmasq_restore(true);
-        if (status != 0)
-            return abort_reload(status, true);
+        if (status != 0) {
+            log_message("Failed to restore dnsmasq during reload; keeping live runtime", "error");
+            return abort_reload(status, false);
+        }
         module_success(STATE_UC, [ "capture-reload-state", RELOAD_STATE_SNAPSHOT_FILE, as_string(RELOAD_STATE_FORMAT) ]);
     }
 

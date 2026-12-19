@@ -38,7 +38,7 @@ export const styles = `
 }
 
 .lgh_updates-page__component {
-    border: 2px var(--background-color-low, lightgray) solid;
+    border: 2px var(--background-color-low, var(--lh-border, rgba(135, 154, 158, 0.45))) solid;
     border-radius: 4px;
     padding: 10px;
     display: flex;
@@ -52,20 +52,20 @@ export const styles = `
     align-items: center;
     flex-wrap: wrap;
     gap: 8px;
-    border-bottom: 1px var(--background-color-low, lightgray) solid;
+    border-bottom: 1px var(--background-color-low, var(--lh-border, rgba(135, 154, 158, 0.45))) solid;
     padding-bottom: 8px;
     margin-bottom: 2px;
 }
 
 .lgh_updates-page__component__title {
-    color: var(--text-color-high);
+    color: var(--text-color-high, var(--lh-ink, inherit));
     font-size: 16px;
     font-weight: bold;
     line-height: 1.2;
 }
 
 .lgh_updates-page__component__header-version {
-    color: var(--text-color-medium, #888);
+    color: var(--text-color-medium, var(--lh-muted, #9fb0b4));
     font-size: 13px;
     font-weight: normal;
     min-width: 0;
@@ -90,12 +90,12 @@ export const styles = `
 }
 
 .lgh_updates-page__component__info-label {
-    color: var(--text-color-medium, #888);
+    color: var(--text-color-medium, var(--lh-muted, #9fb0b4));
     font-size: 12px;
 }
 
 .lgh_updates-page__component__info-value {
-    color: var(--text-color-high, #000);
+    color: var(--text-color-high, var(--lh-ink, inherit));
     font-weight: 500;
     font-size: 13px;
     text-align: left;
@@ -131,7 +131,7 @@ export const styles = `
 }
 
 .lgh_updates-page__component__actions--with-details {
-    border-top: 1px var(--background-color-low, lightgray) solid;
+    border-top: 1px var(--background-color-low, var(--lh-border, rgba(135, 154, 158, 0.45))) solid;
     padding-top: 10px;
 }
 
@@ -154,7 +154,7 @@ export const styles = `
 .lgh_updates-page__component__variants-title {
     font-size: 11px;
     font-weight: bold;
-    color: var(--text-color-medium, gray);
+    color: var(--text-color-medium, var(--lh-muted, #9fb0b4));
 }
 
 .lgh_updates-page__component__variants-buttons {

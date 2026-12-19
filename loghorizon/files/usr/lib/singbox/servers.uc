@@ -33,6 +33,8 @@ function mtproto_secret(section) {
     let faketls = option(section, "mtproto_faketls", "google.com");
     if (substr(lc(secret), 0, 2) == "ee")
         return secret;
+    if (!bool_option(section, "mtproto_padding", true))
+        return secret;
     return "ee" + secret + string_to_hex(faketls);
 }
 

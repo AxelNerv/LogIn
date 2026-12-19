@@ -2,6 +2,7 @@
 
 let fs = require("fs");
 let uci = require("core.uci");
+let runtime_constants = require("singbox.constants");
 
 const CONFIG_NAME = getenv("LOGHORIZON_CONFIG_NAME") || "loghorizon";
 const CONFIG_PATH = getenv("LOGHORIZON_RULE_PATH_CONFIG") || "/etc/sing-box/config.json";
@@ -73,8 +74,14 @@ function direct_domain_match(rule, domain) {
         if (suffix_match(domain, value)) return "domain_suffix";
     for (let value in as_array(rule.domain_keyword))
         if (index(domain, lc(as_string(value))) >= 0) return "domain_keyword";
-    for (let value in as_array(rule.domain_regex))
-        if (match(domain, regexp(as_string(value))) != null) return "domain_regex";
+    for (let value in as_array(rule.domain_regex)) {
+        let pattern = replace(as_string(value), /\(\?[imsU-]+\)/g, "");
+        try {
+            if (match(domain, regexp(pattern)) != null) return "domain_regex";
+        }
+        catch (e) {
+        }
+    }
     return "";
 }
 
@@ -104,12 +111,35 @@ function rule_allows_tproxy(rule) {
     return length(inbounds) == 0 || contains(inbounds, "tproxy-in") || contains(inbounds, "tproxy6-in");
 }
 
+function dns_inbound_is_dedicated(inbound) {
+    inbound = as_string(inbound);
+    return index(inbound, "dns-health-") == 0 || inbound == "source-dns-in";
+}
+
 function dns_rule_is_health_probe(rule) {
+    if (type(rule) != "object")
+        return false;
+
     let inbounds = as_array(rule.inbound);
-    if (length(inbounds) == 0) return false;
-    for (let inbound in inbounds)
-        if (index(as_string(inbound), "dns-health-") != 0) return false;
-    return true;
+    if (length(inbounds) > 0) {
+        let all_dedicated = true;
+        for (let inbound in inbounds) {
+            if (!dns_inbound_is_dedicated(inbound)) {
+                all_dedicated = false;
+                break;
+            }
+        }
+        if (all_dedicated)
+            return true;
+    }
+
+    if (as_string(rule.type) == "logical" && as_string(rule.mode) == "and" && type(rule.rules) == "array") {
+        for (let sub in rule.rules)
+            if (dns_rule_is_health_probe(sub))
+                return true;
+    }
+
+    return false;
 }
 
 function unsupported_rule_keys(rule, allowed) {
@@ -140,8 +170,11 @@ function port_range_matches(values, port) {
 function rule_matches_flow_context(rule, context) {
     if (rule.network != null && !value_matches(rule.network, context.network)) return false;
     if (rule.protocol != null && !value_matches(rule.protocol, context.protocol)) return false;
-    if (rule.port != null && !value_matches(rule.port, context.port)) return false;
-    if (rule.port_range != null && !port_range_matches(rule.port_range, context.port)) return false;
+    if (rule.port != null || rule.port_range != null) {
+        let port_matched = (rule.port != null && value_matches(rule.port, context.port)) ||
+            (rule.port_range != null && port_range_matches(rule.port_range, context.port));
+        if (!port_matched) return false;
+    }
     if (rule.ip_version != null && !value_matches(rule.ip_version, context.ip_version)) return false;
     return true;
 }
@@ -288,7 +321,7 @@ function main(section, domain) {
 
     let flow_context = { network: "tcp", protocol: "tls", port: 443, ip_version: 4 };
     let route = find_route(config, domain, flow_context);
-    let expected = section + "-out";
+    let expected = runtime_constants.tag(section, "out");
     let route_ok = route.found === true && route.outbound == expected;
     let route_message = route.error || (route.found ?
         (route_ok ? "Domain selects the requested section" : "Domain is intercepted by another section") :

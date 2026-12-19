@@ -300,6 +300,32 @@ function load(package_name) {
     }
 }
 
+function reload(package_name) {
+    package_name = as_string(package_name);
+    if (fixture_enabled())
+        return true;
+    if (package_name == "") {
+        loaded_packages = {};
+        runtime_cursor = false;
+        return true;
+    }
+
+    delete loaded_packages[package_name];
+    let c = cursor();
+    if (c != null) {
+        try {
+            if (type(c.unload) == "function")
+                c.unload(package_name);
+            else
+                runtime_cursor = false;
+        }
+        catch (e) {
+            runtime_cursor = false;
+        }
+    }
+    return load(package_name);
+}
+
 function value_to_string(value) {
     if (value == null)
         return "";
@@ -610,6 +636,7 @@ function section_objects(package_name, type_name) {
 return {
     available,
     load,
+    reload,
     get,
     get_all,
     exists,

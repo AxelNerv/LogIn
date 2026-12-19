@@ -1984,7 +1984,7 @@ function service_proxy_address(settings, purpose) {
 function download_command(url, filepath, proxy_address) {
     proxy_address = as_string(proxy_address);
     if (proxy_address == "")
-        return command_from_args([ "wget", "-O", filepath, url ]);
+        return command_from_args([ "wget", "-T", "30", "-O", filepath, url ]);
 
     return command_from_args([
         "curl", "-sSL", "--fail",
@@ -2546,7 +2546,8 @@ function dns_probe_passed(proxy_address) {
     }
 
     let attempt = 1;
-    while (attempt <= 10) {
+    let max_attempts = 3;
+    while (attempt <= max_attempts) {
         let output = command_output_from_args([ "dig", "+short", "openwrt.org", "A", "+timeout=3", "+tries=1" ]);
         for (let line in split(output, "\n")) {
             if (match(as_string(line), /^[0-9]+\./) != null) {
@@ -2555,19 +2556,21 @@ function dns_probe_passed(proxy_address) {
             }
         }
 
-        log_message("DNS is unavailable [" + attempt + "/10]", "info");
-        command_success_from_args([ "sleep", "3" ]);
+        log_message("DNS is unavailable [" + attempt + "/" + max_attempts + "]", "info");
+        if (attempt < max_attempts)
+            sleep(2000);
         attempt++;
     }
 
-    log_message("DNS check failed after 10 attempts; skipping remote lists update until the next attempt", "error");
+    log_message("DNS check failed after " + max_attempts + " attempts; skipping remote lists update until the next attempt", "error");
     return false;
 }
 
 function github_probe(proxy_address) {
     let attempt = 1;
+    let max_attempts = 2;
     let timeout = 5;
-    while (attempt <= 10) {
+    while (attempt <= max_attempts) {
         let args = [ "curl", "-s", "-m", "" + timeout ];
         if (as_string(proxy_address) != "") {
             push(args, "-x");
@@ -2580,14 +2583,13 @@ function github_probe(proxy_address) {
             return true;
         }
 
-        log_message("GitHub is unavailable [" + attempt + "/10] (max-timeout=" + timeout + ")", "info");
-        if (timeout < 10)
-            timeout++;
-        command_success_from_args([ "sleep", "3" ]);
+        log_message("GitHub is unavailable [" + attempt + "/" + max_attempts + "] (max-timeout=" + timeout + ")", "info");
+        if (attempt < max_attempts)
+            sleep(2000);
         attempt++;
     }
 
-    log_message("GitHub connection check failed after 10 attempts; trying configured list downloads individually", "info");
+    log_message("GitHub connection check failed after " + max_attempts + " attempts; trying configured list downloads individually", "info");
     return false;
 }
 

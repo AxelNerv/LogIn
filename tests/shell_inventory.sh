@@ -44,7 +44,8 @@ shell_scripts="$(
 expected_shell_scripts="$(
   printf '%s\n' \
     'luci-app-loghorizon/root/etc/uci-defaults/50_luci-loghorizon' \
-    'loghorizon/files/etc/init.d/loghorizon' |
+    'loghorizon/files/etc/init.d/loghorizon' \
+    'loghorizon/files/etc/init.d/loghorizon-dpi-auto' |
     LC_ALL=C sort
 )"
 

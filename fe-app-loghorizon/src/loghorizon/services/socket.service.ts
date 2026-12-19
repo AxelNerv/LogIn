@@ -68,11 +68,13 @@ class SocketManager {
     if (!this.errorListeners.has(url)) this.errorListeners.set(url, new Set());
 
     ws.addEventListener('open', () => {
+      if (this.sockets.get(url) !== ws) return;
       this.connected.set(url, true);
       logger.info('[SOCKET]', 'Connected to', url);
     });
 
     ws.addEventListener('message', (event) => {
+      if (this.sockets.get(url) !== ws) return;
       const handlers = this.listeners.get(url);
       if (handlers) {
         for (const handler of handlers) {
@@ -86,12 +88,15 @@ class SocketManager {
     });
 
     ws.addEventListener('close', () => {
+      if (this.sockets.get(url) !== ws) return;
+      this.sockets.delete(url);
       this.connected.set(url, false);
       logger.warn('[SOCKET]', `Disconnected: ${url}`);
       this.triggerError(url, 'Connection closed');
     });
 
     ws.addEventListener('error', (err) => {
+      if (this.sockets.get(url) !== ws) return;
       logger.error('[SOCKET]', `Socket error for ${url}:`, err);
       this.triggerError(url, err);
     });

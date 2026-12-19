@@ -4,7 +4,8 @@ on:
   pull_request:
     paths:
       - 'fe-app-loghorizon/**'
-      - 'luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/main.js'
+      - 'luci-app-loghorizon/**'
+      - 'tests/dpi_*_ui.cjs'
       - '.github/workflows/frontend-ci.yml'
   # Work is pushed straight to main, so pull_request alone never ran these checks.
   push:
@@ -12,7 +13,8 @@ on:
       - main
     paths:
       - 'fe-app-loghorizon/**'
-      - 'luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/main.js'
+      - 'luci-app-loghorizon/**'
+      - 'tests/dpi_*_ui.cjs'
       - '.github/workflows/frontend-ci.yml'
 
 jobs:
@@ -65,6 +67,12 @@ jobs:
 
       - name: Run tests
         run: yarn test --run
+
+      - name: Run LuCI view UI tests
+        working-directory: .
+        run: |
+          node tests/dpi_preset_ui.cjs
+          node tests/dpi_autotune_ui.cjs
 
       - name: Build project
         id: build

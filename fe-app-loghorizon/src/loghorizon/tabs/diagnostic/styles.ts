@@ -32,7 +32,7 @@ export const styles = `
 }
 
 .lgh_diagnostic-page__right-bar__wiki {
-    border: 2px var(--background-color-low, lightgray) solid;
+    border: 2px var(--background-color-low, var(--lh-border, rgba(135, 154, 158, 0.45))) solid;
     border-radius: 4px;
     padding: 10px;
 
@@ -57,7 +57,7 @@ export const styles = `
 .lgh_diagnostic-page__right-bar__wiki__texts {}
 
 .lgh_diagnostic-page__right-bar__actions {
-    border: 2px var(--background-color-low, lightgray) solid;
+    border: 2px var(--background-color-low, var(--lh-border, rgba(135, 154, 158, 0.45))) solid;
     border-radius: 4px;
     padding: 10px;
 
@@ -74,7 +74,7 @@ export const styles = `
 }
 
 .lgh_diagnostic-page__right-bar__system-info {
-    border: 2px var(--background-color-low, lightgray) solid;
+    border: 2px var(--background-color-low, var(--lh-border, rgba(135, 154, 158, 0.45))) solid;
     border-radius: 4px;
     padding: 10px;
 
@@ -101,8 +101,8 @@ export const styles = `
 }
 
 .lgh_diagnostic-page__right-bar__system-info__row__tag--neutral {
-    border: 1px var(--background-color-high, gray) solid;
-    color: var(--text-color-medium, gray);
+    border: 1px var(--background-color-high, var(--lh-border-strong, rgba(135, 154, 158, 0.55))) solid;
+    color: var(--text-color-medium, var(--lh-muted, #9fb0b4));
 }
 
 .lgh_diagnostic-page__right-bar__system-info__row__tag--warning {
@@ -147,7 +147,7 @@ export const styles = `
     flex: 1 1 100%;
     min-width: 0;
     margin: 0;
-    color: var(--text-color-medium, #888);
+    color: var(--text-color-medium, var(--lh-muted, #9fb0b4));
     font-size: 12px;
     overflow-wrap: anywhere;
 }
@@ -176,7 +176,7 @@ export const styles = `
 }
 
 .lgh_diagnostic_alert {
-    border: 2px var(--background-color-low, lightgray) solid;
+    border: 2px var(--background-color-low, var(--lh-border, rgba(135, 154, 158, 0.45))) solid;
     border-radius: 4px;
 
     display: grid;
@@ -226,7 +226,7 @@ export const styles = `
     gap: 4px 8px;
     margin-top: 8px;
     font-size: 12px;
-    color: var(--text-color-medium, #888);
+    color: var(--text-color-medium, var(--lh-muted, #9fb0b4));
 }
 
 .lgh_diagnostic_alert__last-checked time {
