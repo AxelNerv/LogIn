@@ -11,14 +11,43 @@ vm.createContext(context);
 vm.runInContext(helper, context);
 // Real LuCI Textarea lacks setValue(); input/change must still reach the form
 // and the strategy annotations, without updating UCI before Save.
-assert.deepEqual(catalog.presets.map(item => item.id), ['login-youtube-mgts', 'login-discord-mgts']);
-assert.ok(catalog.presets.every(item => item.engine === 'zapret'));
-const discord = catalog.presets.find(item => item.id === 'login-discord-mgts');
+assert.deepEqual(
+  catalog.presets.map((item) => item.id),
+  [
+    'login-youtube-mgts',
+    'login-discord-mgts',
+    'login-telegram-mgts',
+    'login-youtube-zapret2',
+    'login-discord-zapret2',
+    'login-telegram-zapret2',
+    'login-youtube-byedpi',
+    'login-discord-byedpi',
+    'login-telegram-byedpi',
+  ],
+);
+assert.deepEqual(
+  [...new Set(catalog.presets.map((item) => item.engine))].sort(),
+  ['byedpi', 'zapret', 'zapret2'],
+);
+const discord = catalog.presets.find((item) => item.id === 'login-discord-mgts');
 const voice = discord.strategy.split(' --new ').at(-1);
 assert.ok(voice.includes('--dpi-desync-any-protocol=1'));
 assert.ok(voice.includes('--dpi-desync-cutoff=d6'));
 assert.ok(voice.includes('--dpi-desync-repeats=2'));
 assert.ok(!voice.includes('--filter-l7='));
+
+const tgZapret = catalog.presets.find((item) => item.id === 'login-telegram-mgts');
+assert.ok(tgZapret.strategy.includes('--filter-tcp=80,443,5222'));
+assert.ok(tgZapret.strategy.includes('--dpi-desync-any-protocol=1'));
+assert.ok(tgZapret.strategy.includes('--dpi-desync-cutoff=d3'));
+
+const tgZapret2 = catalog.presets.find((item) => item.id === 'login-telegram-zapret2');
+assert.ok(tgZapret2.strategy.includes('--payload=mtproto_initial,unknown'));
+assert.ok(tgZapret2.strategy.includes('--out-range=-d3'));
+
+for (const preset of catalog.presets.filter((item) => item.engine === 'byedpi')) {
+  assert.ok(preset.strategy.includes('--auto=t,r,a,s'));
+}
 for (const preset of catalog.presets) {
   const engine = preset.id;
   const events = [];

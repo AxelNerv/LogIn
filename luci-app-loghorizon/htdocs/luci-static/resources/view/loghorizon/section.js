@@ -188,7 +188,7 @@ const ZAPRET2_DEFAULT_NFQWS2_OPT =
 
 const BYEDPI_DEFAULT_CMD_OPTS = "-o 2 --auto=t,r,a,s -d 2";
 const BLOCKCHECK_COMMAND = "/usr/bin/loghorizon";
-const BLOCKCHECK_HOSTS = "discord.com,www.youtube.com";
+const BLOCKCHECK_HOSTS = "discord.com,www.youtube.com,telegram.org";
 const BLOCKCHECK_COUNT = "8";
 const BLOCKCHECK_SETTLE = "22";
 const DPI_PRESET_CATALOG_PATH = "/usr/lib/loghorizon/dpi-presets.json";
@@ -302,13 +302,43 @@ async function waitForBlockcheck(jobId, deadline, pollId) {
   );
 }
 
-async function startBlockcheck(sectionId, strategy) {
+function resolveBlockcheckHosts(section, sectionId) {
+  const communities = [];
+  const formVal =
+    section && typeof section.formvalue === "function"
+      ? section.formvalue(sectionId, "community_lists")
+      : null;
+  const raw =
+    formVal != null ? formVal : uci.get(UCI_PACKAGE, sectionId, "community_lists");
+  if (Array.isArray(raw)) {
+    raw.forEach((item) => communities.push(`${item}`.toLowerCase()));
+  } else if (raw) {
+    `${raw}`
+      .split(/\s+/)
+      .filter(Boolean)
+      .forEach((item) => communities.push(item.toLowerCase()));
+  }
+  const idHint = `${sectionId || ""} ${uci.get(UCI_PACKAGE, sectionId, "label") || ""}`.toLowerCase();
+  const hosts = [];
+  if (communities.includes("discord") || idHint.includes("discord")) {
+    hosts.push("discord.com");
+  }
+  if (communities.includes("youtube") || idHint.includes("youtube")) {
+    hosts.push("www.youtube.com");
+  }
+  if (communities.includes("telegram") || idHint.includes("telegram")) {
+    hosts.push("telegram.org", "t.me");
+  }
+  return hosts.length ? hosts.join(",") : BLOCKCHECK_HOSTS;
+}
+
+async function startBlockcheck(sectionId, strategy, hosts) {
   try {
     const response = await fs.exec(BLOCKCHECK_COMMAND, [
       "blockcheck_test_async",
       sectionId,
       strategy,
-      BLOCKCHECK_HOSTS,
+      hosts || BLOCKCHECK_HOSTS,
       BLOCKCHECK_COUNT,
       BLOCKCHECK_SETTLE,
     ]);
@@ -7503,6 +7533,57 @@ function writeDnsRulesetReferences(section_id, values) {
 function createSectionContent(section) {
   let o;
   const dpiStrategyOptions = {};
+  let dpiPresetOption = null;
+
+  async function refreshDpiPresetOption(sectionId, engineOverride) {
+    if (!dpiPresetOption) return "";
+    const engine =
+      engineOverride ||
+      (typeof section.formvalue === "function" &&
+        section.formvalue(sectionId, "action")) ||
+      uci.get(UCI_PACKAGE, sectionId, "action") ||
+      "";
+    const presets = (await loadDpiPresetCatalog()).filter(
+      (preset) => preset.engine === engine,
+    );
+    dpiPresetOption.keylist = [];
+    dpiPresetOption.vallist = [];
+    dpiPresetOption.value("", _("Custom strategy"));
+    presets.forEach((preset) =>
+      dpiPresetOption.value(preset.id, dpiPresetLabel(preset)),
+    );
+    const strategyOpt = dpiStrategyOptions[engine];
+    let current = "";
+    if (strategyOpt) {
+      const fieldNode = document.getElementById(
+        `widget.${strategyOpt.cbid(sectionId)}`,
+      );
+      if (fieldNode && typeof fieldNode.value === "string") {
+        current = fieldNode.value.trim();
+      } else {
+        current = `${await strategyOpt.load(sectionId)}`.trim();
+      }
+    }
+    const matched = presets.find(
+      (preset) => `${preset.strategy || ""}`.trim() === current,
+    );
+    const selectedId = matched ? matched.id : "";
+    const selectEl = document.getElementById(
+      `widget.${dpiPresetOption.cbid(sectionId)}`,
+    );
+    if (selectEl && selectEl.nodeName === "SELECT") {
+      selectEl.innerHTML = "";
+      dpiPresetOption.keylist.forEach((key, idx) => {
+        const optEl = document.createElement("option");
+        optEl.value = key;
+        optEl.textContent = dpiPresetOption.vallist[idx] || key;
+        if (key === selectedId) optEl.selected = true;
+        selectEl.appendChild(optEl);
+      });
+      selectEl.value = selectedId;
+    }
+    return selectedId;
+  }
 
   section.tab("settings", _("General"));
   section.tab("advanced", _("Advanced"));
@@ -7563,6 +7644,11 @@ function createSectionContent(section) {
       populateActionOptionValues(this);
       return this.cfgvalue(section_id);
     });
+  };
+  o.onchange = function (_event, section_id, value) {
+    if (value === "zapret" || value === "zapret2" || value === "byedpi") {
+      refreshDpiPresetOption(section_id, value).catch(() => {});
+    }
   };
 
   addProviderVisibilityNote(
@@ -7796,25 +7882,14 @@ function createSectionContent(section) {
       "Selecting a preset copies it into the editable strategy field. Presets are filtered by the selected DPI engine.",
     ),
   );
+  dpiPresetOption = o;
   o.depends("action", "zapret");
   o.depends("action", "zapret2");
+  o.depends("action", "byedpi");
   o.modalonly = true;
   o.rmempty = true;
   o.load = async function (sectionId) {
-    const engine = uci.get(UCI_PACKAGE, sectionId, "action") || "";
-    const presets = (await loadDpiPresetCatalog()).filter(
-      (preset) => preset.engine === engine,
-    );
-    this.keylist = [];
-    this.vallist = [];
-    this.value("", _("Custom strategy"));
-    presets.forEach((preset) => this.value(preset.id, dpiPresetLabel(preset)));
-    const option = dpiStrategyOptions[engine];
-    const current = option ? `${await option.load(sectionId)}`.trim() : "";
-    const matched = presets.find(
-      (preset) => `${preset.strategy || ""}`.trim() === current,
-    );
-    return matched ? matched.id : "";
+    return refreshDpiPresetOption(sectionId);
   };
   o.write = function () {};
   o.remove = function () {};
@@ -7858,7 +7933,7 @@ function createSectionContent(section) {
     "_blockcheck_test",
     _("Test DPI strategy"),
     _(
-      "Safely tests the current strategy on Discord and YouTube, then restores the saved strategy.",
+      "Safely tests the current strategy on this section's services (Discord, YouTube or Telegram), then restores the saved strategy.",
     ),
   );
   o.depends("action", "zapret");
@@ -7868,7 +7943,10 @@ function createSectionContent(section) {
   o.inputstyle = "action";
   o.inputtitle = _("Run BlockCheck");
   o.onclick = function (_event, sectionId) {
-    const action = uci.get(UCI_PACKAGE, sectionId, "action") || "";
+    const action =
+      section.formvalue(sectionId, "action") ||
+      uci.get(UCI_PACKAGE, sectionId, "action") ||
+      "";
     const strategyOption = dpiStrategyOptions[action];
     const strategy = strategyOption
       ? `${strategyOption.formvalue(sectionId) || ""}`.trim()
@@ -7881,7 +7959,11 @@ function createSectionContent(section) {
       );
       return Promise.resolve();
     }
-    return startBlockcheck(sectionId, strategy);
+    return startBlockcheck(
+      sectionId,
+      strategy,
+      resolveBlockcheckHosts(section, sectionId),
+    );
   };
 
   o = section.taboption(

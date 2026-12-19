@@ -16,6 +16,62 @@
       "tested_discord": "",
       "adapted_assets": false,
       "strategy": "--filter-tcp=80,443 --dpi-desync=fake,hostfakesplit --dpi-desync-fooling=ts --dpi-desync-hostfakesplit-mod=host=mail.ru,altorder=1 --dpi-desync-hostfakesplit-midhost=midsld --dpi-desync-repeats=5 --dpi-desync-fake-tls=/opt/zapret/files/fake/tls_clienthello_max_ru.bin --new --filter-tcp=2053,2083,2087,2096,8443 --dpi-desync=multisplit --dpi-desync-split-pos=1,midsld --dpi-desync-split-seqovl=681 --dpi-desync-repeats=6 --new --filter-udp=443 --dpi-desync=fake --dpi-desync-repeats=6 --dpi-desync-fake-quic=/opt/zapret/files/fake/quic_initial_www_google_com.bin --new --filter-udp=19294-19344,50000-65535 --dpi-desync=fake --dpi-desync-any-protocol=1 --dpi-desync-repeats=2 --dpi-desync-cutoff=d6 --dpi-desync-fake-unknown-udp=/opt/zapret/files/fake/stun.bin"
+    },
+    {
+      "id": "login-telegram-mgts",
+      "label": "logIn: Telegram (МГТС)",
+      "engine": "zapret",
+      "tested_discord": "",
+      "adapted_assets": false,
+      "strategy": "--filter-tcp=80 --filter-l7=http --dpi-desync=fake,multisplit --dpi-desync-split-pos=method+2 --dpi-desync-fooling=badseq --new --filter-tcp=443 --filter-l7=tls --dpi-desync=fake,multisplit --dpi-desync-split-pos=1,midsld --dpi-desync-split-seqovl=681 --dpi-desync-fooling=badseq --dpi-desync-repeats=6 --new --filter-tcp=80,443,5222 --filter-l7=unknown --dpi-desync=fake,multisplit --dpi-desync-split-pos=2 --dpi-desync-fooling=badseq --dpi-desync-repeats=4 --dpi-desync-any-protocol=1 --dpi-desync-cutoff=d3 --new --filter-udp=596-599,1400,3478,50000-65535 --dpi-desync=fake --dpi-desync-any-protocol=1 --dpi-desync-repeats=2 --dpi-desync-cutoff=d6 --dpi-desync-fake-unknown-udp=/opt/zapret/files/fake/stun.bin"
+    },
+    {
+      "id": "login-youtube-zapret2",
+      "label": "logIn: YouTube (Zapret2)",
+      "engine": "zapret2",
+      "tested_discord": "",
+      "adapted_assets": false,
+      "strategy": "--filter-tcp=80 --filter-l7=http --payload=http_req --lua-desync=fake:blob=fake_default_http:tcp_seq=-10000 --lua-desync=multisplit:pos=method+2 --new --filter-tcp=443 --filter-l7=tls --payload=tls_client_hello --lua-desync=fake:blob=fake_default_tls:tcp_seq=-10000:repeats=6 --lua-desync=multisplit:pos=1,midsld:seqovl=681:seqovl_pattern=fake_default_tls --new --filter-udp=443 --filter-l7=quic --payload=quic_initial --lua-desync=fake:blob=fake_default_quic:repeats=6"
+    },
+    {
+      "id": "login-discord-zapret2",
+      "label": "logIn: Discord (Zapret2)",
+      "engine": "zapret2",
+      "tested_discord": "",
+      "adapted_assets": false,
+      "strategy": "--filter-tcp=80 --filter-l7=http --payload=http_req --lua-desync=fake:blob=fake_default_http:tcp_md5 --lua-desync=multisplit:pos=method+2 --new --filter-tcp=443 --filter-l7=tls --payload=tls_client_hello --lua-desync=fake:blob=fake_default_tls:tcp_md5:tcp_seq=-10000 --lua-desync=multidisorder:pos=1,midsld --new --filter-tcp=2053,2083,2087,2096,8443 --filter-l7=tls --payload=tls_client_hello --lua-desync=multisplit:pos=1,midsld:seqovl=681:seqovl_pattern=fake_default_tls --new --filter-udp=443 --filter-l7=quic --payload=quic_initial --lua-desync=fake:blob=fake_default_quic:repeats=6 --new --filter-udp=19294-19344,50000-65535 --payload=stun,unknown --out-range=-d6 --lua-desync=fake:blob=fake_default_quic:repeats=2"
+    },
+    {
+      "id": "login-telegram-zapret2",
+      "label": "logIn: Telegram (Zapret2)",
+      "engine": "zapret2",
+      "tested_discord": "",
+      "adapted_assets": false,
+      "strategy": "--filter-tcp=80 --filter-l7=http --payload=http_req --lua-desync=fake:blob=fake_default_http:tcp_seq=-10000 --lua-desync=multisplit:pos=method+2 --new --filter-tcp=443 --filter-l7=tls --payload=tls_client_hello --lua-desync=fake:blob=fake_default_tls:tcp_seq=-10000:repeats=6 --lua-desync=multisplit:pos=1,midsld:seqovl=681:seqovl_pattern=fake_default_tls --new --filter-tcp=80,443,5222 --filter-l7=mtproto,unknown --payload=mtproto_initial,unknown --out-range=-d3 --lua-desync=fake:blob=fake_default_tls:tcp_seq=-10000:repeats=4 --lua-desync=multisplit:pos=2 --new --filter-udp=596-599,1400,3478,50000-65535 --payload=stun,unknown --out-range=-d6 --lua-desync=fake:blob=fake_default_quic:repeats=2"
+    },
+    {
+      "id": "login-youtube-byedpi",
+      "label": "logIn: YouTube (ByeDPI · авто)",
+      "engine": "byedpi",
+      "tested_discord": "",
+      "adapted_assets": false,
+      "strategy": "-s 1 -o 2 --tlsrec=1+s --auto=t,r,a,s -d 1 -d 3+s --auto=t,r,a,s --fake=-1 --ttl=4 -s 2"
+    },
+    {
+      "id": "login-discord-byedpi",
+      "label": "logIn: Discord (ByeDPI · авто)",
+      "engine": "byedpi",
+      "tested_discord": "",
+      "adapted_assets": false,
+      "strategy": "-o 2 --tlsrec=1+s -a 2 --auto=t,r,a,s -d 1 -d 2+s -a 2 --auto=t,r,a,s --fake=-1 --ttl=4 -s 1 -a 2"
+    },
+    {
+      "id": "login-telegram-byedpi",
+      "label": "logIn: Telegram (ByeDPI · авто)",
+      "engine": "byedpi",
+      "tested_discord": "",
+      "adapted_assets": false,
+      "strategy": "-s 2 --tlsrec=1+s -a 2 --auto=t,r,a,s -o 2 -a 2 --auto=t,r,a,s -d 2 -a 2"
     }
   ]
 }

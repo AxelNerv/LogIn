@@ -68,4 +68,13 @@ jobs:
       - name: Run backend tests
         shell: bash
         run: |
-          printf '%s\0' tests/*.sh | xargs -0 -n1 -P4 bash
+          printf '%s\0' tests/*.sh | xargs -0 -n1 -P4 bash -c '
+            out="$(bash "$1" 2>&1)"
+            rc=$?
+            if [ "$rc" -ne 0 ]; then
+              first="$(printf "%s\n" "$out" | tail -n 1)"
+              echo "::error file=$1::$1 failed (exit $rc): $first"
+              printf "=== FAIL: %s (exit %d) ===\n%s\n" "$1" "$rc" "$out" >&2
+              exit "$rc"
+            fi
+          ' _
