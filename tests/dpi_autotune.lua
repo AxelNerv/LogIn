@@ -1,7 +1,19 @@
 -- Pure checks on OpenWrt and CI. Never call main(), create sockets, or start a job.
-for _, mod in ipairs({"nixio", "nixio.fs", "luci.jsonc"}) do
+for _, mod in ipairs({"nixio", "nixio.fs"}) do
     if not pcall(require, mod) then
         package.preload[mod] = function() return {} end
+    end
+end
+if not pcall(require, "luci.jsonc") then
+    local ok_cjson, cjson = pcall(require, "cjson")
+    package.preload["luci.jsonc"] = function()
+        return {
+            parse = function(s)
+                if ok_cjson then return cjson.decode(s) end
+                local op, hb = s:match('"op"%s*:%s*(%d+).-"heartbeat_interval"%s*:%s*(%d+)')
+                if op and hb then return {op = tonumber(op), d = {heartbeat_interval = tonumber(hb)}} end
+            end,
+        }
     end
 end
 local file=assert(io.open(arg[1] or "loghorizon/files/usr/lib/diagnostics/dpi_autotune.lua"))
