@@ -22,7 +22,7 @@ cat >"$WORK_DIR/config.json" <<JSON
   "route": {
     "rules": [
       { "action": "route", "inbound": ["tproxy-in"], "outbound": "other-out", "rule_set": "other-set" },
-      { "action": "route", "inbound": ["tproxy-in"], "outbound": "wanted-out", "rule_set": "wanted-set" },
+      { "action": "route", "inbound": ["tproxy-in"], "outbound": "wanted-out", "rule_set": "wanted-set", "ip_cidr": "203.0.113.0/24" },
       { "action": "route", "inbound": ["tproxy-in"], "outbound": "dpi-out", "domain_suffix": "dpi.example" }
     ],
     "rule_set": [
@@ -68,7 +68,7 @@ SH
 chmod +x "$WORK_DIR/bin/"*
 
 run_check() {
-  LOGHORIZON_RULE_PATH_CONFIG="$WORK_DIR/config.json" \
+  LOGHORIZON_RULE_PATH_CONFIG="${3:-$WORK_DIR/config.json}" \
   LOGHORIZON_UCI_STATE_FILE="$WORK_DIR/uci.state" \
   LOGHORIZON_RULE_PATH_SING_BOX="$WORK_DIR/bin/sing-box" \
   LOGHORIZON_RULE_PATH_DIG="$WORK_DIR/bin/dig" \
@@ -83,6 +83,13 @@ fi
 grep -Fq '"success": true' <<<"$output" || fail "success result missing"
 grep -Fq 'rule_set:wanted-set' <<<"$output" || fail "ruleset matcher missing"
 grep -Fq '"delay": 42' <<<"$output" || fail "API delay missing"
+
+# An address-only condition cannot establish a domain match by itself.
+sed 's/"rule_set": "wanted-set", "ip_cidr"/"ip_cidr"/' "$WORK_DIR/config.json" >"$WORK_DIR/ip-only.json"
+if output="$(run_check wanted wanted.example "$WORK_DIR/ip-only.json" 2>&1)"; then
+  fail "a destination subnet alone was treated as a domain wildcard"
+fi
+grep -Fq 'ip_cidr' <<<"$output" || fail "unverified destination IP condition was lost"
 
 if output="$(run_check wanted intercepted.example 2>&1)"; then
   fail "intercepted route passed"

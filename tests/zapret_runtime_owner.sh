@@ -167,4 +167,12 @@ printf 'table inet x { chain y { queue num 4301 bypass } }\n' |
   ucode -L "$LOGHORIZON_LIB" "$ZAPRET2_CHECK" nft-queue-overlap LogHorizonTable 4300 4555 >/dev/null ||
   fail "providers/zapret2/check.uc must own zapret2 queue overlap checks"
 
+if grep -Fq '/\x00/' "$NFQUEUE_RUNTIME"; then
+  fail "providers/nfqueue/runtime.uc must not use regex /\\x00/ on /proc/<pid>/cmdline (ucode regex truncates at NUL)"
+fi
+grep -Fq 'split(cmdline, "\x00")' "$NFQUEUE_RUNTIME" ||
+  fail "providers/nfqueue/runtime.uc must split /proc/<pid>/cmdline on NUL bytes"
+grep -Fq 'find_orphan_provider_pids' "$NFQUEUE_RUNTIME" ||
+  fail "providers/nfqueue/runtime.uc stop_runtime must clean orphaned supervisors and children"
+
 printf 'zapret runtime ownership checks passed\n'

@@ -2505,10 +2505,18 @@ function rebuild_local_domain_ip_list_ruleset(section_name, references, domains_
     if (!has_local)
         return;
 
-    if (!has_remote || !source_file_exists(ruleset_path)) {
-        fs.unlink(ruleset_path);
-        source_rulesets.create_source(ruleset_path);
+    // Build beside the active file: sing-box may reload it between imports.
+    // Keep cached remote entries until the next complete list refresh.
+    let stamp = clock();
+    let candidate = sprintf("%s.%d.%d.tmp", ruleset_path, stamp[0], stamp[1]);
+    let cached = has_remote ? fs.readfile(ruleset_path) : null;
+    if (cached == null)
+        source_rulesets.create_source(candidate);
+    else if (fs.writefile(candidate, cached) !== length(cached)) {
+        fs.unlink(candidate);
+        runtime_generate_unsupported("failed to stage domain/IP list for " + section_name);
     }
+    cached = null;
 
     for (let reference in references) {
         reference = as_string(reference);
@@ -2516,12 +2524,21 @@ function rebuild_local_domain_ip_list_ruleset(section_name, references, domains_
             continue;
         if (!source_file_exists(reference)) {
             warn("local domain/IP list not found: ", reference, "\n");
+            if (source_rulesets.has_rules(ruleset_path)) {
+                fs.unlink(candidate);
+                return;
+            }
             continue;
         }
 
-        source_rulesets.import_plain_list(reference, ruleset_path, "domain_suffix", "domains", "5000");
+        source_rulesets.import_plain_list(reference, candidate, "domain_suffix", "domains", "5000");
         if (!domains_only)
-            source_rulesets.import_plain_list(reference, ruleset_path, "ip_cidr", "subnets", "5000");
+            source_rulesets.import_plain_list(reference, candidate, "ip_cidr", "subnets", "5000");
+    }
+
+    if (!fs.rename(candidate, ruleset_path)) {
+        fs.unlink(candidate);
+        runtime_generate_unsupported("failed to publish domain/IP list for " + section_name);
     }
 }
 

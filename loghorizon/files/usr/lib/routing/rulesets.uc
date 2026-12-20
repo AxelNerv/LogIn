@@ -3,6 +3,7 @@
 let fs = require("fs");
 let ip = require("core.ip");
 let domain_config = require("config.domain");
+let rule_config = require("config.rule");
 
 function as_string(value) {
     return value == null ? "" : "" + value;
@@ -102,7 +103,26 @@ function ruleset_tag(section, name, kind) {
         : as_string(section) + "-" + as_string(name) + "-" + kind + "-ruleset";
 }
 
-function patch_source_values(path, key, values) {
+// sing-box merges a single default rule into the parent destination matchers.
+// Separate domain/IP rules can instead require a match on the parent as well.
+// Only fold the two plain-list fields, never scoped or logical rules.
+function combine_plain_destinations(ruleset) {
+    if (length(ruleset.rules) != 2)
+        return;
+
+    let combined = {};
+    for (let rule in ruleset.rules) {
+        if (type(rule) != "object" || length(keys(rule)) != 1)
+            return;
+        let key = keys(rule)[0];
+        if ((key != "domain_suffix" && key != "ip_cidr") || type(rule[key]) != "array" || combined[key] != null)
+            return;
+        combined[key] = rule[key];
+    }
+    ruleset.rules = [ combined ];
+}
+
+function patch_source_values(path, key, values, plain_list) {
     let ruleset = object_or_empty(read_json_file(path));
     values = array_or_empty(values);
 
@@ -137,6 +157,9 @@ function patch_source_values(path, key, values) {
         push(ruleset.rules, rule);
     }
 
+    if (plain_list)
+        combine_plain_destinations(ruleset);
+
     if (!write_json_file(path, ruleset))
         exit(1);
 }
@@ -147,7 +170,7 @@ function patch_source(path, key, value_text) {
 
 function normalize_plain_ruleset_value(value, kind) {
     if (kind == "domains")
-        return domain_config.suffix_to_ascii(value);
+        return ip.valid_ipv4(value, false, false) ? null : domain_config.suffix_to_ascii(value);
     if (kind == "subnets")
         return ip.nft_ip_or_cidr(value) ? value : null;
 
@@ -176,7 +199,7 @@ function import_plain_list(plain_path, ruleset_path, key, kind, chunk_size_text,
     let counts = [];
 
     for (let line in split(as_string(data), "\n")) {
-        line = trim_string(line);
+        line = trim_string(rule_config.strip_list_comment(line));
 
         if (line == "")
             continue;
@@ -191,14 +214,14 @@ function import_plain_list(plain_path, ruleset_path, key, kind, chunk_size_text,
 
         if (length(chunk) == chunk_size) {
             push(counts, "" + length(chunk));
-            patch_source_values(ruleset_path, key, chunk);
+            patch_source_values(ruleset_path, key, chunk, true);
             chunk = [];
         }
     }
 
     if (length(chunk) > 0) {
         push(counts, "" + length(chunk));
-        patch_source_values(ruleset_path, key, chunk);
+        patch_source_values(ruleset_path, key, chunk, true);
     }
 
     write_optional_lines(invalid_path, invalid);

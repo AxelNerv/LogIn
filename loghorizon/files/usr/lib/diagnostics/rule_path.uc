@@ -220,6 +220,10 @@ function find_route(config, domain, context) {
         }
         if (!rule_matches_flow_context(rule, context)) continue;
         let unsupported = unsupported_rule_keys(rule, ROUTE_RULE_KEYS);
+        // Destination IPs are alternatives to a confirmed domain match.
+        // Without one, we cannot infer a match from the address range alone.
+        if (matcher != "")
+            unsupported = filter(unsupported, key => key != "ip_cidr");
         if (matcher == "" && has_domain_matchers(rule)) continue;
         if (length(unsupported) > 0)
             return { found: false, indeterminate: true, index: index_value,

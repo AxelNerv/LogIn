@@ -204,14 +204,40 @@ function file_first_line(path) {
     return trim(newline >= 0 ? substr(data, 0, newline) : data);
 }
 
+function read_proc_cmdline(pid) {
+    let cmdline = fs.readfile("/proc/" + as_string(pid) + "/cmdline");
+    if (cmdline == null)
+        return null;
+    return join(" ", split(cmdline, "\x00"));
+}
+
+function proc_ppid(pid) {
+    let stat = fs.readfile("/proc/" + as_string(pid) + "/stat");
+    if (stat == null)
+        return "";
+    let rparen = rindex(stat, ")");
+    if (rparen < 0)
+        return "";
+    let fields = split(trim(substr(stat, rparen + 1)), /[ \t\r\n]+/);
+    return length(fields) >= 2 && match(fields[1], /^[0-9]+$/) != null ? as_string(fields[1]) : "";
+}
+
+function self_pid() {
+    let stat = fs.readfile("/proc/self/stat");
+    if (stat == null)
+        return "";
+    let space = index(stat, " ");
+    return space > 0 ? substr(stat, 0, space) : "";
+}
+
 function pid_matches_expected(pid, expected_needle) {
     expected_needle = as_string(expected_needle);
     if (expected_needle == "")
         return true;
-    let cmdline = fs.readfile("/proc/" + as_string(pid) + "/cmdline");
+    let cmdline = read_proc_cmdline(pid);
     if (cmdline == null)
         return true;
-    return index(replace(cmdline, /\x00/g, " "), expected_needle) >= 0;
+    return index(cmdline, expected_needle) >= 0;
 }
 
 function trim_log_file_if_large(logfile) {
@@ -227,8 +253,8 @@ function trim_log_file_if_large(logfile) {
     fs.writefile(logfile, substr(data, length(data) - 32768));
 }
 
-function kill_pidfile_process(path, signal, expected_needle) {
-    let pid = file_first_line(path);
+function kill_pid_checked(pid, signal, expected_needle) {
+    pid = as_string(pid);
     if (pid == "" || !pid_matches_expected(pid, expected_needle))
         return;
     if (signal == "9") {
@@ -238,6 +264,10 @@ function kill_pidfile_process(path, signal, expected_needle) {
     else {
         command_success_from_args([ "kill", pid ]);
     }
+}
+
+function kill_pidfile_process(path, signal, expected_needle) {
+    kill_pid_checked(file_first_line(path), signal, expected_needle);
 }
 
 function pidfiles_in_dir(path) {
@@ -254,18 +284,96 @@ function pidfiles_in_dir(path) {
     return result;
 }
 
+function find_orphan_byedpi_pids() {
+    let dir = fs.opendir("/proc");
+    if (!dir)
+        return { supervisors: [], children: [] };
+
+    let me = self_pid();
+    let sup_needle = LIB_DIR + "/providers/byedpi/runtime.uc supervisor ";
+    let entries = [];
+    let entry;
+    while ((entry = dir.read()) != null) {
+        if (entry != me && match(entry, /^[0-9]+$/) != null)
+            push(entries, entry);
+    }
+    dir.close();
+
+    let sup_map = {};
+    let supervisors = [];
+    let proc_info = [];
+    for (let pid in entries) {
+        let cmdline = read_proc_cmdline(pid);
+        if (cmdline == null || cmdline == "")
+            continue;
+        let ppid = proc_ppid(pid);
+        push(proc_info, { pid, ppid, cmdline });
+        if (index(cmdline, sup_needle) >= 0) {
+            sup_map[pid] = true;
+            push(supervisors, pid);
+        }
+    }
+
+    let sh_map = {};
+    let child_map = {};
+    let children = [];
+    for (let info in proc_info) {
+        if (sup_map[info.ppid]) {
+            sh_map[info.pid] = true;
+            child_map[info.pid] = true;
+            push(children, info.pid);
+        }
+    }
+    for (let info in proc_info) {
+        if (child_map[info.pid] || sup_map[info.pid])
+            continue;
+        if (sh_map[info.ppid] && index(info.cmdline, "ciadpi") >= 0) {
+            child_map[info.pid] = true;
+            push(children, info.pid);
+        }
+    }
+
+    return { supervisors, children };
+}
+
 function stop_runtime() {
-    for (let pidfile in pidfiles_in_dir(BYEDPI_PID_DIR))
-        kill_pidfile_process(pidfile, "", "supervisor");
-    for (let pidfile in pidfiles_in_dir(BYEDPI_CHILD_PID_DIR))
-        kill_pidfile_process(pidfile, "", "ciadpi");
+    let orphans = find_orphan_byedpi_pids();
+    let sup_pids = {};
+    let child_pids = {};
 
-    command_success_from_args([ "sleep", "1" ]);
+    for (let pidfile in pidfiles_in_dir(BYEDPI_PID_DIR)) {
+        let pid = file_first_line(pidfile);
+        if (pid != "" && pid_matches_expected(pid, "supervisor"))
+            sup_pids[pid] = true;
+    }
+    for (let pid in orphans.supervisors)
+        sup_pids[pid] = true;
 
-    for (let pidfile in pidfiles_in_dir(BYEDPI_PID_DIR))
-        kill_pidfile_process(pidfile, "9", "supervisor");
-    for (let pidfile in pidfiles_in_dir(BYEDPI_CHILD_PID_DIR))
-        kill_pidfile_process(pidfile, "9", "ciadpi");
+    for (let pidfile in pidfiles_in_dir(BYEDPI_CHILD_PID_DIR)) {
+        let pid = file_first_line(pidfile);
+        if (pid != "" && pid_matches_expected(pid, "ciadpi"))
+            child_pids[pid] = true;
+    }
+    for (let pid in orphans.children)
+        child_pids[pid] = true;
+
+    let any_sent = false;
+    for (let pid in keys(sup_pids)) {
+        kill_pid_checked(pid, "", "supervisor");
+        any_sent = true;
+    }
+    for (let pid in keys(child_pids)) {
+        kill_pid_checked(pid, "", "");
+        any_sent = true;
+    }
+
+    if (any_sent) {
+        sleep(1000);
+        for (let pid in keys(sup_pids))
+            kill_pid_checked(pid, "9", "supervisor");
+        for (let pid in keys(child_pids))
+            kill_pid_checked(pid, "9", "");
+    }
 
     command_success_from_args([ "rm", "-rf", BYEDPI_PID_DIR, BYEDPI_CHILD_PID_DIR, BYEDPI_LOG_DIR ]);
 }

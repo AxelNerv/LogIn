@@ -85,4 +85,12 @@ if (value.byedpi_installed !== false || value.byedpi_package_installed !== false
 }
 '
 
+if grep -Fq '/\x00/' "$BYEDPI_RUNTIME_UC"; then
+  fail "providers/byedpi/runtime.uc must not use regex /\\x00/ on /proc/<pid>/cmdline (ucode regex truncates at NUL)"
+fi
+grep -Fq 'split(cmdline, "\x00")' "$BYEDPI_RUNTIME_UC" ||
+  fail "providers/byedpi/runtime.uc must split /proc/<pid>/cmdline on NUL bytes"
+grep -Fq 'find_orphan_byedpi_pids' "$BYEDPI_RUNTIME_UC" ||
+  fail "providers/byedpi/runtime.uc stop_runtime must clean orphaned supervisors and children"
+
 printf 'ByeDPI runtime ownership checks passed\n'

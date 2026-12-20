@@ -144,11 +144,6 @@ function log_fatal(message) {
     run_args([ "logger", "-t", "loghorizon", "[fatal] " + as_string(message) ]);
 }
 
-function strip_list_comment(line) {
-    line = replace(as_string(line), /[[:space:]]*\/\/.*$/, "");
-    return replace(line, /[[:space:]]*#.*$/, "");
-}
-
 function print_csv(values) {
     for (let i = 0; i < length(values); i++) {
         if (i > 0)
@@ -164,7 +159,7 @@ function text_list_values(value, separator_mode) {
     separator_mode = as_string(separator_mode);
 
     for (let line in split(as_string(value), "\n")) {
-        line = strip_list_comment(line);
+        line = rule_config.strip_list_comment(line);
         line = separator_mode == "comma-space"
             ? replace(line, /[ ,]/g, "\n")
             : replace(line, /,/g, "\n");
@@ -242,7 +237,7 @@ function domain_subnet_line_values(data) {
     let result = [];
 
     for (let line in split(as_string(data), "\n")) {
-        line = trim(replace(strip_list_comment(line), /\r/g, ""));
+        line = trim(replace(rule_config.strip_list_comment(line), /\r/g, ""));
         if (line != "")
             push(result, line);
     }
@@ -336,11 +331,14 @@ function split_domain_subnet_file(path, domains_path, subnets_path) {
     let subnets = [];
 
     for (let value in domain_subnet_line_values(data)) {
+        // A bare IPv4 address also passes domain label validation.
+        if (core_ip.valid_ip_or_cidr(value)) {
+            push(subnets, value);
+            continue;
+        }
         let domain = normalize_domain_subnet_value(value, "domains");
         if (domain != null)
             push(domains, domain);
-        else if (core_ip.valid_ip_or_cidr(value))
-            push(subnets, value);
     }
 
     if (!write_text_file(domains_path, length(domains) > 0 ? join("\n", domains) + "\n" : ""))

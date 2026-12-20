@@ -714,6 +714,9 @@ JSON
 cat >"$WORK_DIR/domain-ip.lst" <<'EOF_LIST'
 example.net
 203.0.113.0/24
+commented.example # local domain
+192.0.2.90
+2001:db8::/32 // IPv6
 EOF_LIST
 
 cat >"$WORK_DIR/with-subnets.json" <<'JSON'
@@ -1106,6 +1109,16 @@ generate_config "$WORK_DIR/fully-routed-fixture.json" "$WORK_DIR/fully-routed.js
 generate_config "$WORK_DIR/mwan3-auto-fixture.json" "$WORK_DIR/mwan3-auto.json" 1
 generate_config "$WORK_DIR/mwan3-pinned-fixture.json" "$WORK_DIR/mwan3-pinned.json" 1
 generate_config "$WORK_DIR/domain-ip-rulesets-fixture.json" "$WORK_DIR/domain-ip-rulesets.json"
+
+# A source can disappear between two local regenerations (e.g. a delayed mount).
+# Keep the working list, including DNS routing, until all sources can be read.
+list_path="$WORK_DIR/domain-ip-rulesets.json.rulesets/proxy-lists-ruleset.json"
+cp "$list_path" "$WORK_DIR/working-list.json"
+sed 's/domain-ip[.]lst/missing.lst/' "$WORK_DIR/domain-ip-rulesets-fixture.json" >"$WORK_DIR/incomplete-fixture.json"
+generate_config "$WORK_DIR/incomplete-fixture.json" "$WORK_DIR/domain-ip-rulesets.json" 2>"$WORK_DIR/missing.log"
+cmp -s "$list_path" "$WORK_DIR/working-list.json" || fail "missing local list replaced the working rule set"
+grep -Fq 'missing.lst' "$WORK_DIR/missing.log" || fail "missing local list was not reported"
+
 generate_config_with_subscription_cache "$WORK_DIR/subscription-metadata-fixture.json" "$WORK_DIR/subscription-metadata.json"
 generate_config_with_subscription_cache "$WORK_DIR/subscription-group-fixture.json" "$WORK_DIR/subscription-group.json"
 generate_config_with_subscription_cache "$WORK_DIR/subscription-group-disabled-fixture.json" "$WORK_DIR/subscription-group-disabled.json"
@@ -1458,15 +1471,11 @@ assert(route_rule(lists, r => contains(r.rule_set, "proxy-lists-ruleset") && len
 assert(dns_rule(lists, r => contains(r.rule_set, "proxy-lists-ruleset")) != null, "domain_ip_lists fakeip DNS rule");
 
 let generated_list = json(fs.readfile(dir + "/domain-ip-rulesets.json.rulesets/proxy-lists-ruleset.json"));
-let has_domain = false;
-let has_ip = false;
-for (let rule in generated_list.rules || []) {
-    if (contains(rule.domain_suffix, "example.net"))
-        has_domain = true;
-    if (contains(rule.ip_cidr, "203.0.113.0/24"))
-        has_ip = true;
-}
-assert(has_domain && has_ip, "generated domain/IP source ruleset contents");
+assert(length(generated_list.rules) == 1, "plain list destinations must merge with inline sing-box matchers");
+let destinations = generated_list.rules[0];
+assert(contains(destinations.domain_suffix, "example.net") && contains(destinations.domain_suffix, "commented.example"), "local domains including commented entries");
+assert(contains(destinations.ip_cidr, "203.0.113.0/24") && contains(destinations.ip_cidr, "2001:db8::/32"), "local IPv4 and IPv6 subnets");
+assert(contains(destinations.ip_cidr, "192.0.2.90") && !contains(destinations.domain_suffix, "192.0.2.90"), "local IPv4 address is not a DNS suffix");
 
 let subscription_group = cfg("subscription-group");
 let provider_group = outbound(subscription_group, "Provider Group");
