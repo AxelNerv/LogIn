@@ -21,6 +21,7 @@ let fixture_uci_data = null;
 let runtime_settings_cache = null;
 let runtime_ruleset_folder = runtime_constants.TMP_RULESET_FOLDER;
 let runtime_supports_xhttp = true;
+let response_dns = false;
 
 let as_string = common.as_string;
 let read_json_file = common.read_json_file;
@@ -157,7 +158,7 @@ function uci_cursor() {
 }
 
 function runtime_generate_unsupported(reason) {
-    warn(reason, "\n");
+    warn(source_rulesets.mask_urls(reason), "\n");
     exit(2);
 }
 
@@ -577,7 +578,7 @@ function subscription_group_has_retained_member(outbound, retained_refs) {
 
 function warn_skipped_subscription_outbound(section_name, outbound, reason) {
     warn("skipped incompatible subscription outbound for rule '", section_name, "': ",
-        subscription_outbound_display_name(outbound), " (", reason, ")\n");
+        source_rulesets.mask_urls(subscription_outbound_display_name(outbound)), " (", source_rulesets.mask_urls(reason), ")\n");
 }
 
 function compatible_subscription_outbounds(outbounds, section_name) {
@@ -822,7 +823,7 @@ function add_subscription_source_with_state(config, section, source_index, sourc
         let outbound = prepared[i];
         let is_group = group_flags[i] === true;
         if (is_group && length(array_or_empty(outbound.outbounds)) == 0) {
-            warn("skipped empty subscription group for rule '", section_name, "': ", as_string(display_names[i] || outbound.tag || "unknown"), "\n");
+            warn("skipped empty subscription group for rule '", section_name, "': ", source_rulesets.mask_urls(display_names[i] || outbound.tag || "unknown"), "\n");
             continue;
         }
 
@@ -2428,7 +2429,7 @@ function add_byedpi_outbound(config, section, sections) {
 }
 
 function community_ruleset_cache_path(community) {
-    return runtime_constants.PERSISTENT_RULESET_FOLDER + "/" + as_string(community) + ".srs";
+    return (getenv("LOGHORIZON_PERSISTENT_RULESET_FOLDER") || runtime_constants.PERSISTENT_RULESET_FOLDER) + "/" + as_string(community) + ".srs";
 }
 
 // A remote rule set is fetched by sing-box while it starts, and a failure
@@ -2449,7 +2450,8 @@ function ensure_community_ruleset(config, section_name, community) {
     let tag_name = ruleset_tag(section_name, community, "community");
     if (!ruleset_registered(config, tag_name)) {
         let cached = community_ruleset_cache_path(community);
-        if (fs.readfile(cached) != null) {
+        let info = fs.stat(cached);
+        if (info && info.size > 0) {
             push(config.route.rule_set, {
                 type: "local",
                 tag: tag_name,
@@ -2459,7 +2461,8 @@ function ensure_community_ruleset(config, section_name, community) {
         }
         else {
             let placeholder = runtime_ruleset_folder + "/" + tag_name + ".json";
-            atomic_write_json_file(placeholder, { version: 3, rules: [] });
+            if (!atomic_write_json_file(placeholder, { version: 3, rules: [] }))
+                runtime_generate_unsupported("failed to initialize rule set for " + community);
             push(config.route.rule_set, {
                 type: "local",
                 tag: tag_name,
@@ -2482,76 +2485,35 @@ function domain_ip_list_ruleset_path(section_name) {
     return runtime_ruleset_folder + "/" + domain_ip_list_ruleset_tag(section_name) + ".json";
 }
 
-function reference_is_local(reference) {
-    return substr(as_string(reference), 0, 1) == "/";
-}
-
-function source_file_exists(path) {
-    return fs.readfile(path) != null;
-}
-
 function rebuild_local_domain_ip_list_ruleset(section_name, references, domains_only) {
-    let ruleset_path = domain_ip_list_ruleset_path(section_name);
-    let has_local = false;
-    let has_remote = false;
-
-    for (let reference in references) {
-        if (reference_is_local(reference))
-            has_local = true;
-        else if (trim(as_string(reference)) != "")
-            has_remote = true;
+    let path = domain_ip_list_ruleset_path(section_name);
+    if (getenv("LOGHORIZON_USE_PUBLISHED_LISTS") == "1" && fs.stat(path))
+        return source_rulesets.has_domain_matchers(path) || !source_rulesets.has_rules(path);
+    if (!ensure_parent_dir(path))
+        runtime_generate_unsupported("failed to create domain/IP list folder for " + section_name);
+    let batch = source_rulesets.new_batch();
+    let result = source_rulesets.stage_lists(batch, path, references, domains_only, null,
+        function(message) { warn("Domain/IP list '", section_name, "': ", message, "\n"); });
+    if (!result) {
+        source_rulesets.discard_batch(batch);
+        if (!source_rulesets.has_rules(path) && !atomic_write_json_file(path, { version: 3, rules: [] }))
+            runtime_generate_unsupported("failed to initialize domain/IP list for " + section_name);
+        return source_rulesets.has_domain_matchers(path) || !source_rulesets.has_rules(path);
     }
 
-    if (!has_local)
-        return;
-
-    // Build beside the active file: sing-box may reload it between imports.
-    // Keep cached remote entries until the next complete list refresh.
-    let stamp = clock();
-    let candidate = sprintf("%s.%d.%d.tmp", ruleset_path, stamp[0], stamp[1]);
-    let cached = has_remote ? fs.readfile(ruleset_path) : null;
-    if (cached == null)
-        source_rulesets.create_source(candidate);
-    else if (fs.writefile(candidate, cached) !== length(cached)) {
-        fs.unlink(candidate);
-        runtime_generate_unsupported("failed to stage domain/IP list for " + section_name);
-    }
-    cached = null;
-
-    for (let reference in references) {
-        reference = as_string(reference);
-        if (!reference_is_local(reference))
-            continue;
-        if (!source_file_exists(reference)) {
-            warn("local domain/IP list not found: ", reference, "\n");
-            if (source_rulesets.has_rules(ruleset_path)) {
-                fs.unlink(candidate);
-                return;
-            }
-            continue;
-        }
-
-        source_rulesets.import_plain_list(reference, candidate, "domain_suffix", "domains", "5000");
-        if (!domains_only)
-            source_rulesets.import_plain_list(reference, candidate, "ip_cidr", "subnets", "5000");
-    }
-
-    if (!fs.rename(candidate, ruleset_path)) {
-        fs.unlink(candidate);
+    if (!source_rulesets.publish_batch(batch))
         runtime_generate_unsupported("failed to publish domain/IP list for " + section_name);
-    }
+    return result.domains || !result.ips;
 }
 
 function add_domain_ip_list_ruleset(config, section_name, rule_set_tags, dns_rule_set_tags, references, domains_only) {
     if (length(references) == 0)
         return;
 
-    rebuild_local_domain_ip_list_ruleset(section_name, references, domains_only);
-
+    // Keep an empty, watchable local source on cold start. A remote
+    // download can then supply the first domain without restarting logIn.
+    let needs_dns = rebuild_local_domain_ip_list_ruleset(section_name, references, domains_only);
     let ruleset_path = domain_ip_list_ruleset_path(section_name);
-    if (!source_rulesets.has_rules(ruleset_path))
-        return;
-
     let tag_name = domain_ip_list_ruleset_tag(section_name);
     if (!ruleset_registered(config, tag_name)) {
         push(config.route.rule_set, {
@@ -2564,7 +2526,7 @@ function add_domain_ip_list_ruleset(config, section_name, rule_set_tags, dns_rul
 
     if (!domains_only)
         push(rule_set_tags, tag_name);
-    if (source_rulesets.has_domain_matchers(ruleset_path))
+    if (needs_dns || domains_only)
         push(dns_rule_set_tags, tag_name);
 }
 
@@ -2682,20 +2644,41 @@ function add_source_dns_matchers(rule, source_ip_cidr) {
 }
 
 function add_source_aware_bypass_dns_rules(config, matchers, rewrite_ttl) {
-    push_dns_matcher_rule(config, {
-        type: "logical",
-        mode: "and",
-        rules: [
-            copy_dns_matchers(matchers),
-            {
-                ip_cidr: [ runtime_constants.FAKEIP_INET4_RANGE, runtime_constants.FAKEIP_INET6_RANGE ],
-                invert: true
-            }
-        ],
-        action: "route",
-        server: runtime_constants.DNSMASQ_DNS_SERVER_TAG,
-        rewrite_ttl
-    });
+    let ranges = [ runtime_constants.FAKEIP_INET4_RANGE, runtime_constants.FAKEIP_INET6_RANGE ];
+    if (response_dns) {
+        // 1.14+ needs an explicit response. Tag each evaluation separately so
+        // another device or another bypass cannot consume this reply.
+        let query = copy_dns_matchers(matchers);
+        query.action = "evaluate";
+        query.tag = "bypass-dns-" + length(config.dns.rules);
+        query.server = runtime_constants.DNSMASQ_DNS_SERVER_TAG;
+        query.rewrite_ttl = rewrite_ttl;
+        push_dns_matcher_rule(config, query);
+        // A missing evaluation must never match by negation. First route
+        // actual FakeIP results to the real resolver, then return valid replies.
+        push_dns_matcher_rule(config, {
+            match_response: query.tag,
+            ip_cidr: ranges,
+            action: "route",
+            server: runtime_constants.DNS_SERVER_TAG,
+            rewrite_ttl
+        });
+        let answer = copy_dns_matchers(matchers);
+        answer.match_response = query.tag;
+        answer.action = "respond";
+        push_dns_matcher_rule(config, answer);
+        return;
+    }
+    else {
+        push_dns_matcher_rule(config, {
+            type: "logical",
+            mode: "and",
+            rules: [ copy_dns_matchers(matchers), { ip_cidr: ranges, invert: true } ],
+            action: "route",
+            server: runtime_constants.DNSMASQ_DNS_SERVER_TAG,
+            rewrite_ttl
+        });
+    }
 
     let fallback = copy_dns_matchers(matchers);
     fallback.action = "route";
@@ -2947,6 +2930,28 @@ function add_combined_route_for_section(config, section) {
 
     add_fully_routed_ips_rules(config, section);
 
+    // Time-limited quick entries get their own local set. Removing its
+    // contents expires both the DNS and route matcher without a restart.
+    let until = option(section, "temporary_until", "");
+    if (until != "" && match(section_name, /^qr_[0-9]{10}_[0-9a-f]{8}$/)) {
+        if (!match(until, /^[0-9]{1,10}$/) || (!length(domain) && !length(domain_suffix)))
+            runtime_generate_unsupported("invalid temporary rule");
+        let tag = "timed-" + section_name + "-" + until;
+        let path = runtime_ruleset_folder + "/" + tag + ".json";
+        if (!fs.stat(runtime_ruleset_folder))
+            fs.mkdir(runtime_ruleset_folder, 0700);
+        let item = {};
+        add_domain_array(item, "domain", domain);
+        add_domain_array(item, "domain_suffix", domain_suffix);
+        if (!require("routing.timed_rules").atomic(path, { version: 3, rules: time() < int(until) ? [ item ] : [] }))
+            runtime_generate_unsupported("cannot prepare temporary rule");
+        push(config.route.rule_set, { type: "local", tag, format: "source", path });
+        push(rule_set_tags, tag);
+        push(dns_rule_set_tags, tag);
+        domain = [];
+        domain_suffix = [];
+    }
+
     for (let community in connections.community_lists(section)) {
         let ensured = ensure_community_ruleset(config, section_name, as_string(community));
         push(rule_set_tags, ensured.tag);
@@ -3130,8 +3135,27 @@ function enabled_sections(deferred_sections) {
     let deferred = deferred_section_set(deferred_sections);
     let result = [];
     uci_cursor().foreach(CONFIG_NAME, "section", function(section) {
-        if (section_enabled(section) && !deferred[as_string(section[".name"])])
-            push(result, section);
+        let id = as_string(section[".name"]);
+        if (!section_enabled(section) || deferred[id])
+            return;
+        if (match(id, /^qr_[0-9]{10}_[0-9a-f]{8}$/)) {
+            let until = option(section, "temporary_until", "");
+            if (until != "" && int(until) <= time())
+                return;
+            // A quick rule is a selector over an existing connection. During
+            // subscription bootstrap it must wait for that outbound as well.
+            for (let raw in list_option(section, "outbound_jsons")) {
+                let selector = null;
+                try { selector = json(raw); }
+                catch (e) { continue; }
+                if (!selector || selector.type != "selector")
+                    continue;
+                for (let parent in keys(deferred))
+                    if (index(array_or_empty(selector.outbounds), outbound_tag(parent)) >= 0)
+                        return;
+            }
+        }
+        push(result, section);
     });
     return result;
 }
@@ -3218,6 +3242,9 @@ function generate_config(output_path, service_address, mwan3_active, supports_xh
         mwan3_active: cli_bool(mwan3_active),
         source_aware_dns: length(source_aware_dns) > 0
     });
+    // Per-server cache isolation is built in from 1.14.
+    if (response_dns)
+        delete config.dns.independent_cache;
     add_source_aware_dns_support(config, source_aware_dns);
     let taken = reserved_runtime_tag_set(config.outbounds);
     reserve_section_outbound_tags(sections, taken);
@@ -3358,6 +3385,10 @@ function object_nonempty_stdin() {
 }
 
 let mode = ARGV[0] || "";
+if (mode == "generate-config" || mode == "generate-config-fixture") {
+    let v = match(trim(as_string(ARGV[mode == "generate-config" ? 6 : 7])), /^v?1\.([0-9]+)(\.|$)/);
+    response_dns = !!v && int(v[1], 10) >= 14;
+}
 
 if (mode == "generate-config")
     generate_config(ARGV[1], ARGV[2], ARGV[3], ARGV[4], ARGV[5] || "");

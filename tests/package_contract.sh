@@ -72,10 +72,6 @@ grep -Fq 'sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0' "$BUILD
   fail "Ubuntu 24.04 build workflow must allow unprivileged user namespaces"
 grep -Fq './build.sh "$VERSION"' "$BUILD_WORKFLOW" ||
   fail "build workflow must invoke the public build entrypoint"
-grep -Fq "replace('\\\\n', '\\n')" "$BUILD_WORKFLOW" ||
-  fail "build workflow must normalize escaped release-note line breaks"
-grep -Fq 'body: ${{ needs.preparation.outputs.release_notes }}' "$BUILD_WORKFLOW" ||
-  fail "release action must receive normalized Markdown notes"
 
 for conflict in https-dns-proxy nextdns luci-app-passwall luci-app-passwall2; do
   grep -E 'CONFLICTS:=' "$LOGHORIZON_MAKEFILE" | grep -Fq "$conflict" ||
@@ -131,5 +127,42 @@ if grep -Rqs 'loghorizon_dnsmasq_failsafe_restore_raw' \
   "$ROOT_DIR/loghorizon/files/etc/init.d"; then
   fail "duplicated raw dnsmasq failsafe restore shell owner is present"
 fi
+
+# Exercise the SDK recipe with a minimal staging root, no toolchain or SDK download.
+(
+  stage="$(mktemp -d)"
+  trap 'rm -rf "$stage"' EXIT
+  cd "$ROOT_DIR/loghorizon"
+  touch "$stage/rules.mk" "$stage/package.mk"
+  make -s -f Makefile -f - TOPDIR="$stage" INCLUDE_DIR="$stage" \
+      INSTALL_DIR="mkdir -p" INSTALL_BIN="install -m 755" INSTALL_CONF="install -m 600" CP="cp -R" \
+      LOGHORIZON_PACKAGE_VERSION=1.2.3 LOGHORIZON_BUILD_COMMIT=0123456789abcdef0123456789abcdef01234567 <<'MAKE'
+stage:
+	$(call Package/loghorizon/install,$(TOPDIR)/root)
+MAKE
+  staged="$stage/root/usr/lib/loghorizon/core/constants.uc"
+  [ "$(ucode "$staged" get LOGHORIZON_BUILD_COMMIT)" = 0123456789abcdef0123456789abcdef01234567 ] ||
+    fail "missing packaged commit"
+  [ "$(ucode "$staged" get LOGHORIZON_VERSION)" = 1.2.3 ] || fail "missing packaged version"
+  [ -x "$stage/root/usr/bin/loghorizon-safe" ] || fail "rollback wrapper missing or not executable"
+
+  # Exercise the post-build verification without installing any package.
+  tar -czf "$stage/data.tar.gz" -C "$stage/root" .
+  printf '%s\n' 'URL: https://github.com/AxelNerv/LogIn' >"$stage/control"
+  echo /etc/config/loghorizon >"$stage/conffiles"
+  tar -czf "$stage/control.tar.gz" -C "$stage" control conffiles
+  tar -czf "$stage/example.ipk" -C "$stage" control.tar.gz data.tar.gz
+  verifier="$ROOT_DIR/tests/helpers/verify_candidate.sh"
+  bash "$verifier" "$stage/example.ipk" 1.2.3 0123456789abcdef0123456789abcdef01234567 AxelNerv/LogIn
+  if bash "$verifier" "$stage/example.ipk" 1.2.3 ffffffffffffffffffffffffffffffffffffffff AxelNerv/LogIn; then
+    fail "a candidate with the wrong SHA must be rejected"
+  fi
+  printf '%s\n' 'URL: https://github.com/other/LogIn' >"$stage/control"
+  tar -czf "$stage/control.tar.gz" -C "$stage" control conffiles
+  tar -czf "$stage/example.ipk" -C "$stage" control.tar.gz data.tar.gz
+  if bash "$verifier" "$stage/example.ipk" 1.2.3 0123456789abcdef0123456789abcdef01234567 AxelNerv/LogIn; then
+    fail "a candidate packaged with another project URL must be rejected"
+  fi
+)
 
 printf 'package contract checks passed\n'

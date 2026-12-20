@@ -5,6 +5,8 @@
 "require uci";
 "require ui";
 "require view.loghorizon.main as main";
+"require view.loghorizon.control_center as center";
+"require view.loghorizon.safety as safety";
 
 // Global settings
 "require view.loghorizon.settings as settings";
@@ -167,11 +169,73 @@ function configureGridSection(sectionRef, type, title, addTitle) {
   }
 }
 
+const expert = new URL(window.location.href).searchParams.get("expert") === "1";
+
+function pageShell(rendered) {
+  const brandHeader = E("header", { class: "lh-brand-header" }, [
+    E("div", { class: "lh-brand-header__identity" }, [
+      E("div", { class: "lh-wordmark" }, [
+        E(
+          "span",
+          { class: "lh-wordmark__log" },
+          main.LOGIN_BRAND.wordmark.prefix,
+        ),
+        E(
+          "span",
+          { class: "lh-wordmark__in" },
+          main.LOGIN_BRAND.wordmark.accent,
+        ),
+      ]),
+      E(
+        "span",
+        { class: "lh-brand-header__edition" },
+        main.LOGIN_BRAND.edition,
+      ),
+    ]),
+    E(
+      "p",
+      { class: "lh-brand-header__description" },
+      // A literal is required here: extract-calls.js only collects string
+      // literals inside _(), so a variable would silently never be extracted.
+      _("Routing, subscriptions and DPI control for OpenWrt"),
+    ),
+  ]);
+
+  const url = new URL(window.location.href);
+  if (expert) url.searchParams.delete("expert");
+  else url.searchParams.set("expert", "1");
+  const en = /^en/i.test(document.documentElement.lang || "");
+  const switchMode = E(
+    "a",
+    { class: "lc-mode", href: url.href },
+    expert
+      ? en
+        ? "Control center"
+        : "Центр управления"
+      : en
+        ? "Expert mode"
+        : "Экспертный режим",
+  );
+  return E(
+    "div",
+    {
+      class: "lh-shell",
+      "data-loghorizon-shell": "foundation",
+      "data-loghorizon-ui-version": main.LOGIN_BRAND.uiVersion,
+    },
+    [brandHeader, switchMode, rendered],
+  );
+}
+
 const EntryPoint = {
   async render() {
     normalizeLogHorizonPageLayout();
     main.injectGlobalStyles();
     main.mountNotifications();
+    if (!expert) {
+      return pageShell(await center.render(safety.render()));
+    }
+
     const uiCapabilities = {
       loaded: false,
       singBoxExtended: false,
@@ -588,7 +652,9 @@ const EntryPoint = {
     const autoSection = loghorizonMap.section(
       form.TypedSection,
       "dpi_autotune",
-      /^en/i.test(document.documentElement.lang || "") ? "DPI comparison" : "Автоподбор DPI",
+      /^en/i.test(document.documentElement.lang || "")
+        ? "DPI comparison"
+        : "Автоподбор DPI",
     );
     autoSection.anonymous = true;
     autoSection.addremove = false;
@@ -621,47 +687,16 @@ const EntryPoint = {
       logWatcherStartDelayMs: 5000,
     });
 
-    const brandHeader = E("header", { class: "lh-brand-header" }, [
-      E("div", { class: "lh-brand-header__identity" }, [
-        E("div", { class: "lh-wordmark" }, [
-          E(
-            "span",
-            { class: "lh-wordmark__log" },
-            main.LOGIN_BRAND.wordmark.prefix,
-          ),
-          E(
-            "span",
-            { class: "lh-wordmark__in" },
-            main.LOGIN_BRAND.wordmark.accent,
-          ),
-        ]),
-        E(
-          "span",
-          { class: "lh-brand-header__edition" },
-          main.LOGIN_BRAND.edition,
-        ),
-      ]),
-      E(
-        "p",
-        { class: "lh-brand-header__description" },
-        // A literal is required here: extract-calls.js only collects string
-        // literals inside _(), so a variable would silently never be extracted.
-        _("Routing, subscriptions and DPI control for OpenWrt"),
-      ),
-    ]);
-
-    const shell = E(
-      "div",
-      {
-        class: "lh-shell",
-        "data-loghorizon-shell": "foundation",
-        "data-loghorizon-ui-version": main.LOGIN_BRAND.uiVersion,
-      },
-      [brandHeader, rendered],
-    );
-
-    return shell;
+    return pageShell(rendered);
   },
 };
+
+// The quick editor stages only its own reviewed UCI changes. LuCI's
+// standard footer belongs to the expert form.Map.
+if (!expert) {
+  EntryPoint.handleSave = null;
+  EntryPoint.handleSaveApply = null;
+  EntryPoint.handleReset = null;
+}
 
 return view.extend(EntryPoint);

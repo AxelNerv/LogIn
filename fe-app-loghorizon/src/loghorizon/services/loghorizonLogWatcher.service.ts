@@ -1,3 +1,4 @@
+import { recentLogLines } from '../../helpers/redact';
 import { logger } from './logger.service';
 
 type LogFetcher = () => Promise<string> | string;
@@ -19,6 +20,7 @@ export class LogHorizonLogWatcher {
   private running = false;
   private paused = false;
   private checking = false;
+  private generation = 0;
 
   private constructor() {
     if (typeof document !== 'undefined') {
@@ -49,7 +51,7 @@ export class LogHorizonLogWatcher {
   }
 
   private normalizeLines(raw: string): string[] {
-    return raw.split('\n').filter(Boolean).slice(-this.maxTrackedLines);
+    return recentLogLines(raw, this.maxTrackedLines);
   }
 
   async checkOnce(): Promise<void> {
@@ -72,9 +74,11 @@ export class LogHorizonLogWatcher {
     }
 
     this.checking = true;
+    const generation = this.generation;
 
     try {
       const raw = await this.fetcher();
+      if (generation !== this.generation) return;
       const lines = this.normalizeLines(raw);
 
       for (const line of lines) {
@@ -94,7 +98,7 @@ export class LogHorizonLogWatcher {
     } catch (err) {
       logger.error('[LogHorizonLogWatcher]', 'failed to read logs:', err);
     } finally {
-      this.checking = false;
+      if (generation === this.generation) this.checking = false;
     }
   }
 
@@ -109,24 +113,38 @@ export class LogHorizonLogWatcher {
     }
 
     this.running = true;
-    void this.checkOnce();
-    this.timer = setInterval(() => this.checkOnce(), this.intervalMs);
+    this.paused = typeof document !== 'undefined' && document.hidden;
+    if (!this.paused) this.startTimer();
     logger.info(
       '[LogHorizonLogWatcher]',
       `started (interval: ${this.intervalMs}ms)`,
     );
   }
 
+  private startTimer() {
+    this.timer = setInterval(() => this.checkOnce(), this.intervalMs);
+    void this.checkOnce();
+  }
+
+  private stopTimer() {
+    this.generation++;
+    this.checking = false;
+    clearInterval(this.timer);
+    this.timer = undefined;
+  }
+
   stop(): void {
     if (!this.running) return;
     this.running = false;
-    if (this.timer) clearInterval(this.timer);
+    this.stopTimer();
+    this.paused = false;
     logger.info('[LogHorizonLogWatcher]', 'stopped');
   }
 
   pause(): void {
     if (!this.running || this.paused) return;
     this.paused = true;
+    this.stopTimer();
     logger.info('[LogHorizonLogWatcher]', 'paused (tab not visible)');
   }
 
@@ -134,7 +152,7 @@ export class LogHorizonLogWatcher {
     if (!this.running || !this.paused) return;
     this.paused = false;
     logger.info('[LogHorizonLogWatcher]', 'resumed (tab active)');
-    void this.checkOnce();
+    this.startTimer();
   }
 
   reset(): void {

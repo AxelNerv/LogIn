@@ -326,6 +326,9 @@ msgstr "Проверка недоступна для текущей конфиг
 msgid "Check rule path"
 msgstr "Проверить маршрут правила"
 
+msgid "Check selected (%s)"
+msgstr "Проверить выбранные (%s)"
+
 msgid "Check timeout after which the server is considered dead"
 msgstr "Таймаут проверки, после которого сервер считается мёртвым"
 
@@ -679,6 +682,9 @@ msgstr "Входящий"
 
 msgid "Download"
 msgstr "Скачать"
+
+msgid "Download anonymized report"
+msgstr "Скачать обезличенный отчёт"
 
 msgid "Download component packages via the selected section"
 msgstr "Скачивать пакеты компонентов через выбранную секцию"
@@ -1334,6 +1340,9 @@ msgstr "Путь к ключу"
 msgid "Keyword must not contain spaces or commas"
 msgstr "Ключевое слово не должно содержать пробелы или запятые"
 
+msgid "Last %s updates · latency uses cached test results"
+msgstr "Последние %s обновлений · задержка по сохранённым результатам проверок"
+
 msgid "Last checked"
 msgstr "Последняя проверка"
 
@@ -1459,6 +1468,9 @@ msgstr "Совпадение по портам назначения. Испол�
 
 msgid "Maximum time to wait for example.com to resolve during a DNS health check."
 msgstr "Максимальное время ожидания разрешения example.com при проверке доступности DNS."
+
+msgid "Median latency"
+msgstr "Медианная задержка"
 
 msgid "Memory Usage"
 msgstr "Использование памяти"
@@ -1727,6 +1739,12 @@ msgstr "Путь должен заканчиваться на cache.db"
 msgid "Pause updates"
 msgstr "Приостановить обновление"
 
+msgid "Peak download"
+msgstr "Пик приёма"
+
+msgid "Peak upload"
+msgstr "Пик отдачи"
+
 msgid "Pending"
 msgstr "Ожидает запуска"
 
@@ -1972,6 +1990,12 @@ msgstr "Секции"
 
 msgid "Security"
 msgstr "Защита"
+
+msgid "Select"
+msgstr "Выбрать"
+
+msgid "Select %s"
+msgstr "Выбрать %s"
 
 msgid "Select a common client profile or enter a custom User-Agent"
 msgstr "Выберите распространённый профиль клиента или введите свой User-Agent"
@@ -2536,6 +2560,9 @@ msgstr "Этот протокол не поддерживает выбранны
 
 msgid "Update"
 msgstr "Обновить"
+
+msgid "Update failures"
+msgstr "Сбои обновления данных"
 
 msgid "Update is available"
 msgstr "Доступно обновление"

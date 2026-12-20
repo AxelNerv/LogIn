@@ -29,6 +29,11 @@ if [[ ! "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   exit 2
 fi
 APK_INTERNAL_VERSION="$RELEASE_VERSION"
+BUILD_COMMIT="${LOGHORIZON_BUILD_COMMIT:-unknown}"
+if [[ ! "$BUILD_COMMIT" =~ ^(unknown|[0-9a-f]{40})$ ]]; then
+  echo "Expected a full Git commit or unknown" >&2
+  exit 2
+fi
 
 BUILD_DIR="${BUILD_DIR:-$ROOT_DIR/.build}"
 SDK_CACHE_DIR="${SDK_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/loghorizon/openwrt-sdk}"
@@ -173,13 +178,15 @@ build_backend_root() {
   install -m 0755 "$ROOT_DIR/loghorizon/files/etc/init.d/loghorizon-dpi-auto" "$output_root/etc/init.d/loghorizon-dpi-auto"
   install -m 0600 "$ROOT_DIR/loghorizon/files/etc/config/loghorizon" "$output_root/etc/config/loghorizon"
   install -m 0755 "$ROOT_DIR/loghorizon/files/usr/bin/loghorizon" "$output_root/usr/bin/loghorizon"
+  install -m 0755 "$ROOT_DIR/loghorizon/files/usr/bin/loghorizon-safe" "$output_root/usr/bin/loghorizon-safe"
   cp -a "$ROOT_DIR/loghorizon/files/usr/lib/." "$output_root/usr/lib/loghorizon/"
 
   sed -i -e "s/__COMPILED_VERSION_VARIABLE__/${RELEASE_VERSION}/g" \
+    -e "s/__COMPILED_COMMIT_VARIABLE__/$BUILD_COMMIT/g" \
     "$output_root/usr/lib/loghorizon/core/constants.uc"
 
   normalize_package_root_modes "$output_root"
-  chmod 0755 "$output_root/etc/init.d/loghorizon" "$output_root/etc/init.d/loghorizon-dpi-auto" "$output_root/usr/bin/loghorizon"
+  chmod 0755 "$output_root/etc/init.d/loghorizon" "$output_root/etc/init.d/loghorizon-dpi-auto" "$output_root/usr/bin/loghorizon" "$output_root/usr/bin/loghorizon-safe"
   chmod 0600 "$output_root/etc/config/loghorizon"
 }
 

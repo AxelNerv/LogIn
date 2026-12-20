@@ -9,7 +9,7 @@ CLI_UC="$LOGHORIZON_BIN"
 VALIDATOR="$LOGHORIZON_LIB/config/validator.uc"
 RULE_CONFIG="$LOGHORIZON_LIB/config/rule.uc"
 GENERATOR="$LOGHORIZON_LIB/singbox/generator.uc"
-SECTION_JS="$ROOT_DIR/luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js"
+IMPORT_JS="$ROOT_DIR/luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/list_import.js"
 LIFECYCLE="$LOGHORIZON_LIB/service/lifecycle.uc"
 
 fail() {
@@ -41,7 +41,7 @@ grep -Fq 'rule_config.text_list_values(value, "comma-space")' "$VALIDATOR" ||
   fail "domain validation must use the shared comment-aware text parser"
 grep -Fq 'rule_config.text_list_values(option(section, "domain", ""), "comma-space")' "$GENERATOR" ||
   fail "sing-box domain generation must use the shared comment-aware text parser"
-grep -Fq 'return appendUniqueDomainTextValues(textValue, values);' "$SECTION_JS" ||
+grep -Fq 'return appendUniqueDomainTextValues(textValue, values);' "$IMPORT_JS" ||
   fail "Domains field loading must preserve the original combined text"
 if grep -n -E 'require\("uci"\)\.cursor|uci -q|uci", "-q"|command_output\("uci' "$VALIDATOR" >/dev/null 2>&1; then
   fail "config validator must not own direct UCI cursor or CLI access"

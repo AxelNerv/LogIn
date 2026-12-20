@@ -1,7 +1,20 @@
+import { redactLine } from '../../../../helpers/redact';
+
 const MASKED_VALUE = 'MASKED';
 
 const SING_BOX_MASKED_KEYS = new Set([
   'auth_key',
+  'headers',
+  'token',
+  'authorization',
+  'api_key',
+  'url',
+  'path',
+  'users',
+  'key',
+  'auth',
+  'access_token',
+  'client_secret',
   'control_url',
   'exit_node',
   'hostname',
@@ -162,7 +175,10 @@ function maskGlobalCheckLine(line: string) {
 
   maskedLine = maskOptionPath(maskedLine, "option dns_server '");
   maskedLine = maskOptionPath(maskedLine, "list dns_server '");
-  return maskedLine;
+  return redactLine(maskedLine).replace(
+    /(\b(?:option|list)\s+\S+) MASKED$/,
+    "$1 'MASKED'",
+  );
 }
 
 function maskMultilineContinuation(line: string) {
@@ -181,14 +197,17 @@ export function maskSingBoxConfigValue(value: unknown): unknown {
     return Object.fromEntries(
       Object.entries(value).map(([key, item]) => [
         key,
-        SING_BOX_MASKED_KEYS.has(key)
+        SING_BOX_MASKED_KEYS.has(key.toLowerCase()) ||
+        /(?:token|secret|password|api[-_]?key|private[-_]?key|authorization|cookie)$/i.test(
+          key,
+        )
           ? MASKED_VALUE
           : maskSingBoxConfigValue(item),
       ]),
     );
   }
 
-  return value;
+  return typeof value === 'string' ? redactLine(value) : value;
 }
 
 export function stringifySingBoxConfig(value: unknown) {
@@ -200,7 +219,7 @@ export function formatMaskedSingBoxConfig(value: unknown) {
     try {
       return JSON.stringify(maskSingBoxConfigValue(JSON.parse(value)), null, 2);
     } catch (_error) {
-      return value;
+      return MASKED_VALUE;
     }
   }
 
@@ -231,7 +250,9 @@ export function maskGlobalCheckText(text: string = '') {
         }
       }
 
-      return maskedLine;
+      return maskedLine.includes("'MASKED'")
+        ? maskedLine
+        : redactLine(maskedLine);
     })
     .join('\n');
 }

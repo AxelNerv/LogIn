@@ -1,7 +1,8 @@
 #!/bin/sh
 # Exercise the updater's pre-stop decisions without real package or init commands.
 set -eu
-unset LOGHORIZON_SING_BOX_MAX_SUPPORTED_MINOR
+# An inherited setting must not bypass the migration gate.
+export LOGHORIZON_SING_BOX_MAX_SUPPORTED_MINOR=1.14
 if [ "$#" -gt 0 ]; then lib=$1
 else lib=$(cd "$(dirname "$0")/../loghorizon/files/usr/lib" && pwd)
 fi
@@ -12,6 +13,7 @@ trap 'rm -f "$work/test.uc" "$work/control" "$work/control.tar.gz" "$work/extend
 cat > "$work/test.uc" <<'UC'
 let fs = require("fs");
 const LIB_DIR = ARGV[0];
+let constants = require("core.constants");
 let refreshed = false;
 function is_apk() { return false; }
 function installed_package_version(name) { return "1.13.17-r1"; }
@@ -60,7 +62,7 @@ count=0
 expect() {
     expected=$1
     shift
-    actual=$(ucode "$work/test.uc" "$lib" "$@")
+    actual=$(ucode -L "$lib" "$work/test.uc" "$lib" "$@")
     if [ "$actual" != "$expected" ]; then
         echo "FAIL $* expected $expected got $actual" >&2
         exit 1

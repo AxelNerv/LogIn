@@ -232,3 +232,28 @@ describe('diagnostic run persistence', () => {
     expect(storage.length).toBe(0);
   });
 });
+it('keeps links with credentials out of persisted diagnostics', () => {
+  const storage = new MemoryStorage();
+  const link = 'https://user:PRIVATE@host/PRIVATE?token=PRIVATE';
+  savePersistedDiagnosticRun(
+    {
+      nextRunnerIndex: 0,
+      providerOptions: {},
+      diagnosticsChecks: [
+        {
+          order: 1,
+          code: C.DNS,
+          title: 'DNS',
+          state: 'error',
+          description: link,
+          items: [{ state: 'error', key: link, value: link }],
+        },
+      ],
+    },
+    storage,
+  );
+  expect(storage.getItem(storage.key(0)!)).not.toContain('PRIVATE');
+  expect(readPersistedDiagnosticRun(storage)?.diagnosticsChecks[0].state).toBe(
+    'error',
+  );
+});

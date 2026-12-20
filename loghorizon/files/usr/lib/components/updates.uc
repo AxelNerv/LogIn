@@ -43,14 +43,6 @@ const SUBSCRIPTION_JOB_FINISHED_TTL_MINUTES = getenv("LOGHORIZON_SUBSCRIPTION_UP
 const SUBSCRIPTION_JOB_ORPHAN_OUTPUT_TTL_MINUTES = getenv("LOGHORIZON_SUBSCRIPTION_UPDATE_JOB_ORPHAN_OUTPUT_TTL_MINUTES") || "60";
 const SUBSCRIPTION_JOB_STALE_GRACE_SECONDS = getenv("LOGHORIZON_UI_ACTION_STALE_GRACE_SECONDS") || "15";
 const NFT_TABLE_NAME = getenv("NFT_TABLE_NAME") || "LogHorizonTable";
-const NFT_COMMON_SET_NAME = getenv("NFT_COMMON_SET_NAME") || "loghorizon_subnets";
-const NFT_COMMON6_SET_NAME = getenv("NFT_COMMON6_SET_NAME") || "loghorizon_subnets6";
-const NFT_IP_PORT_SET_NAME = getenv("NFT_IP_PORT_SET_NAME") || "loghorizon_ip_ports";
-const NFT_IP_PORT6_SET_NAME = getenv("NFT_IP_PORT6_SET_NAME") || "loghorizon_ip6_ports";
-const NFT_DISCORD_SET_NAME = getenv("NFT_DISCORD_SET_NAME") || "loghorizon_discord_subnets";
-const NFT_DISCORD6_SET_NAME = getenv("NFT_DISCORD6_SET_NAME") || "loghorizon_discord_subnets6";
-const NFT_INTERFACE_SET_NAME = getenv("NFT_INTERFACE_SET_NAME") || "loghorizon_interfaces";
-const NFT_FAKEIP_MARK = getenv("NFT_FAKEIP_MARK") || "0x04000000";
 const SB_SERVICE_MIXED_INBOUND_ADDRESS = getenv("SB_SERVICE_MIXED_INBOUND_ADDRESS") || "127.0.0.1";
 const SB_SERVICE_MIXED_INBOUND_PORT = getenv("SB_SERVICE_MIXED_INBOUND_PORT") || "4534";
 const SB_VARIANT_STATE_FILE = getenv("SB_VARIANT_STATE_FILE") || "/etc/loghorizon/sing-box-variant";
@@ -67,7 +59,6 @@ const BUILTIN_SUBNET_URLS = {
     digitalocean: [ getenv("SUBNETS_DIGITALOCEAN") || GITHUB_RAW_URL + "/Subnets/IPv4/digitalocean.lst", getenv("SUBNETS_DIGITALOCEAN6") || GITHUB_RAW_URL + "/Subnets/IPv6/digitalocean.lst" ],
     cloudfront: [ getenv("SUBNETS_CLOUDFRONT") || GITHUB_RAW_URL + "/Subnets/IPv4/cloudfront.lst", getenv("SUBNETS_CLOUDFRONT6") || GITHUB_RAW_URL + "/Subnets/IPv6/cloudfront.lst" ]
 };
-let rule_config = null;
 let routing_rulesets_module_value = null;
 let singbox_rulesets_module_value = null;
 
@@ -163,6 +154,8 @@ function ensure_dir(path) {
 
 function log_message(message, level) {
     level = as_string(level || "info");
+    if (index(as_string(message), "://") >= 0)
+        message = routing_rulesets_module().mask_urls(message);
     command_success_from_args([ "logger", "-t", "loghorizon", "[" + level + "] " + as_string(message) ]);
 }
 
@@ -296,20 +289,9 @@ function section_name(section) {
     return as_string(object_or_empty(section)[".name"]);
 }
 
-function file_exists_value(path) {
-    return fs.stat(as_string(path)) != null;
-}
-
 function file_nonempty(path) {
     let stat = fs.stat(as_string(path));
     return stat != null && int(stat.size || 0) > 0;
-}
-
-function copy_file(source, target) {
-    let data = fs.readfile(as_string(source));
-    if (data == null)
-        return false;
-    return write_file(target, data);
 }
 
 function parent_dir(path) {
@@ -394,13 +376,6 @@ function module_success(args) {
 
 function module_output(args) {
     return command_output(module_command(args));
-}
-
-function nft_module_success(args) {
-    let command_args = [ LIB_DIR + "/nft/apply.uc" ];
-    for (let arg in args)
-        push(command_args, arg);
-    return module_success(command_args);
 }
 
 function service_state_success(args) {
@@ -575,16 +550,15 @@ function list_has_remote_references(value) {
 
 function rule_has_list_update_source(section) {
     section = object_or_empty(section);
-    if (rule_config == null)
-        rule_config = require("config.rule");
 
     if (!bool_option(section, "enabled", true))
         return false;
+    if (length(connections.community_lists(section)) > 0)
+        return true;
     if (option(section, "action", "") == "dns")
         return list_has_remote_references(option(section, "domain_ip_lists", ""));
 
     return (
-        rule_config.has_community_subnet_list(connections.community_lists_value(section)) ||
         option(section, "remote_domain_lists", "") != "" ||
         option(section, "remote_subnet_lists", "") != "" ||
         length(connections.rule_sets_with_subnets(section)) > 0 ||
@@ -699,6 +673,13 @@ function cron_refresh_plan_rows(settings, sections, bin, list_marker, subscripti
     let status = 0;
     let rows = [];
 
+    let maintenance = false;
+    for (let row in sections)
+        if (option(row, "temporary_until", "") != "" && bool_option(row, "enabled", true))
+            maintenance = true;
+    if (maintenance)
+        push(rows, "timed_rules\t* * * * * " + as_string(bin) + " timed_rules_tick >/dev/null 2>&1 " + as_string(list_marker));
+
     if (has_list_update_sources(sections)) {
         let interval = settings_update_interval(settings);
         if (interval == "") {
@@ -801,6 +782,10 @@ function cron_refresh_apply_result(settings, sections, existing_crontab, bin, li
         let type = separator >= 0 ? substr(line, 0, separator) : line;
         let rest = separator >= 0 ? substr(line, separator + 1) : "";
 
+        if (type == "timed_rules") {
+            cron_jobs += rest + "\n";
+            continue;
+        }
         if (type == "list") {
             cron_jobs += rest + "\n";
             push(logs, { level: "info", message: "The cron job has been created: " + rest });
@@ -1996,530 +1981,197 @@ function download_command(url, filepath, proxy_address) {
     ]);
 }
 
+// A failed probe blocks network reads but not validation of local sections.
+let list_downloads_available = true;
+
 function download_to_file(url, filepath, proxy_address) {
+    if (!list_downloads_available)
+        return false;
+    let source = routing_rulesets_module().source_label(url);
     let attempt = 1;
     while (attempt <= 3) {
         let command = download_command(url, filepath, proxy_address);
 
-        if (command_success(command))
+        if (command_success(command) && file_nonempty(filepath)) {
+            log_message("Downloaded from " + source + " (attempt " + attempt + ")", "info");
             return true;
+        }
 
-        log_message("Attempt " + attempt + "/3 to download " + as_string(url) + " failed", "warn");
-        command_success_from_args([ "sleep", "2" ]);
+        log_message("Attempt " + attempt + "/3 to download from " + source + " failed or returned no data", "warn");
+        if (attempt < 3)
+            command_success_from_args([ "sleep", "2" ]);
         attempt++;
     }
 
     return false;
 }
 
-function convert_crlf_to_lf(path) {
-    let data = fs.readfile(as_string(path));
-    if (data == null || index(data, "\r") < 0)
-        return;
-
-        log_message("Converting CRLF line endings to LF in " + as_string(path), "debug");
-    write_file(path, replace(data, /\r/g, ""));
-}
-
-function ruleset_module_success(args) {
-    let command_args = [ LIB_DIR + "/routing/rulesets.uc" ];
-    for (let arg in args)
-        push(command_args, arg);
-    return module_success(command_args);
-}
-
 function domain_ip_list_ruleset_path(section) {
     return TMP_RULESET_FOLDER + "/" + routing_rulesets_module().ruleset_tag(section_name(section), "lists", "") + ".json";
 }
 
-function remote_ruleset_path(section, kind) {
-    return TMP_RULESET_FOLDER + "/" + routing_rulesets_module().ruleset_tag(section_name(section), "remote", kind) + ".json";
+function community_path(service) {
+    let dir = getenv("LOGHORIZON_PERSISTENT_RULESET_FOLDER") || require("singbox.constants").PERSISTENT_RULESET_FOLDER;
+    return dir + "/" + service + ".srs";
 }
 
-function reset_domain_ip_list_ruleset(section, path) {
-    path = as_string(path || domain_ip_list_ruleset_path(section));
-    ensure_dir(TMP_RULESET_FOLDER);
-    remove_file(path);
-    return ruleset_module_success([ "create-source", path ]);
+function decompile_ruleset(path) {
+    let decoded = temp_path();
+    if (decoded == "")
+        return null;
+    let ok = command_success_from_args([ "sing-box", "rule-set", "decompile", path, "-o", decoded ]);
+    let value = ok ? read_json_file(decoded) : null;
+    remove_file(decoded);
+    return value;
 }
 
-function ensure_ruleset_source(path) {
-    ensure_dir(TMP_RULESET_FOLDER);
-    if (file_exists_value(path))
-        return true;
-    return ruleset_module_success([ "create-source", path ]);
-}
-
-function add_plain_subnet_file_to_nft_for_section(section, filepath) {
-    if (!file_nonempty(filepath))
-        return true;
-
-    return nft_module_success([
-        "nft-add-subnet-file-for-uci-section",
-        section_name(section),
-        filepath,
-        NFT_TABLE_NAME,
-        NFT_COMMON_SET_NAME,
-        NFT_IP_PORT_SET_NAME,
-        "5000",
-        NFT_COMMON6_SET_NAME,
-        NFT_IP_PORT6_SET_NAME
-    ]);
-}
-
-function add_json_ruleset_subnets_to_nft_for_section(section, json_file, label) {
-    let unscoped_tmpfile = temp_path();
-    let scoped_tmpfile = temp_path();
-    if (unscoped_tmpfile == "" || scoped_tmpfile == "") {
-        remove_files([ unscoped_tmpfile, scoped_tmpfile ]);
-        return false;
-    }
-
-    let ok = nft_module_success([
-        "nft-add-json-ruleset-subnets-for-uci-section",
-        section_name(section),
-        json_file,
-        label,
-        NFT_TABLE_NAME,
-        NFT_COMMON_SET_NAME,
-        NFT_IP_PORT_SET_NAME,
-        unscoped_tmpfile,
-        scoped_tmpfile,
-        "5000",
-        NFT_COMMON6_SET_NAME,
-        NFT_IP_PORT6_SET_NAME
-    ]);
-    remove_files([ unscoped_tmpfile, scoped_tmpfile ]);
-    return ok;
-}
-
-function import_domain_ip_list_file_into_rulesets(filepath, section, ruleset_filepath, apply_nft) {
-    if (!file_exists_value(filepath)) {
-        log_message("Local domain/IP list " + as_string(filepath) + " not found", "error");
-        return false;
-    }
-
-    let domains_tmpfile = temp_path();
-    let subnets_tmpfile = temp_path();
-    if (domains_tmpfile == "" || subnets_tmpfile == "") {
-        remove_files([ domains_tmpfile, subnets_tmpfile ]);
-        return false;
-    }
-
-    ruleset_filepath = as_string(ruleset_filepath || domain_ip_list_ruleset_path(section));
-    apply_nft = apply_nft == null ? true : !!apply_nft;
-    let ok = nft_module_success([ "split-domain-subnet-file", filepath, domains_tmpfile, subnets_tmpfile ]);
-    let domains_only = option(section, "action", "") == "dns";
-    if (ok)
-        ok = ruleset_module_success([ "import-plain-list", domains_tmpfile, ruleset_filepath, "domain_suffix", "domains", "5000" ]);
-    if (ok && !domains_only)
-        ok = ruleset_module_success([ "import-plain-list", subnets_tmpfile, ruleset_filepath, "ip_cidr", "subnets", "5000" ]);
-    if (ok && !domains_only && apply_nft)
-        ok = add_plain_subnet_file_to_nft_for_section(section, subnets_tmpfile);
-
-    remove_files([ domains_tmpfile, subnets_tmpfile ]);
-    return ok;
-}
-
-function import_domain_ip_list_reference_into_rulesets(reference, section, settings, ruleset_filepath, apply_nft) {
-    reference = as_string(reference);
-    if (match(reference, /^https?:\/\//) == null)
-        return import_domain_ip_list_file_into_rulesets(reference, section, ruleset_filepath, apply_nft);
-
-    let tmpfile = temp_path();
-    if (tmpfile == "")
-        return false;
-
-    let ok = true;
-    if (download_to_file(reference, tmpfile, service_proxy_address(settings, "lists")) && file_nonempty(tmpfile)) {
-        convert_crlf_to_lf(tmpfile);
-        ok = import_domain_ip_list_file_into_rulesets(tmpfile, section, ruleset_filepath, apply_nft);
-    }
-    else {
-        log_message("Failed to download remote domain/IP list " + reference + "; skipping it until the next successful update", "error");
-        ok = false;
-    }
-
-    remove_file(tmpfile);
-    return ok;
-}
-
-function rebuild_domain_ip_lists_from_rule(section, settings) {
-    if (!bool_option(section, "enabled", true))
-        return true;
-
-    let references = list_option_values(section, "domain_ip_lists");
-    if (length(references) == 0)
-        return true;
-
-    let target = domain_ip_list_ruleset_path(section);
-    let candidate = sibling_candidate_path(target);
-    if (!reset_domain_ip_list_ruleset(section, candidate))
-        return false;
-
-    let ok = true;
-    for (let reference in references)
-        if (!import_domain_ip_list_reference_into_rulesets(reference, section, settings, candidate, false))
-            ok = false;
-
-    if (ok && !routing_rulesets_module().has_rules(candidate)) {
-        log_message("Updated domain/IP list for '" + section_name(section) + "' is empty; keeping the previous copy", "error");
-        ok = false;
-    }
-    if (ok && option(section, "action", "") != "dns")
-        ok = add_json_ruleset_subnets_to_nft_for_section(section, candidate,
-            "Domain/IP lists for " + section_name(section));
-    if (ok && !fs.rename(candidate, target)) {
-        log_message("Failed to publish updated domain/IP list for '" + section_name(section) + "'; keeping the previous copy", "error");
-        ok = false;
-    }
-    remove_file(candidate);
-    return ok;
+function valid_ruleset(value) {
+    return type(value) == "object" && int(value.version || 0) > 0 && type(value.rules) == "array";
 }
 
 function validate_binary_ruleset(path) {
-    let decoded = temp_path();
-    if (decoded == "")
+    return valid_ruleset(decompile_ruleset(path));
+}
+
+function stage_community(batch, service, proxy) {
+    let path = community_path(service);
+    if (!ensure_parent_dir(path))
         return false;
-    let ok = command_success_from_args([ "sing-box", "rule-set", "decompile", path, "-o", decoded ]);
-    if (ok) {
-        let value = read_json_file(decoded);
-        ok = type(value) == "object" && int(value.version || 0) > 0 && type(value.rules) == "array";
+    let candidate = routing_rulesets_module().stage_file(batch, path);
+    if (download_to_file(singbox_rulesets_module().community_url(service), candidate, proxy) &&
+        file_nonempty(candidate) && validate_binary_ruleset(candidate)) {
+        log_message("Built-in " + service + ": validated", "info");
+        return true;
     }
-    remove_file(decoded);
+    log_message("Built-in " + service + ": download or validation failed, " +
+        (file_nonempty(path) ? "last_applied=" + fs.stat(path).mtime : "inactive (no cache)"), "error");
+    return false;
+}
+
+// JSON/SRS references and built-in subnet feeds share the same destination
+// sets as mixed lists. Collect them before replacing anything in nft.
+function collect_subnet_source(refresh, reference, proxy, plain) {
+    let remote = match(reference, /^https?:\/\//i);
+    let path = remote ? temp_path() : reference;
+    if (path == "")
+        return false;
+    let ok = (!remote || download_to_file(reference, path, proxy)) && file_nonempty(path);
+    let value = null;
+    if (ok && plain) {
+        let input = fs.open(path, "r");
+        let addresses = [];
+        let rule_config = require("config.rule");
+        let bytes = 0;
+        while (input) {
+            let line = input.read("line");
+            if (!length(line))
+                break;
+            bytes += length(line);
+            line = trim(rule_config.strip_list_comment(line));
+            if (line != "")
+                push(addresses, line);
+        }
+        if (input)
+            input.close();
+        if (bytes == fs.stat(path).size && length(addresses))
+            value = { version: 3, rules: [ { ip_cidr: addresses } ] };
+    }
+    else if (ok)
+        value = singbox_rulesets_module().remote_format(reference) == "binary"
+            ? decompile_ruleset(path) : read_json_file(path);
+    if (remote)
+        remove_file(path);
+
+    ok = valid_ruleset(value) && require("nft.apply").add_ruleset_to_refresh(refresh, value);
+    if (!ok)
+        log_message("Subnet source " + routing_rulesets_module().source_label(reference) +
+            " unavailable or invalid, keeping previous sets", "error");
     return ok;
 }
 
-function import_builtin_subnets_from_rule(section, settings) {
-    if (!bool_option(section, "enabled", true))
-        return true;
-    if (option(section, "action", "") == "dns")
-        return true;
+function stage_legacy_lists(section, batch, proxy, refresh) {
+    let rules = routing_rulesets_module();
+    for (let kind in [ "domains", "subnets" ]) {
+        if (kind == "subnets" && !refresh)
+            continue;
+        let refs = list_option_values(section, kind == "domains" ? "remote_domain_lists" : "remote_subnet_lists");
+        let plain = [];
+        for (let ref in refs) {
+            let extension = singbox_rulesets_module().file_extension(ref);
+            if (extension == "srs" || extension == "json") {
+                if (kind == "subnets" && !collect_subnet_source(refresh, ref, proxy, false))
+                    return false;
+            }
+            else
+                push(plain, ref);
+        }
+        if (!length(plain))
+            continue;
+        let path = TMP_RULESET_FOLDER + "/" + rules.ruleset_tag(section_name(section), "remote", kind) + ".json";
+        let result = rules.stage_lists(batch, path, plain, kind == "domains",
+            function(url, dest) { return download_to_file(url, dest, proxy); },
+            function(message) { log_message(message, "error"); }, kind);
+        if (!result || (kind == "subnets" &&
+            !require("nft.apply").add_ruleset_to_refresh(refresh, { rules: [ { ip_cidr: result.addresses } ] })))
+            return false;
+    }
+    return true;
+}
 
-    let ok = true;
-    let ruleset_folder = require("singbox.constants").PERSISTENT_RULESET_FOLDER;
+function prepare_section_lists(section, settings, batch, communities, item) {
+    let rules = routing_rulesets_module();
+    let name = section_name(section);
+    let dns_only = option(section, "action", "") == "dns";
+    let proxy = service_proxy_address(settings, "lists");
+    let references = list_option_values(section, "domain_ip_lists");
+    let refresh = dns_only ? null : require("nft.apply").new_refresh(section);
+    let need_nft = false;
+    if (length(references)) {
+        let result = rules.stage_lists(batch, domain_ip_list_ruleset_path(section), references, dns_only,
+            function(url, dest) { return download_to_file(url, dest, proxy); },
+            function(message) { log_message("List '" + name + "': " + message, "error"); });
+        if (!result)
+            return false;
+        item.plain = { domains: result.domains };
+        need_nft = !dns_only;
+        if (result.ips && !require("nft.apply").add_ruleset_to_refresh(refresh, { rules: [ { ip_cidr: result.addresses } ] }))
+            return false;
+    }
 
     for (let service in connections.community_lists(section)) {
         if (!singbox_rulesets_module().is_community(service))
             continue;
-
-        // sing-box used to fetch the rule set itself while starting, and a
-        // failure there was fatal. These live on GitHub, which is blocked on
-        // some networks until the tunnel is up - and the tunnel needs sing-box
-        // running, so after a reboot the service could not start at all.
-        // Fetching it here means the service starts from what is already on
-        // disk and picks up the rest once there is a route to fetch through.
-        let ruleset_target = ruleset_folder + "/" + as_string(service) + ".srs";
-        let ruleset_tmp = ensure_parent_dir(ruleset_target) ? sibling_candidate_path(ruleset_target) : "";
-        if (ruleset_tmp != "") {
-            // The previous copy stays on failure: an outdated list still
-            // routes traffic, an absent one silently stops routing any.
-            if (download_to_file(singbox_rulesets_module().community_url(service), ruleset_tmp,
-                    service_proxy_address(settings, "lists")) && file_nonempty(ruleset_tmp) &&
-                    validate_binary_ruleset(ruleset_tmp)) {
-                if (!command_success_from_args([ "mv", ruleset_tmp, ruleset_target ])) {
-                    ok = false;
-                    remove_file(ruleset_tmp);
-                }
-            }
-            else {
-                log_message("Failed to download the " + as_string(service) +
-                    " rule set or validate its format; keeping the copy already on disk", "warn");
-                ok = false;
-                remove_file(ruleset_tmp);
-            }
+        if (!communities[service]) {
+            if (!stage_community(batch, service, proxy))
+                return false;
+            communities[service] = true;
         }
-        else {
-            log_message("Failed to create a temporary file for the " + as_string(service) +
-                " rule set; keeping the copy already on disk", "error");
-            ok = false;
-        }
-
-        let urls = BUILTIN_SUBNET_URLS[as_string(service)];
-        if (type(urls) != "array")
+        if (dns_only)
             continue;
-
-        for (let url in urls) {
-            let tmpfile = temp_path();
-            if (tmpfile == "") {
-                ok = false;
-                continue;
-            }
-
-            if (!download_to_file(url, tmpfile, service_proxy_address(settings, "lists")) || !file_nonempty(tmpfile)) {
-                log_message("Failed to download built-in " + as_string(service) + " subnet list; skipping it until the next successful update", "error");
-                ok = false;
-                remove_file(tmpfile);
-                continue;
-            }
-
-            if (!nft_module_success([
-                "nft-add-community-subnet-file-for-uci-section",
-                section_name(section),
-                service,
-                tmpfile,
-                NFT_TABLE_NAME,
-                NFT_COMMON_SET_NAME,
-                NFT_IP_PORT_SET_NAME,
-                NFT_INTERFACE_SET_NAME,
-                NFT_DISCORD_SET_NAME,
-                NFT_FAKEIP_MARK,
-                "5000",
-                NFT_COMMON6_SET_NAME,
-                NFT_IP_PORT6_SET_NAME,
-                NFT_DISCORD6_SET_NAME
-            ]))
-                ok = false;
-
-            remove_file(tmpfile);
+        for (let url in array_or_empty(BUILTIN_SUBNET_URLS[service])) {
+            need_nft = true;
+            if (!collect_subnet_source(refresh, url, proxy, true))
+                return false;
         }
     }
 
-    return ok;
+    if (!dns_only) {
+        for (let reference in connections.rule_sets_with_subnets(section)) {
+            need_nft = true;
+            if (!collect_subnet_source(refresh, reference, proxy, false))
+                return false;
+        }
+        if (option(section, "remote_subnet_lists", "") != "")
+            need_nft = true;
+    }
+    if (!stage_legacy_lists(section, batch, proxy, refresh))
+        return false;
+
+    return !need_nft || require("nft.apply").stage_refresh(batch, refresh, NFT_TABLE_NAME);
 }
 
-function import_custom_ruleset_subnets_from_local(path, format, section, label) {
-    if (!file_exists_value(path)) {
-        log_message("Local rule set file " + as_string(path) + " not found", "error");
-        return false;
-    }
-
-    let json_tmpfile = temp_path();
-    if (json_tmpfile == "")
-        return false;
-
-    let ok = true;
-    if (as_string(format) == "binary") {
-        if (!command_success_from_args([ "sing-box", "rule-set", "decompile", path, "-o", json_tmpfile ])) {
-            log_message("Failed to decompile rule set " + as_string(path), "error");
-            ok = false;
-        }
-    }
-    else if (!copy_file(path, json_tmpfile)) {
-        log_message("Failed to copy source rule set file " + as_string(path), "error");
-        ok = false;
-    }
-
-    if (ok && !add_json_ruleset_subnets_to_nft_for_section(section, json_tmpfile, label))
-        ok = false;
-
-    remove_file(json_tmpfile);
-    return ok;
-}
-
-function import_custom_ruleset_subnets_from_remote(url, format, section, label, settings) {
-    let remote_tmpfile = temp_path();
-    let json_tmpfile = temp_path();
-    if (remote_tmpfile == "" || json_tmpfile == "") {
-        remove_files([ remote_tmpfile, json_tmpfile ]);
-        return false;
-    }
-
-    if (!download_to_file(url, remote_tmpfile, service_proxy_address(settings, "lists")) || !file_nonempty(remote_tmpfile)) {
-        log_message("Failed to download remote rule set " + as_string(url) + "; skipping it until the next successful update", "error");
-        remove_files([ remote_tmpfile, json_tmpfile ]);
-        return false;
-    }
-
-    let ok = true;
-    if (as_string(format) == "binary") {
-        if (!command_success_from_args([ "sing-box", "rule-set", "decompile", remote_tmpfile, "-o", json_tmpfile ])) {
-            log_message("Failed to decompile rule set " + as_string(url), "error");
-            ok = false;
-        }
-    }
-    else if (!copy_file(remote_tmpfile, json_tmpfile)) {
-        log_message("Failed to copy downloaded source rule set " + as_string(url), "error");
-        ok = false;
-    }
-
-    if (ok && !add_json_ruleset_subnets_to_nft_for_section(section, json_tmpfile, label))
-        ok = false;
-
-    remove_files([ remote_tmpfile, json_tmpfile ]);
-    return ok;
-}
-
-function import_rule_sets_with_subnets_from_rule(section, settings) {
-    if (!bool_option(section, "enabled", true))
-        return true;
-    if (option(section, "action", "") == "dns")
-        return true;
-
-    let references = connections.rule_sets_with_subnets(section);
-    if (length(references) == 0)
-        return true;
-
-    log_message("Importing subnets from rule sets with subnets for '" + section_name(section) + "' section", "info");
-    let ok = true;
-
-    for (let reference in references) {
-        reference = as_string(reference);
-        log_message("Importing subnets from rule set reference for '" + section_name(section) + "': " + reference, "info");
-
-        let extension = singbox_rulesets_module().file_extension(reference);
-        if (match(reference, /^\/.*\.srs$/) != null) {
-            if (!import_custom_ruleset_subnets_from_local(reference, "binary", section, "Rule set " + reference))
-                ok = false;
-        }
-        else if (match(reference, /^\/.*\.json$/) != null) {
-            if (!import_custom_ruleset_subnets_from_local(reference, "source", section, "Rule set " + reference))
-                ok = false;
-        }
-        else if (match(reference, /^https?:\/\//) != null) {
-            let format = extension == "json" ? "source" : (extension == "srs" ? "binary" : singbox_rulesets_module().remote_format(reference));
-            if (!import_custom_ruleset_subnets_from_remote(reference, format, section, "Rule set " + reference, settings))
-                ok = false;
-        }
-        else {
-            log_message("Unsupported rule set reference for subnet import: " + reference, "error");
-            ok = false;
-        }
-    }
-
-    return ok;
-}
-
-function import_domains_from_remote_plain_file(url, section, settings) {
-    let tmpfile = temp_path();
-    if (tmpfile == "")
-        return false;
-
-    if (!download_to_file(url, tmpfile, service_proxy_address(settings, "lists")) || !file_nonempty(tmpfile)) {
-        log_message("Failed to download remote domain list " + as_string(url) + "; skipping it until the next successful update", "error");
-        remove_file(tmpfile);
-        return false;
-    }
-
-    convert_crlf_to_lf(tmpfile);
-    let ruleset_path = remote_ruleset_path(section, "domains");
-    let ok = ensure_ruleset_source(ruleset_path) &&
-        ruleset_module_success([ "import-plain-list", tmpfile, ruleset_path, "domain_suffix", "domains", "5000" ]);
-    remove_file(tmpfile);
-    return ok;
-}
-
-function import_domains_from_remote_domain_lists(section, settings) {
-    if (!bool_option(section, "enabled", true))
-        return true;
-
-    let references = list_option_values(section, "remote_domain_lists");
-    if (length(references) == 0)
-        return true;
-
-    log_message("Importing domains from remote domain lists for '" + section_name(section) + "' section", "info");
-    let ok = true;
-    for (let url in references) {
-        log_message("Importing domains from URL: " + as_string(url), "info");
-        let extension = singbox_rulesets_module().file_extension(url);
-        log_message("Detected file extension: '" + extension + "'", "debug");
-        if (extension == "json" || extension == "srs") {
-            log_message("No update needed - sing-box manages updates automatically.", "info");
-            continue;
-        }
-        log_message("Import domains from a remote plain-text list", "info");
-        if (!import_domains_from_remote_plain_file(url, section, settings))
-            ok = false;
-    }
-    return ok;
-}
-
-function import_subnets_from_remote_json_file(url, section, settings) {
-    let json_tmpfile = temp_path();
-    if (json_tmpfile == "")
-        return false;
-
-    if (!download_to_file(url, json_tmpfile, service_proxy_address(settings, "lists")) || !file_nonempty(json_tmpfile)) {
-        log_message("Failed to download remote JSON subnet list " + as_string(url) + "; skipping it until the next successful update", "error");
-        remove_file(json_tmpfile);
-        return false;
-    }
-
-    let ok = add_json_ruleset_subnets_to_nft_for_section(section, json_tmpfile, "Remote JSON rule set " + as_string(url));
-    if (!ok)
-        log_message("Failed to add subnets from remote JSON list " + as_string(url) + " to nftables", "error");
-    remove_file(json_tmpfile);
-    return ok;
-}
-
-function import_subnets_from_remote_srs_file(url, section, settings) {
-    let binary_tmpfile = temp_path();
-    let json_tmpfile = temp_path();
-    if (binary_tmpfile == "" || json_tmpfile == "") {
-        remove_files([ binary_tmpfile, json_tmpfile ]);
-        return false;
-    }
-
-    if (!download_to_file(url, binary_tmpfile, service_proxy_address(settings, "lists")) || !file_nonempty(binary_tmpfile)) {
-        log_message("Failed to download remote SRS subnet list " + as_string(url) + "; skipping it until the next successful update", "error");
-        remove_files([ binary_tmpfile, json_tmpfile ]);
-        return false;
-    }
-
-    let ok = command_success_from_args([ "sing-box", "rule-set", "decompile", binary_tmpfile, "-o", json_tmpfile ]);
-    if (!ok)
-        log_message("Failed to decompile binary rule set file", "error");
-    if (ok && !add_json_ruleset_subnets_to_nft_for_section(section, json_tmpfile, "Remote SRS rule set " + as_string(url))) {
-        log_message("Failed to add subnets from remote SRS list " + as_string(url) + " to nftables", "error");
-        ok = false;
-    }
-
-    remove_files([ binary_tmpfile, json_tmpfile ]);
-    return ok;
-}
-
-function import_subnets_from_remote_plain_file(url, section, settings) {
-    let tmpfile = temp_path();
-    if (tmpfile == "")
-        return false;
-
-    if (!download_to_file(url, tmpfile, service_proxy_address(settings, "lists")) || !file_nonempty(tmpfile)) {
-        log_message("Failed to download remote plain subnet list " + as_string(url) + "; skipping it until the next successful update", "error");
-        remove_file(tmpfile);
-        return false;
-    }
-
-    convert_crlf_to_lf(tmpfile);
-    let ruleset_path = remote_ruleset_path(section, "subnets");
-    let ok = ensure_ruleset_source(ruleset_path) &&
-        ruleset_module_success([ "import-plain-list", tmpfile, ruleset_path, "ip_cidr", "subnets", "5000" ]);
-    if (ok)
-        ok = add_plain_subnet_file_to_nft_for_section(section, tmpfile);
-    remove_file(tmpfile);
-    return ok;
-}
-
-function import_subnets_from_remote_subnet_lists(section, settings) {
-    if (!bool_option(section, "enabled", true))
-        return true;
-
-    let references = list_option_values(section, "remote_subnet_lists");
-    if (length(references) == 0)
-        return true;
-
-    log_message("Importing subnets from remote subnet lists for '" + section_name(section) + "' section", "info");
-    let ok = true;
-    for (let url in references) {
-        log_message("Importing subnets from URL: " + as_string(url), "info");
-        let extension = singbox_rulesets_module().file_extension(url);
-        log_message("Detected file extension: '" + extension + "'", "debug");
-        if (extension == "json") {
-            log_message("Import subnets from a remote JSON list", "info");
-            if (!import_subnets_from_remote_json_file(url, section, settings))
-                ok = false;
-        }
-        else if (extension == "srs") {
-            log_message("Import subnets from a remote SRS list", "info");
-            if (!import_subnets_from_remote_srs_file(url, section, settings))
-                ok = false;
-        }
-        else {
-            log_message("Import subnets from a remote plain-text list", "info");
-            if (!import_subnets_from_remote_plain_file(url, section, settings))
-                ok = false;
-        }
-    }
-    return ok;
+function list_config_stamp() {
+    return file_md5(getenv("LOGHORIZON_UCI_STATE_FILE") || getenv("LOGHORIZON_CONFIG_FILE") || "/etc/config/" + CONFIG_NAME);
 }
 
 function list_update_pid_begin() {
@@ -2598,38 +2250,177 @@ function write_list_update_timestamp(timestamp) {
     write_file(LIST_UPDATE_STATE_FILE, as_string(timestamp) + "\n");
 }
 
+function rule_uses_tag(rules, tag) {
+    for (let rule in array_or_empty(rules)) {
+        if (type(rule) != "object")
+            continue;
+        if (rule.rule_set == tag || index(array_or_empty(rule.rule_set), tag) >= 0 ||
+            rule_uses_tag(rule.rules, tag))
+            return true;
+    }
+    return false;
+}
+
+// Compare with the actual configuration, not the pre-download cache. This
+// also retries a failed reload on the next run even if no files changed.
+function lists_registered(config, applied) {
+    if (type(config) != "object" || type(config.route) != "object" || type(config.dns) != "object")
+        return false;
+    let registered = {};
+    for (let entry in array_or_empty(config.route.rule_set))
+        registered[entry.tag] = entry;
+
+    for (let item in applied) {
+        let section = item.section;
+        let name = section_name(section);
+        let dns_only = option(section, "action", "") == "dns";
+        if (item.plain) {
+            let tag = routing_rulesets_module().ruleset_tag(name, "lists", "");
+            let entry = registered[tag];
+            let dns = dns_only || item.plain.domains;
+            if (!entry || entry.path != domain_ip_list_ruleset_path(section) || entry.format != "source" ||
+                (!dns_only && !rule_uses_tag(config.route.rules, tag)) ||
+                dns != rule_uses_tag(config.dns.rules, tag))
+                return false;
+        }
+        for (let service in connections.community_lists(section)) {
+            let tag = routing_rulesets_module().ruleset_tag(name, service, "community");
+            let entry = registered[tag];
+            if (!entry || entry.path != community_path(service) || entry.format != "binary" ||
+                (!dns_only && !rule_uses_tag(config.route.rules, tag)) ||
+                !rule_uses_tag(config.dns.rules, tag))
+                return false;
+        }
+    }
+    return true;
+}
+
+// Take the configuration backup before publishing any watched files. Keep it
+// until the entire nft transaction has committed, including on reload failure.
+function prepare_list_bindings(settings, applied, tx) {
+    let path = option(settings, "config_path", "");
+    if (path == "" || !file_nonempty(path)) {
+        log_message("List update aborted, sing-box configuration unavailable", "error");
+        return false;
+    }
+    if (lists_registered(read_json_file(path), applied))
+        return true;
+
+    let backup = sibling_candidate_path(path);
+    let before = file_md5(path);
+    if (!before || !command_success_from_args([ "cp", "-p", path, backup ]) || file_md5(backup) != before) {
+        remove_file(backup);
+        return false;
+    }
+    tx.path = path;
+    tx.backup = backup;
+    tx.before = before;
+    return true;
+}
+
+function apply_list_bindings(tx, applied) {
+    if (!tx.backup)
+        return true;
+    let pid = trim(module_output([ LIB_DIR + "/service/state.uc", "sing-box-service-runtime-pid" ]));
+    // init-config checks the generated configuration before replacing it.
+    log_message("List bindings changed, checking sing-box configuration", "info");
+    let command = "LOGHORIZON_USE_PUBLISHED_LISTS=1 " +
+        module_command([ LIB_DIR + "/singbox/runtime.uc", "init-config", "0", "1", "1" ]);
+    if (!command_success(command) || !lists_registered(read_json_file(tx.path), applied))
+        return false;
+    let after = file_md5(tx.path);
+    if (!after)
+        return false;
+    tx.reload_attempted = true;
+    return service_state_success([ "reload-sing-box-runtime", pid, tx.before, after ]);
+}
+
+function finish_list_bindings(tx, success) {
+    if (!tx.backup)
+        return;
+    if (success || file_md5(tx.path) == tx.before)
+        remove_file(tx.backup);
+    else if (!fs.rename(tx.backup, tx.path)) {
+        log_message("Could not restore sing-box configuration from " + tx.backup, "error");
+        return;
+    }
+    // publish_batch has already restored every list and its source caches.
+    if (!success && tx.reload_attempted &&
+        !service_state_success([ "reload-sing-box-runtime", "", "failed", "restored" ]))
+        log_message("Restored configuration could not be reloaded", "error");
+}
+
+function refresh_lists(settings, sections, stamp, fixture) {
+    let rules = routing_rulesets_module();
+    let communities = {}, applied = [], tx = {};
+    let batch = rules.new_batch();
+    let ok = true;
+    for (let section in sections) {
+        if (!bool_option(section, "enabled", true) ||
+            (!length(list_option_values(section, "domain_ip_lists")) && !rule_has_list_update_source(section)))
+            continue;
+        let item = { section };
+        if (!ensure_dir(TMP_RULESET_FOLDER) || !prepare_section_lists(section, settings, batch, communities, item)) {
+            log_message("Lists '" + section_name(section) + "': validation failed, keeping previous version", "error");
+            ok = false;
+            break;
+        }
+        log_message("Lists '" + section_name(section) + "': validated", "info");
+        push(applied, item);
+    }
+
+    if (!ok || !length(applied)) {
+        rules.discard_batch(batch);
+        return ok;
+    }
+
+    // Downloads run outside the reload lock. All sections share one commit
+    // boundary, so a later section cannot leave earlier sections updated.
+    let locked = !fixture && acquire_runtime_lock(RELOAD_LOCK_DIR, true);
+    if (!fixture && (!locked || list_config_stamp() != stamp || !prepare_list_bindings(settings, applied, tx))) {
+        rules.discard_batch(batch);
+        ok = false;
+    }
+    else {
+        ok = rules.publish_batch(batch, function() {
+            if (!fixture && (!apply_list_bindings(tx, applied) || list_config_stamp() != stamp))
+                return false;
+            // Last fallible step. A rejected nft -f leaves all sets intact.
+            if (batch.nft_path && !command_success_from_args([ "nft", "-f", batch.nft_path ])) {
+                log_message("Lists: nftables rejected the update", "error");
+                return false;
+            }
+            return true;
+        });
+        finish_list_bindings(tx, ok);
+    }
+    if (locked)
+        release_runtime_lock(RELOAD_LOCK_DIR);
+    if (!ok)
+        log_message("List update aborted, restoring previous lists and configuration", "error");
+    else
+        for (let item in applied)
+            log_message("Lists '" + section_name(item.section) + "': applied", "info");
+    return ok;
+}
+
 function list_update() {
     log_message("Starting lists update", "info");
     if (!list_update_pid_begin())
         exit(0);
 
+    let stamp = list_config_stamp();
     let settings = uci_settings();
-    let proxy_address = service_proxy_address(settings, "lists");
-    if (!dns_probe_passed(proxy_address)) {
-        list_update_pid_end();
-        exit(1);
+    let sections = uci_sections("section");
+    if (has_list_update_sources(sections)) {
+        let proxy_address = service_proxy_address(settings, "lists");
+        list_downloads_available = dns_probe_passed(proxy_address);
+        if (list_downloads_available)
+            github_probe(proxy_address);
     }
-    github_probe(proxy_address);
 
     log_message("Downloading and processing lists", "info");
-    let sections = uci_sections("section");
-    let ok = true;
-
-    for (let section in sections)
-        if (!rebuild_domain_ip_lists_from_rule(section, settings))
-            ok = false;
-    for (let section in sections)
-        if (!import_builtin_subnets_from_rule(section, settings))
-            ok = false;
-    for (let section in sections)
-        if (!import_domains_from_remote_domain_lists(section, settings))
-            ok = false;
-    for (let section in sections)
-        if (!import_subnets_from_remote_subnet_lists(section, settings))
-            ok = false;
-    for (let section in sections)
-        if (!import_rule_sets_with_subnets_from_rule(section, settings))
-            ok = false;
+    let ok = refresh_lists(settings, sections, stamp);
 
     if (ok) {
         write_list_update_timestamp(now_seconds());
@@ -2988,7 +2779,7 @@ function fixture_rebuild_domain_ip_lists(path, section_name_value) {
     connections.set_item_sections_from_data(data);
     let section = fixture_section_by_name(data, section_name_value);
     let ok = section_name(section) != "" &&
-        rebuild_domain_ip_lists_from_rule(section, object_or_empty(data.settings));
+        refresh_lists(object_or_empty(data.settings), [ section ], "", true);
     print(ok ? "ok\n" : "failed\n");
     exit(ok ? 0 : 1);
 }

@@ -75,9 +75,10 @@ if state_ucode rule-has-list-update-source 0 proxy "telegram" "https://example.c
 fi
 state_ucode rule-has-list-update-source 1 dns "" "" "" "" "https://example.com/domains.lst" >/dev/null ||
   fail "remote DNS domain list should require list update"
-if state_ucode rule-has-list-update-source 1 dns "telegram" "" "" "" "" >/dev/null 2>&1; then
-  fail "DNS rules should not import built-in subnet lists"
-fi
+state_ucode rule-has-list-update-source 1 dns "telegram" "" "" "" "" >/dev/null ||
+  fail "DNS rules need built-in lists for domain matching"
+state_ucode rule-has-list-update-source 1 proxy "youtube" "" "" "" "" >/dev/null ||
+  fail "a built-in domain list must be scheduled even without subnet entries"
 
 state_ucode rule-has-nft-list-update-source 1 proxy "telegram" "" "" "" >/dev/null ||
   fail "community subnet service should require nft list update"
@@ -1240,8 +1241,8 @@ cat >"$WORK_DIR/list-signature.expected" <<'EOF_LIST_SIG'
 proxy
 [lists.list_proxy.ports]
 443,80,443-444
-[lists.list_proxy.community_subnet_lists]
-meta telegram discord
+[lists.list_proxy.community_lists]
+geoblock meta telegram youtube discord
 [lists.list_proxy.remote_domain_lists]
 https://example.com/domains.lst local-domains
 [lists.list_proxy.remote_subnet_lists]
@@ -1254,7 +1255,7 @@ local.lst https://example.com/mixed.lst
 proxy
 [lists.sub_paused.ports]
 
-[lists.sub_paused.community_subnet_lists]
+[lists.sub_paused.community_lists]
 
 [lists.sub_paused.remote_domain_lists]
 
@@ -1268,7 +1269,7 @@ proxy
 
 [lists.implicit_action.ports]
 
-[lists.implicit_action.community_subnet_lists]
+[lists.implicit_action.community_lists]
 
 [lists.implicit_action.remote_domain_lists]
 
@@ -1282,7 +1283,7 @@ proxy
 proxy
 [lists.urltest_custom.ports]
 
-[lists.urltest_custom.community_subnet_lists]
+[lists.urltest_custom.community_lists]
 
 [lists.urltest_custom.remote_domain_lists]
 
@@ -1294,6 +1295,8 @@ proxy
 
 [lists.dns_only.action]
 dns
+[lists.dns_only.community_lists]
+telegram
 [lists.dns_only.domain_ip_lists]
 https://example.com/dns-domains.lst
 EOF_LIST_SIG
@@ -1307,8 +1310,8 @@ cat >"$WORK_DIR/cron-signature.expected" <<'EOF_CRON_SIG'
 proxy
 [lists.list_proxy.ports]
 443,80,443-444
-[lists.list_proxy.community_subnet_lists]
-meta telegram discord
+[lists.list_proxy.community_lists]
+geoblock meta telegram youtube discord
 [lists.list_proxy.remote_domain_lists]
 https://example.com/domains.lst local-domains
 [lists.list_proxy.remote_subnet_lists]
@@ -1321,7 +1324,7 @@ local.lst https://example.com/mixed.lst
 proxy
 [lists.sub_paused.ports]
 
-[lists.sub_paused.community_subnet_lists]
+[lists.sub_paused.community_lists]
 
 [lists.sub_paused.remote_domain_lists]
 
@@ -1335,7 +1338,7 @@ proxy
 
 [lists.implicit_action.ports]
 
-[lists.implicit_action.community_subnet_lists]
+[lists.implicit_action.community_lists]
 
 [lists.implicit_action.remote_domain_lists]
 
@@ -1349,7 +1352,7 @@ proxy
 proxy
 [lists.urltest_custom.ports]
 
-[lists.urltest_custom.community_subnet_lists]
+[lists.urltest_custom.community_lists]
 
 [lists.urltest_custom.remote_domain_lists]
 
@@ -1361,6 +1364,8 @@ proxy
 
 [lists.dns_only.action]
 dns
+[lists.dns_only.community_lists]
+telegram
 [lists.dns_only.domain_ip_lists]
 https://example.com/dns-domains.lst
 [subscription.list_proxy.subscription_urls]

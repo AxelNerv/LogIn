@@ -1,4 +1,5 @@
-import { canUseDirectClashApi, getClashWsUrl, onMount } from '../../../helpers';
+import { isActiveLuciTab } from '../../helpers/isActiveLuciTab';
+import { onMount } from '../../../helpers';
 import { prettyBytes } from '../../../helpers/prettyBytes';
 import { showToast } from '../../../helpers/showToast';
 import {
@@ -9,8 +10,11 @@ import {
 } from '../../../icons';
 import { CustomLogHorizonMethods, LogHorizonShellMethods } from '../../methods';
 import { getOutboundTagBySection } from '../../runtimeTags';
-import { getClashApiSecret } from '../../methods/custom/getClashApiSecret';
-import { logger, socket, store, StoreType } from '../../services';
+import {
+  watchConnections,
+  whileVisible,
+} from '../../services/connections.service';
+import { logger, store, StoreType } from '../../services';
 import { logIn } from '../../types';
 import {
   getCachedRuntimeUiState,
@@ -62,16 +66,7 @@ interface MonitoredConnection extends ClashConnection {
   lastSeenAt: number;
 }
 
-function normalizeConnectionsPayload(value: unknown): ClashConnectionsPayload {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return {};
-  }
-
-  return value as ClashConnectionsPayload;
-}
-
 const RENDER_INTERVAL_MS = 500;
-const CONNECTIONS_RPC_POLL_INTERVAL_MS = 1500;
 const CLOSED_CONNECTION_LIMIT = 300;
 const ALL_FILTER_VALUE = 'all';
 
@@ -81,14 +76,9 @@ let monitoringMountId = 0;
 let monitoringLifecycleRegistered = false;
 let monitoringControllerInitialized = false;
 let serviceStateUnsubscribe: (() => void) | null = null;
-let renderTimer: ReturnType<typeof setInterval> | null = null;
-let connectionsPollTimer: ReturnType<typeof setInterval> | null = null;
-let connectionsSocketUrl = '';
-let connectionsUpdatesId = 0;
+let stopWatchingVisibility: (() => void) | undefined;
+let stopFeed: (() => void) | undefined;
 let renderSkippedForSelection = false;
-let pendingConnectionsPayload: ClashConnectionsPayload | null = null;
-let pollingConnections = false;
-
 let activeTab: MonitoringTabId = 'active';
 let selectedDeviceFilter = ALL_FILTER_VALUE;
 let searchQuery = '';
@@ -515,11 +505,6 @@ function trimClosedConnections() {
 }
 
 function applyConnectionsPayload(payload: ClashConnectionsPayload) {
-  if (monitoringPaused) {
-    pendingConnectionsPayload = payload;
-    return;
-  }
-
   const mountId = monitoringMountId;
   const now = Date.now();
   const incomingIds = new Set<string>();
@@ -986,20 +971,8 @@ function setMonitoringPaused(paused: boolean) {
   renderSkippedForSelection = false;
   renderControls();
 
-  if (!paused) {
-    const payload = pendingConnectionsPayload;
-    pendingConnectionsPayload = null;
-
-    if (payload) {
-      applyConnectionsPayload(payload);
-      return;
-    }
-
-    if (connectionsPollTimer) {
-      void pollConnectionsSnapshot();
-      return;
-    }
-  }
+  if (paused) stopConnectionsUpdates();
+  else startConnectionsUpdates();
 
   renderConnections();
 }
@@ -1220,7 +1193,7 @@ async function closeConnection(connectionId: string) {
       activeConnections.delete(connectionId);
       moveConnectionToClosed(connection, now);
       trimClosedConnections();
-      pendingConnectionsPayload = null;
+
       renderControls();
     }
   } catch (error) {
@@ -1253,7 +1226,7 @@ async function closeAllConnections() {
       moveConnectionToClosed(connection, now);
     });
     activeConnections.clear();
-    pendingConnectionsPayload = null;
+
     trimClosedConnections();
   } catch (error) {
     logger.error('[MONITORING]', 'closeAllConnections: failed', error);
@@ -1353,141 +1326,29 @@ async function loadRouteDisplayNames() {
   }
 }
 
-async function pollConnectionsSnapshot() {
+function startConnectionsUpdates() {
   if (
-    pollingConnections ||
+    stopFeed ||
     !monitoringMounted ||
     monitoringPaused ||
+    document.hidden ||
     serviceAvailability !== 'running'
-  ) {
+  )
     return;
-  }
-
-  const mountId = monitoringMountId;
-  pollingConnections = true;
-
-  try {
-    const response = await LogHorizonShellMethods.getClashApiConnections();
-
-    if (
-      !monitoringMounted ||
-      mountId !== monitoringMountId ||
-      serviceAvailability !== 'running'
-    ) {
-      return;
-    }
-
-    if (!response.success) {
-      failed = true;
-      loading = false;
-      renderConnections();
-      return;
-    }
-
-    applyConnectionsPayload(normalizeConnectionsPayload(response.data));
-  } catch (error) {
-    if (
-      !monitoringMounted ||
-      mountId !== monitoringMountId ||
-      serviceAvailability !== 'running'
-    ) {
-      return;
-    }
-
-    logger.error('[MONITORING]', 'connections polling failed', error);
-    failed = true;
-    loading = false;
-    renderConnections();
-  } finally {
-    pollingConnections = false;
-  }
-}
-
-function startConnectionsPolling() {
-  if (connectionsPollTimer) {
-    return;
-  }
-
-  void pollConnectionsSnapshot();
-  connectionsPollTimer = setInterval(() => {
-    void pollConnectionsSnapshot();
-  }, CONNECTIONS_RPC_POLL_INTERVAL_MS);
-}
-
-async function connectToConnectionsSocket(updatesId: number) {
-  const mountId = monitoringMountId;
-  const clashApiSecret = await getClashApiSecret();
-
-  if (
-    !monitoringMounted ||
-    mountId !== monitoringMountId ||
-    updatesId !== connectionsUpdatesId ||
-    serviceAvailability !== 'running'
-  ) {
-    return;
-  }
-
-  connectionsSocketUrl = `${getClashWsUrl()}/connections?token=${clashApiSecret}`;
-
-  socket.subscribe(
-    connectionsSocketUrl,
-    (msg) => {
-      if (
-        updatesId !== connectionsUpdatesId ||
-        serviceAvailability !== 'running'
-      ) {
-        return;
-      }
-
-      try {
-        applyConnectionsPayload(JSON.parse(msg) as ClashConnectionsPayload);
-      } catch (error) {
-        logger.error('[MONITORING]', 'connections socket parse failed', error);
-      }
-    },
-    (_err) => {
-      if (
-        !monitoringMounted ||
-        mountId !== monitoringMountId ||
-        updatesId !== connectionsUpdatesId ||
-        serviceAvailability !== 'running'
-      ) {
-        return;
-      }
-
+  stopFeed = watchConnections({
+    poll: LogHorizonShellMethods.getClashApiConnections,
+    onData: applyConnectionsPayload,
+    onFailure: () => {
       failed = true;
       loading = false;
       renderConnections();
     },
-  );
-}
-
-function startConnectionsUpdates() {
-  if (serviceAvailability !== 'running') {
-    return;
-  }
-
-  if (canUseDirectClashApi()) {
-    const updatesId = ++connectionsUpdatesId;
-    void connectToConnectionsSocket(updatesId);
-    return;
-  }
-
-  startConnectionsPolling();
+  });
 }
 
 function stopConnectionsUpdates() {
-  connectionsUpdatesId += 1;
-
-  if (connectionsPollTimer) {
-    clearInterval(connectionsPollTimer);
-    connectionsPollTimer = null;
-  }
-
-  if (connectionsSocketUrl) {
-    socket.disconnect(connectionsSocketUrl);
-    connectionsSocketUrl = '';
-  }
+  stopFeed?.();
+  stopFeed = undefined;
 }
 
 function setServiceAvailability(next: ServiceAvailability) {
@@ -1503,7 +1364,6 @@ function setServiceAvailability(next: ServiceAvailability) {
     startConnectionsUpdates();
   } else {
     stopConnectionsUpdates();
-    pendingConnectionsPayload = null;
 
     if (next === 'stopped') {
       loading = false;
@@ -1549,7 +1409,7 @@ function resetMonitoringState() {
   monitoringPaused = false;
   monitoringPausedAt = null;
   serviceAvailability = 'loading';
-  pendingConnectionsPayload = null;
+
   activeConnections.clear();
   closedConnections.clear();
   closingConnectionIds.clear();
@@ -1575,8 +1435,18 @@ async function onPageMount() {
   renderConnections();
   watchServiceState();
 
-  void loadLocalDevices();
-  void loadRouteDisplayNames();
+  stopWatchingVisibility = whileVisible(() => {
+    void loadLocalDevices();
+    void loadRouteDisplayNames();
+    startConnectionsUpdates();
+    const timer = setInterval(() => {
+      if (!monitoringPaused) renderConnections();
+    }, RENDER_INTERVAL_MS);
+    return () => {
+      clearInterval(timer);
+      stopConnectionsUpdates();
+    };
+  });
 
   if (getCachedRuntimeUiState()) {
     void refreshRuntimeUiState({ force: true });
@@ -1587,32 +1457,21 @@ async function onPageMount() {
       return;
     }
 
-    if (!uiState && serviceAvailability === 'loading') {
+    if (!document.hidden && !uiState && serviceAvailability === 'loading') {
       setServiceAvailability('unavailable');
     }
   }
 
   document.addEventListener('selectionchange', flushRenderAfterSelection);
   document.addEventListener('copy', handleMonitoringValueCopy);
-
-  renderTimer = setInterval(() => {
-    if (monitoringPaused) {
-      return;
-    }
-
-    renderConnections();
-  }, RENDER_INTERVAL_MS);
 }
 
 function onPageUnmount() {
   monitoringMounted = false;
   monitoringMountId += 1;
 
-  if (renderTimer) {
-    clearInterval(renderTimer);
-    renderTimer = null;
-  }
-
+  stopWatchingVisibility?.();
+  stopWatchingVisibility = undefined;
   stopConnectionsUpdates();
   serviceStateUnsubscribe?.();
   serviceStateUnsubscribe = null;
@@ -1665,7 +1524,10 @@ export async function initController(
   onMount('monitoring-status').then(() => {
     registerLifecycleListeners();
 
-    if (store.get().tabService.current === 'monitoring') {
+    if (
+      store.get().tabService.current === 'monitoring' ||
+      isActiveLuciTab('monitoring')
+    ) {
       onPageMount();
     }
   });

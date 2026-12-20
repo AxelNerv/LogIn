@@ -111,3 +111,21 @@ describe('callBaseMethod', () => {
     });
   });
 });
+it('never returns marker URLs in a log preview or an RPC failure', async () => {
+  const link = 'https://user:PRIVATE@host/PRIVATE?token=PRIVATE';
+  mocks.executeShellCommand
+    .mockResolvedValueOnce({
+      stdout: '[error] fetch ' + link,
+      stderr: '',
+      code: 0,
+    })
+    .mockResolvedValueOnce({ stdout: '', stderr: 'fetch ' + link, code: 1 });
+  for (const method of [
+    logIn.AvailableMethods.CHECK_LOGS,
+    logIn.AvailableMethods.CLASH_API,
+  ]) {
+    expect(JSON.stringify(await callBaseMethod(method))).not.toContain(
+      'PRIVATE',
+    );
+  }
+});

@@ -7,8 +7,9 @@ let uci_core = require("core.uci");
 const LIB_DIR = getenv("LOGHORIZON_LIB") || "/usr/lib/loghorizon";
 const BIN_PATH = getenv("LOGHORIZON_BIN") || constants.LOGHORIZON_BIN || "/usr/bin/loghorizon";
 const SERVICE_INIT = getenv("LOGHORIZON_SERVICE_INIT") || constants.LOGHORIZON_SERVICE_INIT || "/etc/init.d/loghorizon";
-const LOGHORIZON_VERSION = getenv("LOGHORIZON_VERSION") || constants.LOGHORIZON_VERSION || "";
-const LOGHORIZON_RELEASE_REPO = getenv("LOGHORIZON_RELEASE_REPO") || constants.LOGHORIZON_RELEASE_REPO || "AxelNerv/LogIn";
+const LOGHORIZON_VERSION = constants.LOGHORIZON_VERSION;
+const LOGHORIZON_RELEASE_REPO = constants.LOGHORIZON_RELEASE_REPO;
+let release_preview = null;
 const RUNTIME_STATE_DIR = getenv("LOGHORIZON_RUNTIME_STATE_DIR") || "/var/run/loghorizon";
 const SYSTEM_INFO_CACHE_FILE = getenv("LOGHORIZON_SYSTEM_INFO_CACHE_FILE") || RUNTIME_STATE_DIR + "/system-info.json";
 const COMPONENT_LOCK_DIR = getenv("UPDATES_LOCK_DIR") || RUNTIME_STATE_DIR + "/component-action.lock";
@@ -272,7 +273,7 @@ function cleanup_action() {
 }
 
 function updates_response(success, component, action, message, current_version, latest_version, changed, status, release_url) {
-    write_json({
+    let response = {
         success: !!success,
         kind: "component",
         component: as_string(component),
@@ -283,7 +284,18 @@ function updates_response(success, component, action, message, current_version, 
         changed: int(changed || 0),
         status: as_string(status),
         release_url: as_string(release_url)
-    });
+    };
+    if (component == "loghorizon") {
+        response.release_repo = LOGHORIZON_RELEASE_REPO;
+        response.build_commit = constants.LOGHORIZON_BUILD_COMMIT;
+        response.compatibility = "OpenWrt >= 24.10, sing-box 1.12–" +
+            constants.LOGHORIZON_SING_BOX_MAX_SUPPORTED_MINOR + " (1.14 migration blocked)";
+        if (release_preview) {
+            response.release_commit = release_preview.release_commit;
+            response.release_size_bytes = release_preview.release_size_bytes;
+        }
+    }
+    write_json(response);
 }
 
 function restart_loghorizon_after_failed_sing_box_change() {
@@ -498,7 +510,7 @@ function http_get_once(url, output_path, proxy_address, timeout) {
     timeout = as_string(timeout || "30");
 
     if (command_exists("curl")) {
-        let args = [ "curl", "--connect-timeout", "5", "-m", timeout, "-fsSL" ];
+        let args = [ "curl", "--connect-timeout", "5", "-m", timeout, "-fsSL", "--proto-redir", "=https" ];
         if (proxy_address != "") {
             push(args, "-x");
             push(args, "http://" + proxy_address);
@@ -533,7 +545,7 @@ function http_get(url) {
             return data;
         }
         remove_file(output_path);
-        updates_log("HTTP request via service proxy failed for " + as_string(url) + "; retrying directly", "warn");
+        updates_log("HTTP request via service proxy failed, retrying directly", "warn");
     }
 
     if (http_get_once(url, output_path, "", "30")) {
@@ -552,7 +564,7 @@ function download_file_once(url, output_path) {
         if (http_get_once(url, output_path, proxy_address, "120"))
             return true;
         remove_file(output_path);
-        updates_log("Download via service proxy failed for " + as_string(url) + "; retrying directly", "warn");
+        updates_log("Download via service proxy failed, retrying directly", "warn");
     }
     return http_get_once(url, output_path, "", "120");
 }
@@ -584,29 +596,70 @@ function fetch_github_releases_json(owner, repo, per_page) {
 
 function latest_loghorizon_release_json() {
     let parts = split(LOGHORIZON_RELEASE_REPO, "/");
-    if (length(parts) != 2 || as_string(parts[0]) == "" || as_string(parts[1]) == "")
+    if (!match(LOGHORIZON_RELEASE_REPO, /^[a-zA-Z0-9][a-zA-Z0-9-]*\/[a-zA-Z0-9][a-zA-Z0-9._-]*$/))
         return "";
     return fetch_github_release_json(parts[0], parts[1]);
 }
 
-function latest_loghorizon_version() {
-    let response = latest_loghorizon_release_json();
-    if (response == "")
-        return "";
-    return trim(helper_output_input(response, "object-get-default", [ "tag_name", "" ]));
+// Standalone install.sh and components/action.uc share this release contract.
+// Only exact GitHub URLs and unambiguous, digest-bearing package assets qualify.
+function release_plan(release, repo, ext, russian) {
+    if (type(release) != "object" || type(release.assets) != "array" ||
+        release.draft !== false || release.prerelease !== false ||
+        type(release.tag_name) != "string" || !match(release.tag_name, /^[0-9]+[.][0-9]+[.][0-9]+$/) ||
+        type(release.target_commitish) != "string" || !match(release.target_commitish, /^[0-9a-f]{40}$/))
+        return null;
+
+    let tag = release.tag_name;
+    let base = "https://github.com/" + repo + "/releases/";
+    if (release.html_url !== base + "tag/" + tag)
+        return null;
+
+    let packages = [ "loghorizon", "luci-app-loghorizon" ];
+    if (russian)
+        push(packages, "luci-i18n-loghorizon-ru");
+    let assets = [];
+    let size = 0;
+    for (let pkg in packages) {
+        let name = pkg + "_" + tag + "." + ext;
+        let url = base + "download/" + tag + "/" + name;
+        let found = null;
+        for (let asset in release.assets) {
+            if (type(asset) != "object" || asset.name !== name)
+                continue;
+            if (found || asset.browser_download_url !== url ||
+                type(asset.size) != "int" || asset.size <= 0 ||
+                type(asset.digest) != "string" || !match(asset.digest, /^sha256:[0-9a-f]{64}$/))
+                return null;
+            found = { name, url, size: asset.size, sha256: substr(asset.digest, 7) };
+        }
+        if (!found)
+            return null;
+        push(assets, found);
+        size += found.size;
+    }
+    return { release_repo: repo, tag, release_commit: release.target_commitish,
+             release_url: release.html_url, release_size_bytes: size, assets };
 }
 
-function fetch_loghorizon_latest_release_metadata() {
-    let response = latest_loghorizon_release_json();
-    if (response == "")
-        return "";
-    return trim(helper_output_input(response, "release-metadata-tsv", []));
+function resolve_loghorizon_release(response) {
+    let release;
+    try {
+        release = json(response);
+    }
+    catch (e) {
+        return null;
+    }
+    let plan = release_plan(release, LOGHORIZON_RELEASE_REPO, is_apk() ? "apk" : "ipk",
+        pkg_is_installed("luci-i18n-loghorizon-ru"));
+    if (plan)
+        plan.current_version = LOGHORIZON_VERSION;
+    return plan;
 }
 
-function write_loghorizon_latest_version_cache(value, timestamp) {
-    if (as_string(value) == "")
-        return;
-    write_file("/tmp/loghorizon.latest-version.cache", as_string(value) + "\n" + as_string(timestamp) + "\n");
+function clear_release_preview() {
+    remove_file(constants.LOGHORIZON_RELEASE_CACHE);
+    remove_file(SYSTEM_INFO_CACHE_FILE);
 }
 
 function retry_resolve(description, fn) {
@@ -628,8 +681,7 @@ function ensure_package_tool(tool_name, package_name, component, action) {
 }
 
 function clear_version_caches() {
-    remove_file("/tmp/loghorizon.latest-version.cache");
-    remove_file(SYSTEM_INFO_CACHE_FILE);
+    clear_release_preview();
     remove_file("/tmp/loghorizon/system-info.json");
 }
 
@@ -1100,7 +1152,7 @@ function read_sing_box_binary_version(binary, library_dir) {
 
 // The generator still emits an ip_cidr response filter in logical DNS rules.
 // Enforce the same limit for all variants until the 1.14 migration is tested.
-const SING_BOX_MAX_SUPPORTED_MINOR = getenv("LOGHORIZON_SING_BOX_MAX_SUPPORTED_MINOR") || "1.13";
+const SING_BOX_MAX_SUPPORTED_MINOR = constants.LOGHORIZON_SING_BOX_MAX_SUPPORTED_MINOR;
 
 function sing_box_version_supported(version) {
     return helper_success("sing-box-tag-within-minor", [ version, SING_BOX_MAX_SUPPORTED_MINOR ]);
@@ -1808,86 +1860,65 @@ function install_package_sing_box(action, tiny) {
 }
 
 function check_loghorizon() {
-    let metadata = fetch_loghorizon_latest_release_metadata();
-    let fields = split(metadata, "\t");
-    let latest_version = length(fields) > 0 && as_string(fields[0]) != "" ? as_string(fields[0]) : "unknown";
-    let release_url = length(fields) > 1 ? as_string(fields[1]) : "";
-    if (latest_version == "unknown")
-        action_fail("loghorizon", "check_update", "Failed to check logIn updates", LOGHORIZON_VERSION, latest_version);
+    clear_release_preview();
+    release_preview = resolve_loghorizon_release(latest_loghorizon_release_json());
+    if (!release_preview)
+        action_fail("loghorizon", "check_update", "No verifiable stable release for " + LOGHORIZON_RELEASE_REPO,
+            LOGHORIZON_VERSION, "unknown");
 
-    write_loghorizon_latest_version_cache(latest_version, now_seconds());
-    if (!helper_success("loghorizon-release-version-valid", [ LOGHORIZON_VERSION ])) {
-        updates_log("logIn current version is not a release version (" + LOGHORIZON_VERSION + ")");
-        action_success("loghorizon", "check_update", "Installed version is newer than release", LOGHORIZON_VERSION, latest_version, 0, "dev", release_url);
+    let latest = release_preview.tag;
+    let status = "dev";
+    if (helper_success("loghorizon-release-version-valid", [ LOGHORIZON_VERSION ])) {
+        let compare = trim(helper_output("loghorizon-release-version-compare", [ LOGHORIZON_VERSION, latest ]));
+        if (compare == "")
+            action_fail("loghorizon", "check_update", "Failed to compare logIn versions", LOGHORIZON_VERSION, latest);
+        status = status_from_compare(int(compare));
     }
-
-    let compare = trim(helper_output("loghorizon-release-version-compare", [ LOGHORIZON_VERSION, latest_version ]));
-    if (compare == "")
-        action_fail("loghorizon", "check_update", "Failed to compare logIn versions", LOGHORIZON_VERSION, latest_version);
-    let status = status_from_compare(int(compare));
-    if (status == "")
-        action_fail("loghorizon", "check_update", "Failed to compare logIn versions", LOGHORIZON_VERSION, latest_version);
-    if (status == "latest") {
-        updates_log("logIn is already up to date (" + LOGHORIZON_VERSION + ")");
-        action_success("loghorizon", "check_update", "Latest version is installed", LOGHORIZON_VERSION, latest_version, 0, status, release_url);
-    }
-    if (status == "outdated") {
-        updates_log("logIn update found: " + LOGHORIZON_VERSION + " -> " + latest_version);
-        action_success("loghorizon", "check_update", "Update is available", LOGHORIZON_VERSION, latest_version, 0, status, release_url);
-    }
-    updates_log("logIn installed version is newer than upstream release: " + LOGHORIZON_VERSION + " -> " + latest_version);
-    action_success("loghorizon", "check_update", "Installed version is newer than release", LOGHORIZON_VERSION, latest_version, 0, status, release_url);
-}
-
-function resolve_loghorizon_release(latest_version) {
-    let release_json = latest_loghorizon_release_json();
-    if (release_json == "")
-        return null;
-    let asset_ext = is_apk() ? "apk" : "ipk";
-    let i18n_required = pkg_is_installed("luci-i18n-loghorizon-ru") ? "1" : "0";
-    let plan = trim(helper_output_input(release_json, "loghorizon-release-plan", [ latest_version, asset_ext, i18n_required ]));
-    let fields = split(plan, "\t");
-    if (length(fields) < 7 || as_string(fields[1]) == "" || as_string(fields[2]) == "" || as_string(fields[3]) == "" || as_string(fields[4]) == "")
-        return null;
-    return {
-        release_url: fields[0],
-        backend_name: fields[1],
-        backend_url: fields[2],
-        app_name: fields[3],
-        app_url: fields[4],
-        i18n_name: fields[5],
-        i18n_url: fields[6]
-    };
+    if (!write_file(constants.LOGHORIZON_RELEASE_CACHE, sprintf("%J", release_preview)))
+        action_fail("loghorizon", "check_update", "Failed to save release preview", LOGHORIZON_VERSION, latest);
+    let message = status == "outdated" ? "Update is available" :
+        (status == "latest" ? "Latest version is installed" : "Installed version is newer than release");
+    updates_log(message + " (" + LOGHORIZON_RELEASE_REPO + "@" + latest + ")");
+    action_success("loghorizon", "check_update", message, LOGHORIZON_VERSION, latest, 0, status, release_preview.release_url);
 }
 
 function install_loghorizon() {
-    let latest_version = latest_loghorizon_version();
-    if (latest_version == "")
-        latest_version = "unknown";
-    if (latest_version == "unknown")
-        action_fail("loghorizon", "install", "Failed to resolve logIn release", LOGHORIZON_VERSION, latest_version);
+    let cache = constants.LOGHORIZON_RELEASE_CACHE;
+    let saved = read_file(cache);
+    let stat = fs.stat(cache);
+    clear_release_preview();
+    if (!stat || saved == "" || time() < stat.mtime || time() - stat.mtime > 3600)
+        action_fail("loghorizon", "install", "Check the release before installation", LOGHORIZON_VERSION);
 
-    write_loghorizon_latest_version_cache(latest_version, now_seconds());
-    init_tmp_dir() || action_fail("loghorizon", "install", "Failed to create temporary directory", LOGHORIZON_VERSION, latest_version);
-    updates_log("Resolving logIn release " + latest_version + " packages");
-    let release = resolve_loghorizon_release(latest_version);
-    if (release == null)
-        action_fail("loghorizon", "install", "Failed to resolve logIn release packages", LOGHORIZON_VERSION, latest_version);
+    // Re-fetch once under the component lock. A different digest, tag, repository,
+    // language selection or commit requires a new preview.
+    let release = resolve_loghorizon_release(latest_loghorizon_release_json());
+    if (!release || saved != sprintf("%J", release))
+        action_fail("loghorizon", "install", "Release changed or unavailable. Check again", LOGHORIZON_VERSION);
+    release_preview = release;
+    let latest_version = release.tag;
+    if (trim(helper_output("loghorizon-release-version-compare", [ LOGHORIZON_VERSION, latest_version ])) != "-1")
+        action_fail("loghorizon", "install", "Only a newer stable release can be installed", LOGHORIZON_VERSION, latest_version);
 
-    let backend_file = tmp_dir + "/" + release.backend_name;
-    let app_file = tmp_dir + "/" + release.app_name;
-    let i18n_file = release.i18n_url != "" ? tmp_dir + "/" + release.i18n_name : "";
-    if (!download_with_retry(release.backend_url, backend_file, release.backend_name) ||
-        !download_with_retry(release.app_url, app_file, release.app_name) ||
-        (release.i18n_url != "" && !download_with_retry(release.i18n_url, i18n_file, release.i18n_name)))
-        action_fail("loghorizon", "install", "Failed to download logIn release packages", LOGHORIZON_VERSION, latest_version);
+    if (command_exists("sing-box")) {
+        let version = sing_box_runtime_output("version", []);
+        if (!sing_box_version_supported(version) ||
+            !module_success([ LIB_DIR + "/core/helpers.uc", "version-at-least", normalize_sing_box_version(version), constants.SB_REQUIRED_VERSION ]))
+            action_fail("loghorizon", "install", "Unsupported sing-box. Maximum supported branch is " +
+                SING_BOX_MAX_SUPPORTED_MINOR, LOGHORIZON_VERSION, latest_version);
+    }
 
-    if (!run_logged("Installing LuCI app package " + release.app_name, pkg_install_files_command([ app_file ])))
-        action_fail("loghorizon", "install", "Failed to install LuCI app package", LOGHORIZON_VERSION, latest_version);
-    if (i18n_file != "" && !run_logged("Installing LuCI Russian i18n package " + release.i18n_name, pkg_install_files_command([ i18n_file ])))
-        action_fail("loghorizon", "install", "Failed to install LuCI Russian i18n package", LOGHORIZON_VERSION, latest_version);
-    if (!run_logged("Installing logIn package " + release.backend_name, pkg_install_files_command([ backend_file ])))
-        action_fail("loghorizon", "install", "Failed to install logIn package", LOGHORIZON_VERSION, latest_version);
+    let files = [];
+    for (let asset in release.assets) {
+        let path = tmp_dir + "/" + asset.name;
+        if (!download_with_retry(asset.url, path, asset.name) || fs.stat(path).size != asset.size ||
+            substr(command_output_from_args([ "sha256sum", path ]), 0, 64) !== asset.sha256)
+            action_fail("loghorizon", "install", "Download or SHA-256 verification failed for " + asset.name,
+                LOGHORIZON_VERSION, latest_version);
+        push(files, path);
+    }
+    if (!run_logged("Installing verified logIn release " + latest_version, pkg_install_files_command(files)))
+        action_fail("loghorizon", "install", "Failed to install logIn packages", LOGHORIZON_VERSION, latest_version);
 
     remove_file("/var/luci-indexcache");
     command_success("rm -f /var/luci-indexcache* /tmp/luci-indexcache* 2>/dev/null");
@@ -1980,12 +2011,20 @@ let mode = ARGV[0] || "";
 
 if (mode == "component-action")
     component_action(ARGV[1], ARGV[2]);
-else if (mode == "latest-loghorizon-release-json")
-    print(latest_loghorizon_release_json());
-else if (mode == "latest-loghorizon-version")
-    print(latest_loghorizon_version(), "\n");
-else if (mode == "loghorizon-release-metadata")
-    print(fetch_loghorizon_latest_release_metadata(), "\n");
+else if (mode == "latest-loghorizon-release-json" || mode == "latest-loghorizon-version" ||
+         mode == "loghorizon-release-metadata") {
+    let response = latest_loghorizon_release_json();
+    let plan = resolve_loghorizon_release(response);
+    cleanup_tmp_dir();
+    if (!plan)
+        exit(1);
+    if (mode == "latest-loghorizon-release-json")
+        print(response);
+    else if (mode == "latest-loghorizon-version")
+        print(plan.tag, "\n");
+    else
+        print(plan.tag, "\t", plan.release_url, "\n");
+}
 else {
     warn("Usage: components/action.uc <component-action|latest-loghorizon-version|loghorizon-release-metadata> ...\n");
     exit(1);

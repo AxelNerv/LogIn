@@ -58,6 +58,10 @@ import {
   stringifySingBoxConfig,
 } from './helpers/maskDiagnostics';
 
+import { downloadAsTxt } from '../../../helpers/downloadAsTxt';
+import { supportReport } from './supportReport';
+
+const selectedChecks = new Set<DIAGNOSTICS_CHECKS>();
 const SERVICE_STATUS_REFRESH_INTERVAL_MS = 2000;
 const SERVICE_ACTION_STATUS_TIMEOUT_MS = 45000;
 
@@ -516,6 +520,13 @@ function renderDiagnosticsChecks() {
   const renderedDiagnosticsChecks = diagnosticsChecks.map((check) =>
     renderCheckSection({
       ...check,
+      selected: selectedChecks.has(check.code as DIAGNOSTICS_CHECKS),
+      onSelect: (selected) => {
+        const code = check.code as DIAGNOSTICS_CHECKS;
+        if (selected) selectedChecks.add(code);
+        else selectedChecks.delete(code);
+        renderDiagnosticRunActionWidget();
+      },
       onRun: () => {
         void runChecks({ code: check.code as DIAGNOSTICS_CHECKS });
       },
@@ -549,7 +560,18 @@ function isDiagnosticRunDisabled() {
 function renderDiagnosticRunActionWidget() {
   const action = store.get().diagnosticsRunAction;
   const container = document.getElementById('lgh_diagnostic-page-run-check');
+  const selected = [...store.get().diagnosticsChecks]
+    .sort((a, b) => a.order - b.order)
+    .map((check) => check.code as DIAGNOSTICS_CHECKS)
+    .filter((code) => selectedChecks.has(code));
   const renderedAction = renderRunAction({
+    selectedCount: selected.length,
+    runSelected: () => void runChecks({ codes: selected }),
+    exportReport: () =>
+      downloadAsTxt(
+        supportReport(store.get().diagnosticsChecks),
+        'login-support.txt',
+      ),
     loading: action.loading && action.checkCodes?.length !== 1,
     running: action.loading,
     cancelling: action.cancelling,
@@ -1051,6 +1073,7 @@ async function onStoreUpdate(
   diff: Partial<StoreType>,
 ) {
   if (diff.diagnosticsChecks) {
+    renderDiagnosticRunActionWidget();
     renderDiagnosticsChecks();
     renderWikiDisclaimerWidget();
   }
@@ -1087,10 +1110,16 @@ async function onStoreUpdate(
 
 async function runChecks({
   code,
+  codes,
   resume,
-}: { code?: DIAGNOSTICS_CHECKS; resume?: PersistedDiagnosticRun } = {}) {
+}: {
+  code?: DIAGNOSTICS_CHECKS;
+  codes?: DIAGNOSTICS_CHECKS[];
+  resume?: PersistedDiagnosticRun;
+} = {}) {
   return runDiagnosticChecks({
     code,
+    codes,
     resume,
     refreshProviders: () =>
       fetchDiagnosticsProviderInfo({ resetChecks: false }),

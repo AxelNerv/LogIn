@@ -224,6 +224,12 @@ function label_to_ascii(value) {
     if (value == "")
         return null;
 
+    // Avoid allocating a codepoint array per label in large ASCII lists.
+    if (match(value, /^[A-Za-z0-9-]+$/)) {
+        let lower = lc(value);
+        return valid_ascii_label(lower) ? lower : null;
+    }
+
     let codepoints = utf8_codepoints(value);
     if (codepoints == null)
         return null;

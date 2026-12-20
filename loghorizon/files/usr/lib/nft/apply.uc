@@ -1149,7 +1149,7 @@ function nft_log_invalid_elements(invalid) {
         let value = substr(item, 0, separator);
         let message = substr(item, separator + 1);
         if (value != "")
-            log_debug("'" + value + "' " + message);
+            log_debug("'" + (match(value, /^[a-zA-Z0-9._-]+$/) ? value : "[redacted]") + "' " + message);
     }
 }
 
@@ -1647,6 +1647,20 @@ function nft_populate_runtime_set_for_section(section, deferred_sections, table,
         if (!nft_add_section_fully_routed_sources(section, table, 5000))
             return false;
 
+        // A rebuild starts with empty sets. Seed them from the generator's
+        // published copy even if the first network probe never succeeds.
+        if (section_option_nonempty(section, "domain_ip_lists")) {
+            let folder = getenv("TMP_RULESET_FOLDER") || runtime_constants.TMP_RULESET_FOLDER;
+            let path = folder + "/" + routing_rulesets.ruleset_tag(section[".name"], "lists", "") + ".json";
+            if (fs.stat(path)) {
+                let current = common_read_json_file(path);
+                if (!current || type(current.rules) != "array")
+                    return false;
+                for (let rule in current.rules)
+                    if (type(rule.ip_cidr) == "array" && length(rule.ip_cidr))
+                        ip_values += (ip_values ? "," : "") + join(",", rule.ip_cidr);
+            }
+        }
         if (!nft_add_inline_ip_cidr_matchers(ip_values, ports, table, sets.subnets, sets.ip_ports, 5000, sets.subnets6, sets.ip6_ports))
             return false;
 
@@ -1771,6 +1785,70 @@ function nft_populate_runtime_sets_fixture(path, populate_enabled, deferred_sect
     connections.set_item_sections_from_data(data);
     return nft_populate_runtime_sets_from_sections(fixture_section_list(data, "section"), populate_enabled, deferred_section_names, table, common_set, port_set, ip_port_set, interface_set, localv4_set, mark, common6_set, ip_port6_set, localv6_set);
 }
+
+// Refresh only the four destination sets owned by this section. The
+// kernel sees one transaction even when the addresses span many chunks.
+function add_ruleset_to_refresh(refresh, ruleset) {
+    return routing_rulesets.collect_ruleset_subnets(ruleset, refresh.ports, refresh.ranges,
+        refresh.unscoped, refresh.scoped);
+}
+
+function new_refresh(section) {
+    let ports = section_rule_ports_csv(section);
+    let refresh = {
+        section, ports: rule_port_values(ports), ranges: rule_port_ranges(ports),
+        unscoped: {}, scoped: {}
+    };
+    let inline = nft_csv_values(section_rule_condition_csv(section, "ip_cidr", "subnets"));
+    add_ruleset_to_refresh(refresh, { rules: [ { ip_cidr: inline } ] });
+    return refresh;
+}
+
+function write_refresh_set(file, table, name, values, kind, family) {
+    let line = "flush set inet " + table + " " + name + "\n";
+    if (file.write(line) !== length(line))
+        return false;
+    let prepared = nft_build_chunks_from_values(keys(values), kind, "", 5000, family);
+    if (length(prepared.invalid) > 0)
+        return false;
+    for (let chunk in prepared.chunks) {
+        line = "add element inet " + table + " " + name + " { " +
+            substr(chunk, index(chunk, "\t") + 1) + " }\n";
+        if (file.write(line) !== length(line))
+            return false;
+    }
+    return true;
+}
+
+function stage_refresh(batch, refresh, table) {
+    if (!section_needs_priority_sets(refresh.section))
+        return true;
+    if (!match(table, /^[A-Za-z0-9_]+$/) || !match(refresh.section[".name"], /^[A-Za-z0-9_]+$/))
+        return false;
+    let sets = section_priority_sets(refresh.section);
+    if (!batch.nft_path) {
+        batch.nft_path = trim(command_output_from_args([ "mktemp" ]));
+        if (!batch.nft_path)
+            return false;
+        push(batch.temporary, batch.nft_path);
+    }
+    let path = batch.nft_path;
+    let file = fs.open(path, "a");
+    let ok = file &&
+        write_refresh_set(file, table, sets.subnets, refresh.unscoped, "ips", 4) &&
+        write_refresh_set(file, table, sets.subnets6, refresh.unscoped, "ips", 6) &&
+        write_refresh_set(file, table, sets.ip_ports, refresh.scoped, "ip-ports", 4) &&
+        write_refresh_set(file, table, sets.ip6_ports, refresh.scoped, "ip-ports", 6);
+    if (file) {
+        let size = file.tell();
+        file.close();
+        ok = ok && size > 0 && fs.stat(path) && fs.stat(path).size == size;
+    }
+    return ok;
+}
+
+if (sourcepath(1) != null && sourcepath(1) != "")
+    return { new_refresh, add_ruleset_to_refresh, stage_refresh };
 
 let mode = ARGV[0] || "";
 

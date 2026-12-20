@@ -1,3 +1,4 @@
+import { redactLine } from './redact';
 import { mountNotifications } from './mountNotifications';
 
 export function showToast(
@@ -10,7 +11,7 @@ export function showToast(
   const toast = document.createElement('div');
   toast.className = `lgh-toast lgh-toast-${type}`;
   toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
-  toast.textContent = message;
+  toast.textContent = redactLine(message);
 
   container.appendChild(toast);
   setTimeout(() => toast.classList.add('visible'), 100);

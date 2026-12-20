@@ -3,6 +3,11 @@
 let fs = require("fs");
 let constants = require("core.constants");
 let uci_core = require("core.uci");
+let snapshot = require("service.snapshot");
+let transaction = require("service.transaction");
+
+let current_tx = null;
+let apply_error = "";
 
 function as_string(value) {
     return value == null ? "" : "" + value;
@@ -20,6 +25,10 @@ function constant_value(name, fallback) {
 const CONFIG_ERROR_EXIT_STATUS = 78;
 const CONFIG_NAME = getenv("LOGHORIZON_CONFIG_NAME") || constant_value("LOGHORIZON_CONFIG_NAME", "loghorizon");
 const CONFIG_FILE = getenv("LOGHORIZON_CONFIG_FILE") || "/etc/config/" + CONFIG_NAME;
+const DHCP_FILE = getenv("LOGHORIZON_DHCP_FILE") || "/etc/config/dhcp";
+const SING_BOX_UCI_FILE = getenv("LOGHORIZON_SING_BOX_UCI_FILE") || "/etc/config/sing-box";
+const CRONTAB_FILE = getenv("LOGHORIZON_CRONTAB_FILE") || "/etc/crontabs/root";
+const DNSMASQ_INIT = getenv("DNSMASQ_INIT") || "/etc/init.d/dnsmasq";
 const LIB_DIR = getenv("LOGHORIZON_LIB") || "/usr/lib/loghorizon";
 const BIN_PATH = getenv("LOGHORIZON_BIN") || constant_value("LOGHORIZON_BIN", "/usr/bin/loghorizon");
 const SERVICE_INIT = getenv("LOGHORIZON_SERVICE_INIT") || constant_value("LOGHORIZON_SERVICE_INIT", "/etc/init.d/loghorizon");
@@ -211,8 +220,7 @@ function trim(value) {
 }
 
 function owner_pid() {
-    let pid = trim(command_output_from_args([ "sh", "-c", "echo $PPID" ]));
-    return match(pid, /^[0-9]+$/) != null ? pid : "0";
+    return fs.readlink("/proc/self") || "0";
 }
 
 function bool_text(value) {
@@ -320,7 +328,7 @@ function module_capture(module_path, args) {
 }
 
 function module_status(module_path, args) {
-    return command_status(module_command(module_path, args));
+    return command_status(module_command(module_path, args) + (ARGV[0] == "safe" ? " >/dev/null" : ""));
 }
 
 function module_success(module_path, args) {
@@ -549,6 +557,9 @@ function validate_start_config() {
     if (status != 0)
         return status;
 
+    // The preflight read uses a cursor from before server defaults were
+    // prepared by another process. Do not commit that stale cursor on start.
+    uci_core.reload("");
     status = module_status(VALIDATOR_UC, [ "validate-runtime" ]);
     if (status != 0) {
         log_message("Runtime config validation failed. Aborted.", "fatal");
@@ -678,6 +689,15 @@ function prepare_subscription_caches(mode) {
     return result.status;
 }
 
+function begin_runtime_change() {
+    let was_dirty = current_tx.dirty;
+    current_tx.dirty = true;
+    if (transaction.save(current_tx))
+        return true;
+    current_tx.dirty = was_dirty;
+    return false;
+}
+
 function start_main() {
     let status;
 
@@ -688,6 +708,9 @@ function start_main() {
         return status;
 
     startup_config_fingerprint = external_config_fingerprint();
+    current_tx.fingerprint = startup_config_fingerprint;
+    if (!begin_runtime_change())
+        return 1;
 
     status = module_status(NFT_UC, [ "ensure-bridge-netfilter-disabled" ]);
     if (status != 0)
@@ -770,7 +793,7 @@ function start_main() {
         return status;
     }
 
-    module_background(UPDATES_UC, [ "list-update" ]);
+    current_tx.list_update = true;
     return 0;
 }
 
@@ -875,26 +898,19 @@ function cleanup_failed_runtime() {
 }
 
 function abort_reload(status, runtime_changed) {
-    status = int(status || 0);
-    if (status == 0)
-        status = 1;
-
+    // All failures, including final state publication, unwind in apply_transaction().
     if (runtime_changed)
-        cleanup_failed_runtime();
-    else
-        remove_file(RELOAD_STATE_SNAPSHOT_FILE);
-
-    return status;
+        current_tx.dirty = true;
+    remove_file(RELOAD_STATE_SNAPSHOT_FILE);
+    return int(status || 1);
 }
 
 function start() {
     let status = start_impl();
     release_start_subscription_update_lock();
 
-    if (status != 0) {
-        cleanup_failed_runtime();
+    if (status != 0)
         return status;
-    }
 
     mark_pending_reload_if_config_changed(startup_config_fingerprint, "config_changed_during_start");
 
@@ -908,7 +924,6 @@ function start() {
     ]);
     if (status != 0) {
         log_message("Startup verification failed after logIn was started; rolling back DNS changes", "warn");
-        cleanup_failed_runtime();
         return status;
     }
 
@@ -958,16 +973,17 @@ function restart_runtime_for_reload() {
     let selector_state = capture_selector_state();
 
     log_message("Reload requires a full logIn runtime restart", "info");
+    current_tx.full = true;
+    if (!begin_runtime_change())
+        return 1;
 
     status = stop_main();
     if (status != 0)
         return status;
 
     status = start_impl();
-    if (status != 0) {
-        cleanup_failed_runtime();
+    if (status != 0)
         return status;
-    }
 
     status = module_status(STATE_UC, [
         "wait-loghorizon-stable-start",
@@ -979,7 +995,6 @@ function restart_runtime_for_reload() {
     ]);
     if (status != 0) {
         log_message("Reload runtime restart verification failed after logIn was started; rolling back DNS changes", "fatal");
-        cleanup_failed_runtime();
         return status;
     }
 
@@ -1061,108 +1076,6 @@ function sing_box_runtime_pid() {
     return result.status == 0 ? trim(result.output) : "";
 }
 
-function copy_file_atomic(src_path, dst_path) {
-    src_path = as_string(src_path);
-    dst_path = as_string(dst_path);
-    if (src_path == "" || dst_path == "")
-        return false;
-
-    let data = fs.readfile(src_path);
-    if (data == null)
-        return false;
-
-    let tmp_path = dst_path + ".restore." + owner_pid();
-    if (fs.writefile(tmp_path, data) == null) {
-        remove_file(tmp_path);
-        return false;
-    }
-
-    if (!fs.rename(tmp_path, dst_path)) {
-        remove_file(tmp_path);
-        return false;
-    }
-
-    return true;
-}
-
-function backup_sing_box_config(config_path) {
-    config_path = as_string(config_path);
-    if (config_path == "" || fs.stat(config_path) == null)
-        return "";
-
-    let backup_path = trim(command_output_from_args([ "mktemp" ]));
-    if (backup_path == "")
-        return "";
-
-    if (!copy_file_atomic(config_path, backup_path)) {
-        remove_file(backup_path);
-        return "";
-    }
-
-    return backup_path;
-}
-
-function rollback_reload_preserve_runtime(config_path, backup_path, sing_box_reloaded, stopped_aux, stopped_providers) {
-    let restored = true;
-
-    if (backup_path != "" && config_path != "" && fs.stat(backup_path) != null) {
-        if (!copy_file_atomic(backup_path, config_path)) {
-            log_message("Failed to restore previous sing-box config after reload failure", "error");
-            restored = false;
-        }
-    }
-
-    if (restored && sing_box_reloaded) {
-        log_message("Reload failed after updating sing-box; restoring previous working configuration", "error");
-        let pid_before = sing_box_runtime_pid();
-        let reload_status = module_status(STATE_UC, [
-            "reload-sing-box-runtime",
-            pid_before,
-            "reload-failed",
-            "reload-restored",
-            "1"
-        ]);
-        if (reload_status != 0) {
-            restored = false;
-        }
-        else {
-            let stable_status = module_status(STATE_UC, [
-                "wait-loghorizon-stable-start",
-                RT_TABLE_NAME,
-                NFT_TABLE_NAME,
-                NFT_FAKEIP_MARK,
-                as_string(SING_BOX_START_STABLE_MIN_AGE),
-                as_string(SING_BOX_START_VERIFY_TIMEOUT)
-            ]);
-            if (stable_status != 0)
-                restored = false;
-        }
-    }
-    else if (restored) {
-        if (!module_success(STATE_UC, [ "loghorizon-running", RT_TABLE_NAME, NFT_TABLE_NAME, NFT_FAKEIP_MARK ]))
-            restored = false;
-    }
-
-    if (restored) {
-        if (stopped_aux) {
-            module_success(PRIORITY_UC, [ "start-runtime" ]);
-            module_success(DNS_FAILOVER_UC, [ "start-runtime" ]);
-        }
-        if (stopped_providers.zapret)
-            module_success(ZAPRET_UC, [ "start-runtime" ]);
-        if (stopped_providers.zapret2)
-            module_success(ZAPRET2_UC, [ "start-runtime" ]);
-        if (stopped_providers.byedpi)
-            module_success(BYEDPI_UC, [ "start-runtime" ]);
-        log_message("Reload aborted; previous live runtime was preserved", "warn");
-    }
-
-    if (backup_path != "")
-        remove_file(backup_path);
-
-    return restored;
-}
-
 function wait_dns_failover_state(candidate_state_path, attempts) {
     attempts = int(attempts || 1);
     for (let i = 0; i < attempts; i++) {
@@ -1229,6 +1142,7 @@ function reload(reason) {
     let status;
     let force_runtime_reload = as_string(reason || "") == "on_config_change" ? 0 : 1;
     let reload_config_fingerprint = external_config_fingerprint();
+    current_tx.fingerprint = reload_config_fingerprint;
     rule_condition_cache_enabled = force_runtime_reload;
 
     log_message("Reloading logIn", "info");
@@ -1302,6 +1216,15 @@ function reload(reason) {
     }
 
     let plan = parse_reload_plan(plan_result.output);
+    if (current_tx.action == "restore") {
+        // The on-disk signatures may still match the old UCI even if the
+        // actual running process, rules or DNS were manually changed.
+        plan.has_work = plan.needs_nft_rebuild = plan.needs_sing_box_reload = 1;
+        plan.needs_zapret_restart = plan.needs_zapret2_restart = plan.needs_byedpi_restart = 1;
+        plan.needs_cron_refresh = 1;
+        plan.needs_dnsmasq_configure = setting_bool("dont_touch_dhcp", false) ? 0 : 1;
+        plan.needs_dnsmasq_restore = plan.needs_dnsmasq_configure ? 0 : dnsmasq_managed_state;
+    }
     write_service_trigger_sync_state(plan.changed_service_triggers);
 
     if (plan.has_work == 0) {
@@ -1323,23 +1246,22 @@ function reload(reason) {
     if (actions != "")
         log_message("Applying reload changes: " + actions, "info");
 
-    let stopped_providers = { zapret: false, zapret2: false, byedpi: false };
-    let stopped_aux = false;
-    let sing_box_config_path = "";
-    let sing_box_config_backup = "";
+    current_tx.plan = plan;
+    if (!begin_runtime_change())
+        return abort_reload(1, false);
 
     if (plan.needs_nft_rebuild == 1) {
         if (plan.needs_zapret_restart == 1) {
-            module_success(ZAPRET_UC, [ "stop-runtime" ]);
-            stopped_providers.zapret = true;
+            if (!module_success(ZAPRET_UC, [ "stop-runtime" ]))
+                return abort_reload(1, true);
         }
         if (plan.needs_zapret2_restart == 1) {
-            module_success(ZAPRET2_UC, [ "stop-runtime" ]);
-            stopped_providers.zapret2 = true;
+            if (!module_success(ZAPRET2_UC, [ "stop-runtime" ]))
+                return abort_reload(1, true);
         }
         if (plan.needs_byedpi_restart == 1) {
-            module_success(BYEDPI_UC, [ "stop-runtime" ]);
-            stopped_providers.byedpi = true;
+            if (!module_success(BYEDPI_UC, [ "stop-runtime" ]))
+                return abort_reload(1, true);
         }
 
         log_message("Rebuilding nftables rules", "info");
@@ -1349,29 +1271,23 @@ function reload(reason) {
     }
 
     if (plan.needs_sing_box_reload == 1) {
-        module_success(DNS_FAILOVER_UC, [ "stop-runtime" ]);
-        module_success(PRIORITY_UC, [ "stop-runtime" ]);
-        stopped_aux = true;
+        if (!module_success(DNS_FAILOVER_UC, [ "stop-runtime" ]) ||
+            !module_success(PRIORITY_UC, [ "stop-runtime" ]))
+            return abort_reload(1, true);
 
-        sing_box_config_path = config_get(CONFIG_NAME + ".settings.config_path", "");
+        let sing_box_config_path = config_get(CONFIG_NAME + ".settings.config_path", "");
         let sing_box_config_hash_before = file_md5(sing_box_config_path);
-        sing_box_config_backup = backup_sing_box_config(sing_box_config_path);
-
         status = module_status(SINGBOX_UC, [ "configure-service" ]);
-        if (status != 0) {
-            let preserved = rollback_reload_preserve_runtime(sing_box_config_path, sing_box_config_backup, false, stopped_aux, stopped_providers);
-            return abort_reload(status, !preserved);
-        }
+        if (status != 0)
+            return abort_reload(status, true);
 
         let sing_box_pid_result = module_capture(STATE_UC, [ "sing-box-service-runtime-pid" ]);
         let sing_box_pid_before = sing_box_pid_result.status == 0 ? trim(sing_box_pid_result.output) : "";
         nft_populate_enabled = plan.needs_nft_rebuild == 1 ? 1 : 0;
         status = singbox_init_config();
         nft_populate_enabled = NFT_POPULATE_ENABLED_DEFAULT;
-        if (status != 0) {
-            let preserved = rollback_reload_preserve_runtime(sing_box_config_path, sing_box_config_backup, false, stopped_aux, stopped_providers);
-            return abort_reload(status, !preserved);
-        }
+        if (status != 0)
+            return abort_reload(status, true);
 
         status = module_status(STATE_UC, [
             "reload-sing-box-runtime",
@@ -1380,10 +1296,8 @@ function reload(reason) {
             file_md5(sing_box_config_path),
             as_string(force_runtime_reload)
         ]);
-        if (status != 0) {
-            let preserved = rollback_reload_preserve_runtime(sing_box_config_path, sing_box_config_backup, true, stopped_aux, stopped_providers);
-            return abort_reload(status, !preserved);
-        }
+        if (status != 0)
+            return abort_reload(status, true);
         status = module_status(STATE_UC, [
             "wait-loghorizon-stable-start",
             RT_TABLE_NAME,
@@ -1392,24 +1306,13 @@ function reload(reason) {
             as_string(SING_BOX_START_STABLE_MIN_AGE),
             as_string(SING_BOX_START_VERIFY_TIMEOUT)
         ]);
-        if (status != 0) {
-            let preserved = rollback_reload_preserve_runtime(sing_box_config_path, sing_box_config_backup, true, stopped_aux, stopped_providers);
-            if (!preserved) {
-                log_message("Reload verification failed after sing-box was reloaded and rollback failed; stopping logIn runtime", "fatal");
-                return abort_reload(status, true);
-            }
-            return abort_reload(status, false);
-        }
-        if (sing_box_config_backup != "") {
-            remove_file(sing_box_config_backup);
-            sing_box_config_backup = "";
-        }
+        if (status != 0)
+            return abort_reload(status, true);
 
         status = module_status(PRIORITY_UC, [ "start-runtime" ]);
         if (status != 0) {
             log_message("Failed to start Priority runtime after sing-box reload", "error");
-            module_success(DNS_FAILOVER_UC, [ "start-runtime" ]);
-            return abort_reload(status, false);
+            return abort_reload(status, true);
         }
         status = module_status(DNS_FAILOVER_UC, [ "start-runtime" ]);
         if (status != 0) {
@@ -1453,18 +1356,20 @@ function reload(reason) {
     if (plan.needs_dnsmasq_configure == 1) {
         status = dnsmasq_configure(true);
         if (status != 0) {
-            log_message("Failed to reconfigure dnsmasq during reload; keeping live runtime", "error");
+            log_message("Failed to reconfigure dnsmasq during reload; rolling back", "error");
             return abort_reload(status, false);
         }
-        module_success(STATE_UC, [ "capture-reload-state", RELOAD_STATE_SNAPSHOT_FILE, as_string(RELOAD_STATE_FORMAT) ]);
+        if (!module_success(STATE_UC, [ "capture-reload-state", RELOAD_STATE_SNAPSHOT_FILE, as_string(RELOAD_STATE_FORMAT) ]))
+            return abort_reload(1, true);
     }
     else if (plan.needs_dnsmasq_restore == 1) {
         status = dnsmasq_restore(true);
         if (status != 0) {
-            log_message("Failed to restore dnsmasq during reload; keeping live runtime", "error");
+            log_message("Failed to restore dnsmasq during reload; rolling back", "error");
             return abort_reload(status, false);
         }
-        module_success(STATE_UC, [ "capture-reload-state", RELOAD_STATE_SNAPSHOT_FILE, as_string(RELOAD_STATE_FORMAT) ]);
+        if (!module_success(STATE_UC, [ "capture-reload-state", RELOAD_STATE_SNAPSHOT_FILE, as_string(RELOAD_STATE_FORMAT) ]))
+            return abort_reload(1, true);
     }
 
     if (plan.needs_cron_refresh == 1) {
@@ -1474,7 +1379,7 @@ function reload(reason) {
     }
 
     if (plan.needs_list_update == 1)
-        module_background(UPDATES_UC, [ "list-update" ]);
+        current_tx.list_update = true;
 
     return finish_reload_status(module_status(STATE_UC, [
         "write-captured-reload-state",
@@ -1485,21 +1390,6 @@ function reload(reason) {
         "1",
         "1"
     ]), reload_config_fingerprint);
-}
-
-function reload_tracked(reason) {
-    if (as_string(getenv("LOGHORIZON_UI_ACTION_TRACKED") || "0") == "1")
-        return reload(reason);
-
-    let job_id = trim(module_output(UI_UC, [ "service-action-begin-if-idle", "reload", "runtime_reload" ]));
-    if (job_id != "")
-        module_success(UI_UC, [ "service-action-update-pid", job_id, owner_pid() ]);
-
-    let status = reload(reason);
-    if (job_id != "")
-        module_success(UI_UC, [ "service-action-finish-after-command", "reload", job_id, as_string(status) ]);
-
-    return status;
 }
 
 // sing-box stores the FakeIP map with store_fakeip, so the addresses handed
@@ -1524,10 +1414,8 @@ function reset_fakeip() {
     remove_file(cache_path);
 
     status = start_impl();
-    if (status != 0) {
-        cleanup_failed_runtime();
+    if (status != 0)
         return status;
-    }
 
     return 0;
 }
@@ -1541,10 +1429,8 @@ function restart() {
         return status;
 
     status = start_impl();
-    if (status != 0) {
-        cleanup_failed_runtime();
+    if (status != 0)
         return status;
-    }
 
     if (module_success(STATE_UC, [
         "loghorizon-stably-running",
@@ -1558,7 +1444,6 @@ function restart() {
     }
 
     log_message("Restart verification failed after logIn was started; stopping logIn runtime", "fatal");
-    cleanup_failed_runtime();
     return 1;
 }
 
@@ -1624,23 +1509,370 @@ function disable_service() {
     return command_status_from_args([ SERVICE_INIT, "disable" ]);
 }
 
+function fail_apply(code) {
+    apply_error = code;
+    log_message("Configuration transaction failed (" + code + ")", "error");
+    return 1;
+}
+
+function restore_config(config) {
+    if (!config || (fs.readfile(CONFIG_FILE) !== config && !snapshot.write_atomic(CONFIG_FILE, config)))
+        return false;
+    uci_core.reload("");
+    mark_internal_config_guard();
+    return true;
+}
+
+function runtime_ready() {
+    return module_success(STATE_UC, [ "loghorizon-running", RT_TABLE_NAME, NFT_TABLE_NAME, NFT_FAKEIP_MARK ]);
+}
+
+function prepare_transaction(action, good) {
+    let path = action == "restore" ? good.path : config_get(CONFIG_NAME + ".settings.config_path", "");
+    let previous = config_get("sing-box.main.conffile", "") || (good ? good.path : path);
+    let live = runtime_ready();
+    if (action == "test" && !live)
+        return "runtime_not_ready";
+    if (live && (!previous || !fs.stat(previous) || !fs.stat(previous).size))
+        return "backup_failed";
+    if (!path)
+        return "invalid_path";
+
+    let files = [
+        path, previous, SING_BOX_UCI_FILE, DHCP_FILE, CRONTAB_FILE,
+        RELOAD_STATE_FILE, SERVICE_TRIGGER_SYNC_FILE, DNS_FAILOVER_STATE_FILE,
+        RUNTIME_CACHE_FORMAT_FILE
+    ];
+    let dirs = [
+        TMP_RULESET_FOLDER, TMP_SUBSCRIPTION_FOLDER, PERSISTENT_SUBSCRIPTION_CACHE_DIR,
+        SUBSCRIPTION_LINKS_DIR, SUBSCRIPTION_METADATA_DIR, OUTBOUND_METADATA_DIR,
+        SECTION_CACHE_DIR, RULE_CONDITION_CACHE_DIR
+    ];
+    if (action == "reset-fakeip")
+        push(files, config_get(CONFIG_NAME + ".settings.cache_path", "") || TMP_SING_BOX_FOLDER + "/cache.db");
+    let full = action == "restart" || action == "start" || action == "main" || action == "reset-fakeip";
+    current_tx = {
+        action, live, full, path, dirty: action == "restart" || action == "reset-fakeip",
+        selectors: live ? capture_selector_state() : {}
+    };
+    return transaction.prepare(current_tx, CONFIG_FILE, files, dirs, action == "restore" ? good.config : null);
+}
+
+function rollback_services(tx) {
+    let plan = tx.plan || {};
+    let sing = tx.full || plan.needs_sing_box_reload;
+    let providers = [];
+    if (tx.full || plan.needs_byedpi_restart)
+        push(providers, BYEDPI_UC);
+    if (tx.full || plan.needs_zapret_restart)
+        push(providers, ZAPRET_UC);
+    if (tx.full || plan.needs_zapret2_restart)
+        push(providers, ZAPRET2_UC);
+
+    let ok = true;
+    if (!tx.live) {
+        let cleanup_status = cleanup_failed_runtime();
+        if (cleanup_status)
+            ok = false;
+    }
+    else {
+        for (let provider in providers)
+            if (!module_success(provider, [ "stop-runtime" ]))
+                ok = false;
+        if (sing) {
+            for (let worker in [ DNS_FAILOVER_UC, PRIORITY_UC ])
+                if (!module_success(worker, [ "stop-runtime" ]))
+                    ok = false;
+        }
+    }
+
+    // Always try every independent recovery stage. Keep the entire snapshot
+    // on any failure, including when a second service fails during recovery.
+    if (!restore_config(fs.readfile(transaction.dir + "/previous")))
+        ok = false;
+    let skip = [];
+    if (!tx.full && !plan.needs_dnsmasq_configure && !plan.needs_dnsmasq_restore)
+        push(skip, DHCP_FILE);
+    if (!tx.full && !plan.needs_cron_refresh)
+        push(skip, CRONTAB_FILE);
+    if (!snapshot.restore_files(transaction.dir, tx, skip))
+        ok = false;
+    if (tx.full || plan.needs_nft_rebuild) {
+        if (tx.live && !module_success(NFT_UC, [ "ensure-tproxy-route-rule", RT_TABLE_NAME, NFT_FAKEIP_MARK ]))
+            ok = false;
+        if (!snapshot.restore_table(transaction.dir))
+            ok = false;
+    }
+
+    if (tx.live && sing) {
+        let pid = sing_box_runtime_pid();
+        if (!module_success(STATE_UC, [ "reload-sing-box-runtime", pid, "reload-failed", "reload-restored", "1" ]) ||
+            !module_success(STATE_UC, [ "wait-loghorizon-stable-start", RT_TABLE_NAME, NFT_TABLE_NAME, NFT_FAKEIP_MARK,
+                as_string(SING_BOX_START_STABLE_MIN_AGE), as_string(SING_BOX_START_VERIFY_TIMEOUT) ])) {
+            log_message("Reload verification failed after sing-box was reloaded and rollback failed; stopping logIn runtime", "fatal");
+            cleanup_failed_runtime();
+            return false;
+        }
+        restore_selector_state(tx.selectors);
+        push(providers, PRIORITY_UC, DNS_FAILOVER_UC);
+    }
+    if (tx.live)
+        for (let provider in providers)
+            if (!module_success(provider, [ "start-runtime" ]))
+                ok = false;
+
+    if ((tx.full || plan.needs_dnsmasq_configure || plan.needs_dnsmasq_restore) &&
+        !command_success_from_args([ DNSMASQ_INIT, "restart" ]))
+        ok = false;
+    if ((tx.full || plan.needs_cron_refresh) && fs.stat(CRONTAB_FILE) &&
+        !command_success_from_args([ "crontab", CRONTAB_FILE ]))
+        ok = false;
+    return ok && (!tx.live || runtime_ready());
+}
+
+function rollback_transaction(tx, result) {
+    remove_file(RELOAD_STATE_SNAPSHOT_FILE);
+    release_start_subscription_update_lock();
+    let ok = true;
+    if (tx.dirty)
+        ok = rollback_services(tx);
+    else if (tx.action == "test")
+        ok = restore_config(fs.readfile(transaction.dir + "/previous"));
+    if (ok && transaction.finish(tx, result))
+        return 0;
+    tx.phase = "recovery";
+    transaction.save(tx);
+    transaction.record(tx, "rollback_failed");
+    return fail_apply("rollback_failed");
+}
+
+function start_timer(tx, guard) {
+    let role = guard ? "guard" : "watch";
+    let args = module_args(LIB_DIR + "/service/safe.uc", [ role, tx.id ]);
+    if (!guard)
+        unshift(args, "setsid");
+    let cmd = command_from_args(args);
+    // Ignore session hangup and close the HTTP/SSH pipes and procd descriptor.
+    if (command_status("(trap '' HUP; exec " + cmd + ") </dev/null >/dev/null 2>&1 1000>&- &") != 0)
+        return false;
+    for (let i = 0; i < 50; i++) {
+        let pid = fs.readfile(transaction.dir + (guard ? "/guard" : "/watcher"));
+        if (pid && match(pid, /^[0-9]+$/) && fs.stat("/proc/" + pid)) {
+            if (guard) {
+                let child = transaction.identity(pid);
+                return child && child.group === tx.owner && child.session === tx.owner;
+            }
+            // The updater and init.d share this lock. Transfer ownership to
+            // the watchdog while the client is disconnected between calls.
+            tx.watcher = pid;
+            return transaction.save(tx) && snapshot.write_atomic(RELOAD_LOCK_DIR + "/pid", pid + "\n");
+        }
+        sleep(40);
+    }
+    return false;
+}
+
+function run_action(action, reason, good) {
+    if (action == "test" && ((!current_tx.watcher && !start_timer(current_tx, false)) ||
+        !start_timer(current_tx, true)))
+        return fail_apply("timer_failed");
+    if (action == "restore" && !restore_config(good.config))
+        return fail_apply("restore_failed");
+    if (action == "start")
+        return start();
+    if (action == "restart")
+        return restart();
+    if (action == "main")
+        return start_main();
+    if (action == "reset-fakeip")
+        return reset_fakeip();
+    return reload(action == "reload" ? reason : action);
+}
+
+function apply_transaction(action, reason, armed) {
+    let arm_only = action == "arm";
+    if (arm_only)
+        action = "test";
+    let good = transaction.known();
+    if ((action == "test" || action == "restore") && !good)
+        return fail_apply("no_known_good");
+    // After reboot tmpfs is empty. Never boot an unconfirmed candidate.
+    if (!armed && good && good.trial) {
+        if (!restore_config(good.config) || !transaction.promote(good.config, good.path))
+            return fail_apply("restore_failed");
+        if (action == "test")
+            return fail_apply("interrupted_trial");
+    }
+    if (armed) {
+        current_tx = armed;
+        if (!transaction.bind_apply(armed))
+            return fail_apply("isolation_failed");
+        armed.path = config_get(CONFIG_NAME + ".settings.config_path", "");
+        if (!snapshot.extend(transaction.dir, armed, armed.path) || !transaction.save(armed)) {
+            rollback_transaction(armed, "failed");
+            return fail_apply("backup_failed");
+        }
+        mark_internal_config_guard();
+    }
+    else {
+        let error = prepare_transaction(action, good);
+        if (error)
+            return fail_apply(error);
+    }
+    if (arm_only) {
+        if (start_timer(current_tx, false) && transaction.arm(current_tx))
+            return 0;
+        rollback_transaction(current_tx, "failed");
+        return fail_apply("timer_failed");
+    }
+
+    let tx = current_tx;
+    let status = 1;
+    try {
+        status = run_action(action, reason, good);
+        if (!status && !runtime_ready())
+            status = fail_apply("runtime_not_ready");
+        let changed = tx.fingerprint && external_config_fingerprint() !== tx.fingerprint;
+        if (!status && changed && action == "test")
+            status = fail_apply("config_changed");
+        if (!status) {
+            let config = fs.readfile(CONFIG_FILE);
+            if (action == "test") {
+                if (fs.stat("/proc/" + tx.watcher) && transaction.pending(tx, config))
+                    return 0;
+            }
+            else if (changed || action == "main") {
+                // A concurrent edit has its own queued reload. Never mark
+                // the later, untested configuration as known good.
+                if (transaction.finish(tx, "applied"))
+                    return 0;
+            }
+            else if (transaction.commit(tx, config, tx.path, "applied")) {
+                if (tx.list_update)
+                    module_background(UPDATES_UC, [ "list-update" ]);
+                return 0;
+            }
+            status = fail_apply("commit_failed");
+        }
+    }
+    catch (e) {
+        status = fail_apply("apply_failed");
+    }
+    if (rollback_transaction(tx, tx.dirty ? "rolled_back" : "failed"))
+        return 1;
+    return status || 1;
+}
+
+function reload_tracked(reason) {
+    if (as_string(getenv("LOGHORIZON_UI_ACTION_TRACKED") || "0") == "1")
+        return apply_transaction("reload", reason);
+
+    let job_id = trim(module_output(UI_UC, [ "service-action-begin-if-idle", "reload", "runtime_reload" ]));
+    if (job_id != "")
+        module_success(UI_UC, [ "service-action-update-pid", job_id, owner_pid() ]);
+
+    let status = apply_transaction("reload", reason);
+    if (job_id != "")
+        module_success(UI_UC, [ "service-action-finish-after-command", "reload", job_id, as_string(status) ]);
+
+    return status;
+}
+
+function resolve_trial(tx, action, id) {
+    if (action == "restore")
+        return rollback_transaction(tx, "restored");
+    if (action == "arm" || (action == "test" && !id))
+        return fail_apply("pending");
+    if (tx.action != "test" || tx.id !== id)
+        return fail_apply("stale_id");
+    if (action == "expire") {
+        if (transaction.remaining(tx) && (tx.phase != "applying" || transaction.owner_alive(tx)))
+            return fail_apply("not_expired");
+        return rollback_transaction(tx, "expired");
+    }
+    if (tx.phase == "armed" && action == "test") {
+        if (!transaction.remaining(tx)) {
+            rollback_transaction(tx, "expired");
+            return fail_apply("expired");
+        }
+        return apply_transaction("test", "", tx);
+    }
+    if (tx.phase != "pending" && !(tx.phase == "armed" && action == "rollback"))
+        return fail_apply("recovery_required");
+    if (action == "rollback")
+        return rollback_transaction(tx, "rolled_back");
+    if (action != "confirm")
+        return fail_apply("pending");
+
+    let config = fs.readfile(CONFIG_FILE);
+    let error = "";
+    if (!config || config !== transaction.version(id))
+        error = "config_changed";
+    else if (!runtime_ready())
+        error = "runtime_not_ready";
+    if (!transaction.remaining(tx))
+        error = "expired";
+    if (!error && transaction.commit(tx, config, tx.path, "confirmed")) {
+        if (tx.list_update)
+            module_background(UPDATES_UC, [ "list-update" ]);
+        return 0;
+    }
+    if (rollback_transaction(tx, error == "expired" ? "expired" : "rolled_back"))
+        return 1;
+    return fail_apply(error || "commit_failed");
+}
+
+function guarded_action(action, arg, safe) {
+    let lock = transaction.lock();
+    if (!lock)
+        return fail_apply("busy");
+    let tx = transaction.active();
+    // A LuCI session first arms a trial, then commits just loghorizon.
+    // The resulting config.change must not race the explicit test command.
+    if (tx && action == "reload" && arg == "on_config_change")
+        return 0;
+    if (tx && action != "stop" && !safe)
+        return fail_apply("pending");
+    let held = tx && tx.watcher && trim(fs.readfile(RELOAD_LOCK_DIR + "/pid") || "") === tx.watcher;
+    let direct_reload = action == "reload" && getenv("LOGHORIZON_UI_ACTION_TRACKED") != "1";
+    if ((safe || direct_reload) && !held && !module_success(STATE_UC, [ "acquire-runtime-dir-lock", RELOAD_LOCK_DIR, owner_pid() ]))
+        return fail_apply("busy");
+
+    let status = 1;
+    if (action == "stop") {
+        if (!tx || !rollback_transaction(tx, "rolled_back"))
+            status = stop();
+    }
+    else if (action == "dns-failover-apply")
+        status = dns_failover_apply(arg);
+    else if (tx)
+        status = resolve_trial(tx, action, arg);
+    else if (action == "reload")
+        status = reload_tracked(arg);
+    else if (safe && action != "arm" && action != "restore" && (action != "test" || arg))
+        status = fail_apply("no_trial");
+    else
+        status = apply_transaction(action, arg);
+    if (safe || held || direct_reload) {
+        let active = transaction.active();
+        if (!active || !active.watcher || active.phase == "recovery")
+            release_reload_lock();
+    }
+    lock.close();
+    return status;
+}
+
 let mode = ARGV[0] || "";
 let status = 1;
 
-if (mode == "main")
-    status = start_main();
-else if (mode == "start")
-    status = start();
-else if (mode == "stop")
-    status = stop();
-else if (mode == "reload")
-    status = reload_tracked(ARGV[1] || "");
-else if (mode == "dns-failover-apply")
-    status = dns_failover_apply(ARGV[1] || "");
+if (mode == "safe") {
+    status = guarded_action(ARGV[1] || "", ARGV[2] || "", true);
+    write_json(transaction.response(status ? (apply_error || "apply_failed") : ""));
+}
 else if (mode == "reset-fakeip")
-    exit(reset_fakeip());
-else if (mode == "restart")
-    status = restart();
+    status = guarded_action(mode, "", false);
+else if (index([ "main", "start", "stop", "restart", "reload", "dns-failover-apply" ], mode) >= 0)
+    status = guarded_action(mode, ARGV[1] || "", false);
 else if (mode == "enable")
     status = enable_service();
 else if (mode == "disable")

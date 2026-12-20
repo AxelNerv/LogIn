@@ -14,6 +14,8 @@ import { renderButton } from '../../../../partials';
 
 type IRenderCheckSectionProps = IDiagnosticsChecksStoreItem & {
   onRun?: () => void;
+  selected?: boolean;
+  onSelect?: (selected: boolean) => void;
   disabled?: boolean;
 };
 
@@ -104,10 +106,27 @@ export function renderCheckSection(props: IRenderCheckSectionProps) {
   runButton.setAttribute('aria-label', `${_('Check')}: ${props.title}`);
   runButton.setAttribute('aria-busy', String(loading));
 
+  const actions: HTMLElement[] = [];
+  if (props.onSelect) {
+    const checkbox = E('input', {
+      type: 'checkbox',
+      class: 'cbi-input-checkbox',
+      checked: props.selected || undefined,
+      disabled: props.disabled || undefined,
+      'aria-label': _('Select %s').replace('%s', props.title),
+    });
+    checkbox.addEventListener('change', () =>
+      props.onSelect?.(checkbox.checked),
+    );
+    actions.push(
+      E('label', { class: 'lgh-check-select' }, [checkbox, _('Select')]),
+    );
+  }
+  actions.push(runButton);
   const children = [
     iconWrap,
     content,
-    E('div', { class: 'lgh_diagnostic_alert__actions' }, [runButton]),
+    E('div', { class: 'lgh_diagnostic_alert__actions' }, actions),
   ];
   if (props.items.length) children.push(renderCheckSummary(props.items));
 

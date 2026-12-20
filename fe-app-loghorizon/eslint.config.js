@@ -10,10 +10,12 @@ export default [
         ignores: ['node_modules', 'watch-upload.js'],
     },
     {
-        files: ['src/**/*.test.js'],
+        files: ['src/**/*.test.js', '*.js'],
         languageOptions: {
             globals: {
                 Buffer: 'readonly',
+                process: 'readonly',
+                console: 'readonly',
                 URL: 'readonly',
             },
         },

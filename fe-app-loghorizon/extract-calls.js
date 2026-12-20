@@ -42,7 +42,7 @@ for (const file of files) {
             sourceType: 'module',
             plugins: file.endsWith('.ts') ? ['typescript'] : [],
         });
-    } catch (e) {
+    } catch (_e) {
         console.warn(`⚠️ Parse error in ${relativePath}, skipping`);
         continue;
     }

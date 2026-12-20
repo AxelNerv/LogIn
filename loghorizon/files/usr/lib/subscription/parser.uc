@@ -2930,7 +2930,8 @@ function write_subscription_source_entry_tsv_result(result) {
 }
 
 function parse_subscription_source_entry(entry) {
-    entry = trim(entry);
+    let raw = as_string(entry);
+    entry = trim(raw);
     if (entry == "")
         return subscription_source_entry_result(false, "", "", "Subscription URL cannot be empty");
 
@@ -2940,7 +2941,14 @@ function parse_subscription_source_entry(entry) {
     if (!(substr(entry, 0, 7) == "http://" || substr(entry, 0, 8) == "https://"))
         return subscription_source_entry_result(false, "", "", "Subscription URL must start with http:// or https://");
 
-    return subscription_source_entry_result(true, entry, "", "");
+    let pinned = require("subscription.pinned").parse(raw);
+    if (pinned === false)
+        return subscription_source_entry_result(false, "", "", "Invalid pinned HTTPS subscription URL or certificate");
+
+    let result = subscription_source_entry_result(true, entry, "", "");
+    if (pinned)
+        result.pinned = pinned;
+    return result;
 }
 
 function parse_subscription_source_entry_tsv(entry) {
@@ -2995,8 +3003,10 @@ else if (mode == "metadata-extract-ui-json")
     ok = metadata_extract_ui_json(ARGV[1], ARGV[2]);
 else if (mode == "metadata-extract-ui-file")
     ok = extract_ui_metadata_file(ARGV[1], ARGV[2], ARGV[3]);
-else if (mode == "parse-source-entry-tsv")
+else if (mode == "parse-source-entry-tsv") {
+    unshift(REQUIRE_SEARCH_PATH, fs.dirname(sourcepath()) + "/../*.uc");
     ok = parse_subscription_source_entry_tsv(ARGV[1]);
+}
 else if (ARGV[0] && ARGV[1])
     ok = normalize_uri_list(ARGV[0], ARGV[1]);
 else {

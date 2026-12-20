@@ -1,3 +1,5 @@
+import { redactLine } from '../../helpers/redact';
+
 const LOG_NOTIFICATION_STORAGE_KEY =
   'loghorizon:shown-log-error-notifications:v1';
 const MAX_STORED_LOG_NOTIFICATIONS = 500;
@@ -70,6 +72,7 @@ export function isErrorLogLine(line: string) {
 export function getLogHorizonLogNotification(
   line: string,
 ): LogHorizonLogNotification | null {
+  line = getLogNotificationKey(line);
   if (isErrorLogLine(line)) {
     return { kind: 'error', line };
   }
@@ -91,7 +94,7 @@ export function getLogHorizonLogNotification(
 }
 
 export function getLogNotificationKey(line: string) {
-  return line.trim();
+  return redactLine(line).trim().slice(0, 1024);
 }
 
 export class LogNotificationDeduper {
@@ -100,7 +103,12 @@ export class LogNotificationDeduper {
 
   constructor(storage: Storage | null = getSessionStorage()) {
     this.storage = storage;
-    this.seenKeys = new Set(readStoredKeys(storage));
+    this.seenKeys = new Set(
+      readStoredKeys(storage)
+        .slice(-MAX_STORED_LOG_NOTIFICATIONS)
+        .map(getLogNotificationKey),
+    );
+    if (this.seenKeys.size) writeStoredKeys(storage, Array.from(this.seenKeys));
   }
 
   shouldNotify(line: string) {
@@ -115,6 +123,8 @@ export class LogNotificationDeduper {
     }
 
     this.seenKeys.add(key);
+    if (this.seenKeys.size > MAX_STORED_LOG_NOTIFICATIONS)
+      this.seenKeys.delete(this.seenKeys.values().next().value!);
     writeStoredKeys(this.storage, Array.from(this.seenKeys));
     return true;
   }

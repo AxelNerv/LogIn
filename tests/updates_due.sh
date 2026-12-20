@@ -92,12 +92,8 @@ assert_eq $'https://raw.githubusercontent.com/itdoginfo/allow-domains/main/Subne
 assert_eq 'https://raw.githubusercontent.com/itdoginfo/allow-domains/main/Subnets/IPv4/roblox.lst' \
   "$(updates_ucode builtin-subnet-urls roblox)" \
   "Roblox available subnet family"
-assert_eq 7 \
-  "$(grep -c 'log_message("Failed to download .*"error");' "$UPDATES_UC")" \
-  "terminal list download errors"
-if grep 'log_message("Failed to download .*"warn");' "$UPDATES_UC" >/dev/null 2>&1; then
-  fail "terminal list download failures must not remain warnings"
-fi
+# tests/list_refresh.sh verifies the terminal error and each retry in the
+# captured logger output for the shared list downloader.
 assert_eq "0 */2 * * * /usr/bin/loghorizon subscription_update_if_due # subscription" \
   "$(updates_ucode subscription-update-cron-job 7200 /usr/bin/loghorizon '# subscription')" \
   "subscription update cron job"
@@ -168,6 +164,11 @@ assert_eq $'list\t*/30 * * * * /usr/bin/loghorizon list_update_if_due # list\nsu
 
 grep -Fq 'fs.writefile(tmp, as_string(text)) == null' "$UPDATES_UC" ||
   fail "empty crontab writes must not be treated as fs.writefile failure"
+
+printf '%s\n' '{"settings":{"update_interval":"30m"},"section":[{"action":"dns","community_lists":["youtube"]}]}' >"$WORK_DIR/dns-only.json"
+assert_eq $'list\t*/30 * * * * /usr/bin/loghorizon list_update_if_due # list' \
+  "$(updates_ucode cron-refresh-plan-fixture "$WORK_DIR/dns-only.json" /usr/bin/loghorizon '# list' '# subscription' '# component')" \
+  "DNS-only built-in refresh"
 
 cat >"$WORK_DIR/cron-plan-list-disabled.json" <<'JSON'
 {

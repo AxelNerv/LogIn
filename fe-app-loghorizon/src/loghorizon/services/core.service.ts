@@ -50,7 +50,7 @@ function showLogNotification(notification: LogHorizonLogNotification) {
 
   ui.addNotification(
     _('logIn Error'),
-    E('div', {}, notification.line),
+    E('div', {}, document.createTextNode(notification.line)),
     'error',
     'lgh-log-error-notification',
   );

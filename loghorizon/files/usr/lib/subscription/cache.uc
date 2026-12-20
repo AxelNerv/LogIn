@@ -495,7 +495,15 @@ function read_text(path) {
 }
 
 function write_text(path, value) {
-    return fs.writefile(as_string(path), as_string(value)) != null;
+    let tmp = sprintf("%s.%d.%d.tmp", path, clock()[0], clock()[1]);
+    let file = fs.open(tmp, "wx", 0600);
+    if (!file)
+        return false;
+    let ok = file.write(value) == length(value);
+    if (file.close() && ok && fs.rename(tmp, path))
+        return true;
+    fs.unlink(tmp);
+    return false;
 }
 
 function copy_file(source, target) {
@@ -669,18 +677,7 @@ function write_text_if_changed(path, value) {
         return true;
     }
 
-    let tmp_path = sprintf("%s.%d.%d.tmp", path, clock()[0], clock()[1]);
-    if (!write_file(tmp_path, value)) {
-        unlink_path(tmp_path);
-        return false;
-    }
-    if (!fs.rename(tmp_path, path)) {
-        unlink_path(tmp_path);
-        return false;
-    }
-
-    chmod_path(path, "600");
-    return true;
+    return write_text(path, value);
 }
 
 function copy_file_if_changed(source, target) {
@@ -1508,8 +1505,56 @@ function own_rule_lists_tunnel_address(section_name_value) {
     return SB_SERVICE_MIXED_INBOUND_ADDRESS + ":" + SB_SERVICE_MIXED_INBOUND_PORT;
 }
 
-function download_subscription(url, filepath, http_proxy_address, headers_filepath, effective_user_agent, effective_hwid) {
-    let retries = 3;
+// mkstemp() returns an already unlinked 0600 file. Keep its descriptor
+// open for curl only, including when a request fails or the worker exits.
+function curl_file(file, data) {
+    if (!file || file.write(data) != length(data) || !file.seek(0))
+        return null;
+    return "/proc/" + fs.readlink("/proc/self") + "/fd/" + file.fileno();
+}
+
+function run_subscription_curl(args, source, empty_ca_dir) {
+    let pin = source.pinned;
+    let url = pin ? pin.url : source.url;
+    if (index(url, "\x00") >= 0 || match(url, /[\r\n]/))
+        return 1;
+
+    let config = fs.mkstemp();
+    let cert = pin ? fs.mkstemp() : null;
+    let status = 1;
+    let created = false;
+    try {
+        let quoted = replace(replace(url, /\\/g, "\\\\"), /"/g, "\\\"");
+        let config_path = curl_file(config, 'url = "' + quoted + '"\n');
+        let cert_path = pin ? curl_file(cert, pin.pem) : null;
+        if (pin && cert_path) {
+            // Do not supplement the supplied leaf with a compiled-in CA directory.
+            created = fs.mkdir(empty_ca_dir, 0700);
+            push(args, "--cacert", cert_path, "--capath", empty_ca_dir);
+        }
+        if (config_path && (!pin || created)) {
+            push(args, "--config", config_path);
+            status = int(system("umask 077; exec " + command_from_args(args) + " >/dev/null 2>&1"));
+            if (status > 255)
+                status = int(status / 256);
+        }
+    }
+    catch (e) {
+        status = 1;
+    }
+    if (cert)
+        cert.close();
+    if (config)
+        config.close();
+    if (created)
+        fs.rmdir(empty_ca_dir);
+    return status;
+}
+
+function download_subscription(source, filepath, http_proxy_address, headers_filepath, effective_user_agent, effective_hwid) {
+    if (!source.valid || http_proxy_address == null)
+        return 1;
+    let retries = source.pinned ? 1 : 3;
     let wait_seconds = 2;
     let timeout = 15;
     let stamp = clock();
@@ -1523,15 +1568,18 @@ function download_subscription(url, filepath, http_proxy_address, headers_filepa
 
     for (let attempt = 1; attempt <= retries; attempt++) {
         unlink_path(headers_tmpfile);
-        let args = [
-            "curl", "-fL", "-sS",
+        let args = source.pinned
+            ? [ "curl", "-q", "-fs", "--proto", "=https", "--max-redirs", "0",
+                "--proxy", http_proxy_address != "" ? "http://" + http_proxy_address : "", "--noproxy", "" ]
+            : [ "curl", "-fL", "-sS" ];
+        args = command_args_with(args, [
             "--connect-timeout", timeout,
             "--max-time", "20",
             "--speed-time", timeout,
             "--speed-limit", "1"
-        ];
+        ]);
 
-        if (http_proxy_address != "") {
+        if (!source.pinned && http_proxy_address != "") {
             push(args, "-x");
             push(args, "http://" + http_proxy_address);
         }
@@ -1554,10 +1602,10 @@ function download_subscription(url, filepath, http_proxy_address, headers_filepa
             push(args, "-H");
             push(args, header);
         }
-        push(args, url);
-
-        let status = command_status_from_args(args);
-        if (status == 0 && file_nonempty(tmpfile)) {
+        let status = run_subscription_curl(args, source, tmpfile + ".ca");
+        let http_status = source.pinned || status == 22 ? last_http_status(headers_tmpfile) : 0;
+        if (status == 0 && file_nonempty(tmpfile) &&
+            (!source.pinned || (http_status >= 200 && http_status < 300))) {
             move_file(tmpfile, filepath);
             if (headers_filepath != "") {
                 if (file_nonempty(headers_tmpfile))
@@ -1572,7 +1620,6 @@ function download_subscription(url, filepath, http_proxy_address, headers_filepa
             return 0;
         }
 
-        let http_status = last_http_status(headers_tmpfile);
         let failure_status = status == 22 && (http_status >= 500 || http_status == 429) ? http_status : status;
         unlink_path(tmpfile);
         unlink_path(headers_tmpfile);
@@ -1626,14 +1673,18 @@ function subscription_config_is_current(section_name_value, subscription_url, su
 
 function get_subscription_download_proxy_address(section_name_value, sections, parsed, phase) {
     let download_section = as_string(object_or_empty(parsed).download_section);
-    if (download_section == "" || download_section == as_string(section_name_value))
+    if (download_section == "")
         return "";
+    if (download_section == as_string(section_name_value))
+        return parsed.pinned ? null : "";
 
     let port = connections.subscription_download_target_port(sections, download_section, int(SB_SERVICE_MIXED_INBOUND_PORT));
     if (port <= 0)
-        return "";
+        return parsed.pinned ? null : "";
 
     if (!sing_box_service_running()) {
+        if (parsed.pinned)
+            return null;
         if (phase == "startup")
             log_message("Subscription source for rule '" + section_name_value + "' is configured to download via rule '" + download_section + "', but sing-box is not running yet; downloading it directly during startup", "warn");
         else
@@ -1646,7 +1697,12 @@ function get_subscription_download_proxy_address(section_name_value, sections, p
     return address;
 }
 
-function download_subscription_into_cache(section_name_value, subscription_url, subscription_json_path, subscription_url_cache_path, service_proxy_address_value, subscription_user_agent, subscription_hwid, source_index, cache_section, metadata_output_path, sections) {
+function download_subscription_into_cache(section_name_value, source, subscription_json_path, subscription_url_cache_path, service_proxy_address_value, source_index, cache_section, metadata_output_path, sections) {
+    if (!source.valid)
+        return 1;
+    let subscription_url = source.url;
+    let subscription_user_agent = source.user_agent;
+    let subscription_hwid = source.hwid || "";
     ensure_dir(TMP_SUBSCRIPTION_FOLDER);
     let subscription_user_agent_cache_path = source_user_agent_path(TMP_SUBSCRIPTION_FOLDER, cache_section);
     let subscription_hwid_cache_path = source_hwid_path(TMP_SUBSCRIPTION_FOLDER, cache_section);
@@ -1660,7 +1716,10 @@ function download_subscription_into_cache(section_name_value, subscription_url, 
 
     let attempt_index = 0;
     let source_failure = "";
-    for (let effective_user_agent in user_agent_candidates(subscription_user_agent, cached_user_agent, default_user_agent)) {
+    let profiles = source.pinned
+        ? [ subscription_user_agent || default_user_agent ]
+        : user_agent_candidates(subscription_user_agent, cached_user_agent, default_user_agent);
+    for (let effective_user_agent in profiles) {
         attempt_index++;
         unlink_path(raw_tmpfile);
         unlink_path(headers_tmpfile);
@@ -1668,14 +1727,14 @@ function download_subscription_into_cache(section_name_value, subscription_url, 
         unlink_path(metadata_tmpfile);
 
         let effective_hwid = get_subscription_hwid(subscription_hwid);
-        let download_status = download_subscription(subscription_url, raw_tmpfile, service_proxy_address_value, headers_tmpfile, effective_user_agent, effective_hwid);
-        if (download_status != 0 && service_proxy_address_value == "" && subscription_failure_is_network(download_status)) {
+        let download_status = download_subscription(source, raw_tmpfile, service_proxy_address_value, headers_tmpfile, effective_user_agent, effective_hwid);
+        if (!source.pinned && download_status != 0 && service_proxy_address_value == "" && subscription_failure_is_network(download_status)) {
             let fallback_address = own_rule_lists_tunnel_address(section_name_value);
             if (fallback_address != "") {
                 log_message("Direct subscription download for rule '" + section_name_value + "' failed (" + download_failure_reason(download_status) + "); retrying through the lists tunnel of the same rule", "warn");
                 unlink_path(raw_tmpfile);
                 unlink_path(headers_tmpfile);
-                download_status = download_subscription(subscription_url, raw_tmpfile, fallback_address, headers_tmpfile, effective_user_agent, effective_hwid);
+                download_status = download_subscription(source, raw_tmpfile, fallback_address, headers_tmpfile, effective_user_agent, effective_hwid);
                 if (download_status == 0)
                     service_proxy_address_value = fallback_address;
             }
@@ -1684,6 +1743,8 @@ function download_subscription_into_cache(section_name_value, subscription_url, 
             if (metadata_output_path != "")
                 unlink_path(metadata_output_path);
             source_failure = download_failure_reason(download_status);
+            if (source.pinned && source_failure == "")
+                source_failure = "pinned HTTPS request failed";
             if (source_failure != "") {
                 log_message("Subscription download failed for rule '" + section_name_value + "': " + source_failure + "; compatibility retries skipped", "warn");
                 break;
@@ -1704,6 +1765,10 @@ function download_subscription_into_cache(section_name_value, subscription_url, 
         if (!parser.normalize_content_validated(raw_tmpfile, normalized_tmpfile)) {
             if (metadata_output_path != "")
                 unlink_path(metadata_output_path);
+            if (source.pinned) {
+                source_failure = "invalid subscription body";
+                break;
+            }
             if (subscription_user_agent != "")
                 log_message("Downloaded subscription for rule '" + section_name_value + "' is invalid with the configured request profile", "error");
             else
@@ -1868,12 +1933,10 @@ function update_subscription_source(section_name_value, index_value, entry, phas
     let proxy = get_subscription_download_proxy_address(section_name_value, sections, parsed, phase || "runtime");
     return download_subscription_into_cache(
         section_name_value,
-        parsed.url,
+        parsed,
         source_json_path(TMP_SUBSCRIPTION_FOLDER, source_section),
         source_url_path(TMP_SUBSCRIPTION_FOLDER, source_section),
         proxy,
-        parsed.user_agent,
-        parsed.hwid,
         index,
         source_section,
         as_string(metadata_output_path),
@@ -2184,12 +2247,10 @@ function ensure_subscription_source_for_prepare(state, section, source_index, en
     let proxy = get_subscription_download_proxy_address(section_name_value, state.sections, parsed, state.phase);
     let update_result = download_subscription_into_cache(
         section_name_value,
-        parsed.url,
+        parsed,
         source_json_path(TMP_SUBSCRIPTION_FOLDER, source_section),
         source_url_path(TMP_SUBSCRIPTION_FOLDER, source_section),
         proxy,
-        parsed.user_agent,
-        parsed.hwid,
         source_index,
         source_section,
         metadata_output_path,
@@ -2516,13 +2577,15 @@ function deferred_subscription_bootstrap_retry_worker(remaining_sections) {
 let mode = ARGV[0] || "";
 
 if (mode == "download-check-fixture") {
-    print(download_subscription(ARGV[1], ARGV[2], "", ARGV[3] || "", "test-agent", "test-hwid"), "\n");
+    let source = subscription_parser().parse_subscription_source_entry(ARGV[1]);
+    print(download_subscription(source, ARGV[2], "", ARGV[3] || "", "test-agent", "test-hwid"), "\n");
     exit(0);
 }
 
 if (mode == "download-source-check-fixture") {
     let section = { ".name": "test", ".type": "section", action: "connection", subscription_urls: [ ARGV[1] ] };
-    print(download_subscription_into_cache("test", ARGV[1], ARGV[2], ARGV[2] + ".url", "", "", "", 1, "test-subscription-1", "", [ section ]), "\n");
+    let source = subscription_source_profile(section, ARGV[1]);
+    print(download_subscription_into_cache("test", source, ARGV[2], ARGV[2] + ".url", "", 1, "test-subscription-1", "", [ section ]), "\n");
     exit(0);
 }
 

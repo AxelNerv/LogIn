@@ -8,9 +8,8 @@ export function copyToClipboard(text: string) {
   try {
     document.execCommand('copy');
     showToast(_('Copied'), 'success');
-  } catch (_err) {
+  } catch {
     showToast(_('Failed to copy!'), 'error');
-    console.error('copyToClipboard - e', _err);
   }
   document.body.removeChild(textarea);
 }

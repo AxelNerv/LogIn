@@ -1,66 +1,94 @@
 import { downloadAsTxt } from '../../helpers/downloadAsTxt';
+import { redactLine } from '../../helpers/redact';
 
 type LogLevel = 'debug' | 'info' | 'warn' | 'error';
+const sources = new Set([
+  '[DASHBOARD]',
+  '[DIAGNOSTIC]',
+  '[MONITORING]',
+  '[UPDATES]',
+  '[SHELL]',
+  '[SOCKET]',
+  '[RUNTIME_UI_STATE]',
+  '[SYSTEM_INFO]',
+  '[SERVICES_INFO]',
+  '[LogHorizonLogWatcher]',
+  '[TAB]',
+]);
 
 class Logger {
-  private logs: string[] = [];
-  private readonly levels: LogLevel[] = ['debug', 'info', 'warn', 'error'];
+  private logs: {
+    time: string;
+    level: LogLevel;
+    source: string;
+    message: string;
+  }[] = [];
 
-  private format(level: LogLevel, ...args: unknown[]): string {
-    return `[${level.toUpperCase()}] ${args.join(' ')}`;
+  private push(
+    level: LogLevel,
+    source: unknown,
+    action?: unknown,
+    detail?: unknown,
+  ): void {
+    // Never stringify responses, event targets, stack traces or arbitrary errors.
+    const time = new Date().toISOString();
+    const area =
+      typeof source === 'string' && sources.has(source) ? source : '[UI]';
+    const operation = typeof action === 'string' ? redactLine(action) : '';
+    const kind =
+      detail instanceof TypeError
+        ? 'TypeError'
+        : detail instanceof SyntaxError
+          ? 'SyntaxError'
+          : detail instanceof Error
+            ? 'Error'
+            : '';
+    const message = [
+      time,
+      '[' + level.toUpperCase() + ']',
+      area,
+      operation,
+      kind,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .slice(0, 1024);
+    this.logs.push({ time, level, source: area, message });
+    if (this.logs.length > 500) this.logs.shift();
+    console[level === 'debug' ? 'log' : level](message);
   }
 
-  private push(level: LogLevel, ...args: unknown[]): void {
-    if (!this.levels.includes(level)) level = 'info';
-    const message = this.format(level, ...args);
-    this.logs.push(message);
-
-    switch (level) {
-      case 'error':
-        console.error(message);
-        break;
-      case 'warn':
-        console.warn(message);
-        break;
-      case 'info':
-        console.info(message);
-        break;
-      default:
-        console.log(message);
-    }
+  debug(source: unknown, action?: unknown, detail?: unknown) {
+    this.push('debug', source, action, detail);
+  }
+  info(source: unknown, action?: unknown, detail?: unknown) {
+    this.push('info', source, action, detail);
+  }
+  warn(source: unknown, action?: unknown, detail?: unknown) {
+    this.push('warn', source, action, detail);
+  }
+  error(source: unknown, action?: unknown, detail?: unknown) {
+    this.push('error', source, action, detail);
   }
 
-  debug(...args: unknown[]): void {
-    this.push('debug', ...args);
-  }
-
-  info(...args: unknown[]): void {
-    this.push('info', ...args);
-  }
-
-  warn(...args: unknown[]): void {
-    this.push('warn', ...args);
-  }
-
-  error(...args: unknown[]): void {
-    this.push('error', ...args);
-  }
-
-  clear(): void {
+  clear() {
     this.logs = [];
   }
 
-  getLogs(): string {
-    return this.logs.join('\n');
+  getLogs() {
+    return this.logs.map((entry) => entry.message).join('\n');
   }
 
-  download(filename = 'logs.txt'): void {
-    if (typeof document === 'undefined') {
-      console.warn('Logger.download() доступен только в браузере');
-      return;
-    }
-    downloadAsTxt(this.getLogs(), filename);
+  supportEvents() {
+    return this.logs
+      .filter(({ level }) => level === 'warn' || level === 'error')
+      .slice(-50)
+      .map(({ time, level, source }) => ({ time, level, source }));
+  }
+
+  download(filename = 'logs.txt') {
+    if (typeof document !== 'undefined')
+      downloadAsTxt(this.getLogs(), filename);
   }
 }
-
 export const logger = new Logger();

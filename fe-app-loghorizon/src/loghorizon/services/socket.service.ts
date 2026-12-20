@@ -2,7 +2,7 @@ import { logger } from './logger.service';
 
 // eslint-disable-next-line
 type Listener = (data: any) => void;
-type ErrorListener = (error: Event | string) => void;
+type ErrorListener = (error: string) => void;
 
 class SocketManager {
   private static instance: SocketManager;
@@ -21,23 +21,7 @@ class SocketManager {
   }
 
   resetAll(): void {
-    for (const [url, ws] of this.sockets.entries()) {
-      try {
-        if (
-          ws.readyState === WebSocket.OPEN ||
-          ws.readyState === WebSocket.CONNECTING
-        ) {
-          ws.close();
-        }
-      } catch (err) {
-        logger.error(
-          '[SOCKET]',
-          `resetAll: failed to close socket ${url}`,
-          err,
-        );
-      }
-    }
-
+    this.disconnectAll();
     this.sockets.clear();
     this.listeners.clear();
     this.errorListeners.clear();
@@ -53,12 +37,8 @@ class SocketManager {
     try {
       ws = new WebSocket(url);
     } catch (err) {
-      logger.error(
-        '[SOCKET]',
-        `failed to construct WebSocket for ${url}:`,
-        err,
-      );
-      this.triggerError(url, err instanceof Event ? err : String(err));
+      logger.error('[SOCKET]', 'WebSocket construction failed', err);
+      this.triggerError(url, 'Connection failed');
       return;
     }
 
@@ -70,7 +50,7 @@ class SocketManager {
     ws.addEventListener('open', () => {
       if (this.sockets.get(url) !== ws) return;
       this.connected.set(url, true);
-      logger.info('[SOCKET]', 'Connected to', url);
+      logger.info('[SOCKET]', 'Connected');
     });
 
     ws.addEventListener('message', (event) => {
@@ -81,7 +61,7 @@ class SocketManager {
           try {
             handler(event.data);
           } catch (err) {
-            logger.error('[SOCKET]', `Handler error for ${url}:`, err);
+            logger.error('[SOCKET]', 'Message handler failed', err);
           }
         }
       }
@@ -91,14 +71,14 @@ class SocketManager {
       if (this.sockets.get(url) !== ws) return;
       this.sockets.delete(url);
       this.connected.set(url, false);
-      logger.warn('[SOCKET]', `Disconnected: ${url}`);
+      logger.warn('[SOCKET]', 'Disconnected');
       this.triggerError(url, 'Connection closed');
     });
 
-    ws.addEventListener('error', (err) => {
+    ws.addEventListener('error', () => {
       if (this.sockets.get(url) !== ws) return;
-      logger.error('[SOCKET]', `Socket error for ${url}:`, err);
-      this.triggerError(url, err);
+      logger.error('[SOCKET]', 'Connection error');
+      this.triggerError(url, 'Connection failed');
     });
   }
 
@@ -110,14 +90,9 @@ class SocketManager {
       this.errorListeners.get(url)?.add(onError);
     }
 
-    if (!this.sockets.has(url)) {
-      this.connect(url);
-    }
-
-    if (!this.listeners.has(url)) {
-      this.listeners.set(url, new Set());
-    }
+    if (!this.listeners.has(url)) this.listeners.set(url, new Set());
     this.listeners.get(url)?.add(listener);
+    this.connect(url);
   }
 
   unsubscribe(url: string, listener: Listener, onError?: ErrorListener): void {
@@ -133,19 +108,21 @@ class SocketManager {
     if (ws && this.connected.get(url)) {
       ws.send(typeof data === 'string' ? data : JSON.stringify(data));
     } else {
-      logger.warn('[SOCKET]', `Cannot send: not connected to ${url}`);
+      logger.warn('[SOCKET]', 'Cannot send: not connected');
       this.triggerError(url, 'Not connected');
     }
   }
 
   disconnect(url: string): void {
     const ws = this.sockets.get(url);
-    if (ws) {
-      ws.close();
-      this.sockets.delete(url);
-      this.listeners.delete(url);
-      this.errorListeners.delete(url);
-      this.connected.delete(url);
+    this.sockets.delete(url);
+    this.listeners.delete(url);
+    this.errorListeners.delete(url);
+    this.connected.delete(url);
+    try {
+      ws?.close();
+    } catch (error) {
+      logger.error('[SOCKET]', 'Close failed', error);
     }
   }
 
@@ -155,14 +132,14 @@ class SocketManager {
     }
   }
 
-  private triggerError(url: string, err: Event | string): void {
+  private triggerError(url: string, err: string): void {
     const handlers = this.errorListeners.get(url);
     if (handlers) {
       for (const cb of handlers) {
         try {
           cb(err);
         } catch (e) {
-          logger.error('[SOCKET]', `Error handler threw for ${url}:`, e);
+          logger.error('[SOCKET]', 'Error handler failed', e);
         }
       }
     }

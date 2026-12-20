@@ -121,6 +121,7 @@ export function renderModal(
 
   const refreshText = async (force = false) => {
     if (
+      document.hidden ||
       !options?.getText ||
       (!force && !autoRefreshEnabled) ||
       refreshInFlight
@@ -151,8 +152,8 @@ export function renderModal(
       const normalizedText = nextText ?? '';
       rawText = normalizedText;
       updateText(getDisplayText(normalizedText));
-    } catch (error) {
-      console.warn('[renderModal] failed to refresh modal content', error);
+    } catch {
+      console.warn('[renderModal] failed to refresh modal content');
     } finally {
       refreshInFlight = false;
 
@@ -197,6 +198,7 @@ export function renderModal(
 
   const startRefreshTimer = () => {
     if (
+      document.hidden ||
       !options?.getText ||
       !autoRefreshEnabled ||
       timer ||

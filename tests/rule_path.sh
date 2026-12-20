@@ -244,4 +244,7 @@ grep -Fq '"actual_outbound": "wanted-out"' <<<"$output" ||
 grep -Fq '"server": "fakeip-server"' <<<"$output" ||
   fail "logical source-dns-in rule hid ordinary client DNS rule"
 
+node "$ROOT_DIR/tests/rule_path_flow.cjs"
+node "$ROOT_DIR/tests/rule_path_ui.cjs"
+
 printf 'Rule path tests passed\n'

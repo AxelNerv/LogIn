@@ -362,3 +362,42 @@ describe('renderRunAction', () => {
     expect(buttons(toolbar)[1].disabled).toBe(true);
   });
 });
+it('offers a separate native selection and a batch button that respects cancellation', () => {
+  const select = vi.fn();
+  const card = asTestElement(
+    renderCheckSection(checkProps({ selected: true, onSelect: select })),
+  );
+  const input = tree(card).find((node) => node.tagName === 'input')!;
+  expect(input.getAttribute('type')).toBe('checkbox');
+  expect(input.getAttribute('aria-label')).toContain('DNS');
+  input.dispatchEvent(new Event('change'));
+  expect(select).toHaveBeenCalledOnce();
+
+  const runSelected = vi.fn();
+  const exportReport = vi.fn();
+  const params = {
+    loading: false,
+    click: vi.fn(),
+    runSelected,
+    selectedCount: 2,
+    exportReport,
+  };
+  const [all, batch, download] = buttons(
+    asTestElement(renderRunAction(params)),
+  );
+  expect(batch.textContent).toContain('2');
+  batch.click();
+  download.click();
+  expect(params.click).not.toHaveBeenCalled();
+  expect(runSelected).toHaveBeenCalledOnce();
+  expect(exportReport).toHaveBeenCalledOnce();
+  expect(all.disabled).toBe(false);
+  expect(
+    buttons(asTestElement(renderRunAction({ ...params, selectedCount: 0 })))[1]
+      .disabled,
+  ).toBe(true);
+  expect(
+    buttons(asTestElement(renderRunAction({ ...params, running: true })))[1]
+      .disabled,
+  ).toBe(true);
+});

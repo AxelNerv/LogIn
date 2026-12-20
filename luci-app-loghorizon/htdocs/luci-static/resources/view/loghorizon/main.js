@@ -917,57 +917,78 @@ function downloadAsTxt(text, filename) {
   URL.revokeObjectURL(link.href);
 }
 
+// src/helpers/redact.ts
+function redactLine(value) {
+  return String(value ?? "").replace(/[\p{Cc}\u2028\u2029]/gu, " ").replace(
+    /\b[a-z][\w+.-]{0,30}(?::\\?\/\\?\/|%3a%2f%2f)\S+|\/\/\S+|\?[\w%.-]+=\S+/gi,
+    "[URL]"
+  ).replace(/(^|[\s"'(=])\/\S+/g, "$1[PATH]").replace(/\b(?:bearer|basic)\s+\S+/gi, "MASKED").replace(
+    /(\b[\w.-]{0,64}(?:token|secret|password|passwd|authorization|cookie|api[_-]?key|private[_-]?key|auth[_-]?key|uuid|proxy_string|subscription_url)[\w.-]*["']?\s*(?:[:=]\s*|\s+)).*/i,
+    "$1MASKED"
+  );
+}
+function recentLogLines(raw, count = 500) {
+  return raw.split("\n").filter(Boolean).slice(-count).map((line) => redactLine(line.slice(0, 2048)).slice(0, 1024));
+}
+
 // src/loghorizon/services/logger.service.ts
+var sources = /* @__PURE__ */ new Set([
+  "[DASHBOARD]",
+  "[DIAGNOSTIC]",
+  "[MONITORING]",
+  "[UPDATES]",
+  "[SHELL]",
+  "[SOCKET]",
+  "[RUNTIME_UI_STATE]",
+  "[SYSTEM_INFO]",
+  "[SERVICES_INFO]",
+  "[LogHorizonLogWatcher]",
+  "[TAB]"
+]);
 var Logger = class {
   constructor() {
     this.logs = [];
-    this.levels = ["debug", "info", "warn", "error"];
   }
-  format(level, ...args) {
-    return `[${level.toUpperCase()}] ${args.join(" ")}`;
+  push(level, source, action, detail) {
+    const time = (/* @__PURE__ */ new Date()).toISOString();
+    const area = typeof source === "string" && sources.has(source) ? source : "[UI]";
+    const operation = typeof action === "string" ? redactLine(action) : "";
+    const kind = detail instanceof TypeError ? "TypeError" : detail instanceof SyntaxError ? "SyntaxError" : detail instanceof Error ? "Error" : "";
+    const message = [
+      time,
+      "[" + level.toUpperCase() + "]",
+      area,
+      operation,
+      kind
+    ].filter(Boolean).join(" ").slice(0, 1024);
+    this.logs.push({ time, level, source: area, message });
+    if (this.logs.length > 500) this.logs.shift();
+    console[level === "debug" ? "log" : level](message);
   }
-  push(level, ...args) {
-    if (!this.levels.includes(level)) level = "info";
-    const message = this.format(level, ...args);
-    this.logs.push(message);
-    switch (level) {
-      case "error":
-        console.error(message);
-        break;
-      case "warn":
-        console.warn(message);
-        break;
-      case "info":
-        console.info(message);
-        break;
-      default:
-        console.log(message);
-    }
+  debug(source, action, detail) {
+    this.push("debug", source, action, detail);
   }
-  debug(...args) {
-    this.push("debug", ...args);
+  info(source, action, detail) {
+    this.push("info", source, action, detail);
   }
-  info(...args) {
-    this.push("info", ...args);
+  warn(source, action, detail) {
+    this.push("warn", source, action, detail);
   }
-  warn(...args) {
-    this.push("warn", ...args);
-  }
-  error(...args) {
-    this.push("error", ...args);
+  error(source, action, detail) {
+    this.push("error", source, action, detail);
   }
   clear() {
     this.logs = [];
   }
   getLogs() {
-    return this.logs.join("\n");
+    return this.logs.map((entry) => entry.message).join("\n");
+  }
+  supportEvents() {
+    return this.logs.filter(({ level }) => level === "warn" || level === "error").slice(-50).map(({ time, level, source }) => ({ time, level, source }));
   }
   download(filename = "logs.txt") {
-    if (typeof document === "undefined") {
-      console.warn("Logger.download() \u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u0442\u043E\u043B\u044C\u043A\u043E \u0432 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435");
-      return;
-    }
-    downloadAsTxt(this.getLogs(), filename);
+    if (typeof document !== "undefined")
+      downloadAsTxt(this.getLogs(), filename);
   }
 };
 var logger = new Logger();
@@ -987,6 +1008,63 @@ async function withTimeout(promise, timeoutMs, operationName, timeoutMessage = _
     logger.info("[SHELL]", `[${operationName}] took ${elapsed.toFixed(2)} ms`);
   }
 }
+
+// src/loghorizon/types.ts
+var logIn;
+((logIn2) => {
+  let AvailableMethods;
+  ((AvailableMethods2) => {
+    AvailableMethods2["CHECK_DNS_AVAILABLE"] = "check_dns_available";
+    AvailableMethods2["CHECK_CONNECTIVITY_PATH"] = "check_connectivity_path";
+    AvailableMethods2["CHECK_FAKEIP"] = "check_fakeip";
+    AvailableMethods2["CHECK_NFT_RULES"] = "check_nft_rules";
+    AvailableMethods2["CHECK_ZAPRET_RUNTIME"] = "check_zapret_runtime";
+    AvailableMethods2["CHECK_ZAPRET2_RUNTIME"] = "check_zapret2_runtime";
+    AvailableMethods2["CHECK_BYEDPI_RUNTIME"] = "check_byedpi_runtime";
+    AvailableMethods2["CHECK_INBOUNDS_CONFIG"] = "check_inbounds_config";
+    AvailableMethods2["GET_STATUS"] = "get_status";
+    AvailableMethods2["GET_OUTBOUND_METADATA"] = "get_outbound_metadata";
+    AvailableMethods2["GET_SUBSCRIPTION_METADATA"] = "get_subscription_metadata";
+    AvailableMethods2["CHECK_SING_BOX"] = "check_sing_box";
+    AvailableMethods2["CHECK_INBOUNDS"] = "check_inbounds";
+    AvailableMethods2["GET_SING_BOX_STATUS"] = "get_sing_box_status";
+    AvailableMethods2["GET_ZAPRET_STATUS"] = "get_zapret_status";
+    AvailableMethods2["GET_ZAPRET2_STATUS"] = "get_zapret2_status";
+    AvailableMethods2["GET_BYEDPI_STATUS"] = "get_byedpi_status";
+    AvailableMethods2["CLASH_API"] = "clash_api";
+    AvailableMethods2["ENABLE"] = "enable";
+    AvailableMethods2["DISABLE"] = "disable";
+    AvailableMethods2["GLOBAL_CHECK"] = "global_check";
+    AvailableMethods2["SHOW_SING_BOX_CONFIG"] = "show_sing_box_config";
+    AvailableMethods2["CHECK_LOGS"] = "check_logs";
+    AvailableMethods2["CHECK_SING_BOX_LOGS"] = "check_sing_box_logs";
+    AvailableMethods2["GET_SYSTEM_INFO"] = "get_system_info";
+    AvailableMethods2["GET_SERVER_CAPABILITIES"] = "get_server_capabilities";
+    AvailableMethods2["GET_UI_CAPABILITIES"] = "get_ui_capabilities";
+    AvailableMethods2["GET_UI_STATE"] = "get_ui_state";
+    AvailableMethods2["SERVICE_ACTION_ASYNC"] = "service_action_async";
+    AvailableMethods2["SERVICE_ACTION_STATUS"] = "service_action_status";
+    AvailableMethods2["LATENCY_TEST_ASYNC"] = "latency_test_async";
+    AvailableMethods2["LATENCY_TEST_STATUS"] = "latency_test_status";
+    AvailableMethods2["UI_ACTION_ACK"] = "ui_action_ack";
+    AvailableMethods2["COMPONENT_ACTION_ASYNC"] = "component_action_async";
+    AvailableMethods2["COMPONENT_ACTION_STATUS"] = "component_action_status";
+    AvailableMethods2["COMPONENT_UPDATE_CHECK_CACHE"] = "component_update_check_cache";
+    AvailableMethods2["SUBSCRIPTION_UPDATE_ASYNC"] = "subscription_update_async";
+    AvailableMethods2["SUBSCRIPTION_UPDATE_STATUS"] = "subscription_update_status";
+  })(AvailableMethods = logIn2.AvailableMethods || (logIn2.AvailableMethods = {}));
+  let AvailableClashAPIMethods;
+  ((AvailableClashAPIMethods2) => {
+    AvailableClashAPIMethods2["GET_PROXIES"] = "get_proxies";
+    AvailableClashAPIMethods2["GET_CONNECTIONS"] = "get_connections";
+    AvailableClashAPIMethods2["GET_PROXY_LATENCY"] = "get_proxy_latency";
+    AvailableClashAPIMethods2["GET_PROXY_LATENCIES"] = "get_proxy_latencies";
+    AvailableClashAPIMethods2["GET_GROUP_LATENCY"] = "get_group_latency";
+    AvailableClashAPIMethods2["SET_GROUP_PROXY"] = "set_group_proxy";
+    AvailableClashAPIMethods2["CLOSE_CONNECTION"] = "close_connection";
+    AvailableClashAPIMethods2["CLOSE_ALL_CONNECTIONS"] = "close_all_connections";
+  })(AvailableClashAPIMethods = logIn2.AvailableClashAPIMethods || (logIn2.AvailableClashAPIMethods = {}));
+})(logIn || (logIn = {}));
 
 // src/constants.ts
 var LOGHORIZON_UCI_PACKAGE = "loghorizon";
@@ -1105,12 +1183,14 @@ async function executeShellCommand({
     return await withTimeout(
       fs.exec(command, args),
       timeout,
-      [command, ...args].join(" ")
+      Object.values(logIn.AvailableMethods).includes(
+        args[0]
+      ) ? args[0] : "exec"
     );
   } catch (err) {
     const error = err;
     const code = typeof error?.code === "number" ? error.code : 1;
-    return { stdout: "", stderr: error?.message, code };
+    return { stdout: "", stderr: redactLine(error?.message || ""), code };
   }
 }
 
@@ -2354,6 +2434,7 @@ function render() {
             })
           )
         ]),
+        E("div", { id: "dashboard-trends" }),
         // All outbounds
         E(
           "div",
@@ -2453,7 +2534,7 @@ function showToast(message, type, duration = 3e3) {
   const toast = document.createElement("div");
   toast.className = `lgh-toast lgh-toast-${type}`;
   toast.setAttribute("role", type === "error" ? "alert" : "status");
-  toast.textContent = message;
+  toast.textContent = redactLine(message);
   container.appendChild(toast);
   setTimeout(() => toast.classList.add("visible"), 100);
   setTimeout(() => {
@@ -2471,9 +2552,8 @@ function copyToClipboard(text) {
   try {
     document.execCommand("copy");
     showToast(_("Copied"), "success");
-  } catch (_err) {
+  } catch {
     showToast(_("Failed to copy!"), "error");
-    console.error("copyToClipboard - e", _err);
   }
   document.body.removeChild(textarea);
 }
@@ -2511,68 +2591,9 @@ function getOutboundTagBySection(sectionName) {
   return allocateRuntimeTag(sectionName, "out");
 }
 
-// src/loghorizon/types.ts
-var logIn;
-((logIn2) => {
-  let AvailableMethods;
-  ((AvailableMethods2) => {
-    AvailableMethods2["CHECK_DNS_AVAILABLE"] = "check_dns_available";
-    AvailableMethods2["CHECK_CONNECTIVITY_PATH"] = "check_connectivity_path";
-    AvailableMethods2["CHECK_FAKEIP"] = "check_fakeip";
-    AvailableMethods2["CHECK_NFT_RULES"] = "check_nft_rules";
-    AvailableMethods2["CHECK_ZAPRET_RUNTIME"] = "check_zapret_runtime";
-    AvailableMethods2["CHECK_ZAPRET2_RUNTIME"] = "check_zapret2_runtime";
-    AvailableMethods2["CHECK_BYEDPI_RUNTIME"] = "check_byedpi_runtime";
-    AvailableMethods2["CHECK_INBOUNDS_CONFIG"] = "check_inbounds_config";
-    AvailableMethods2["GET_STATUS"] = "get_status";
-    AvailableMethods2["GET_OUTBOUND_METADATA"] = "get_outbound_metadata";
-    AvailableMethods2["GET_SUBSCRIPTION_METADATA"] = "get_subscription_metadata";
-    AvailableMethods2["CHECK_SING_BOX"] = "check_sing_box";
-    AvailableMethods2["CHECK_INBOUNDS"] = "check_inbounds";
-    AvailableMethods2["GET_SING_BOX_STATUS"] = "get_sing_box_status";
-    AvailableMethods2["GET_ZAPRET_STATUS"] = "get_zapret_status";
-    AvailableMethods2["GET_ZAPRET2_STATUS"] = "get_zapret2_status";
-    AvailableMethods2["GET_BYEDPI_STATUS"] = "get_byedpi_status";
-    AvailableMethods2["CLASH_API"] = "clash_api";
-    AvailableMethods2["ENABLE"] = "enable";
-    AvailableMethods2["DISABLE"] = "disable";
-    AvailableMethods2["GLOBAL_CHECK"] = "global_check";
-    AvailableMethods2["SHOW_SING_BOX_CONFIG"] = "show_sing_box_config";
-    AvailableMethods2["CHECK_LOGS"] = "check_logs";
-    AvailableMethods2["CHECK_SING_BOX_LOGS"] = "check_sing_box_logs";
-    AvailableMethods2["GET_SYSTEM_INFO"] = "get_system_info";
-    AvailableMethods2["GET_SERVER_CAPABILITIES"] = "get_server_capabilities";
-    AvailableMethods2["GET_UI_CAPABILITIES"] = "get_ui_capabilities";
-    AvailableMethods2["GET_UI_STATE"] = "get_ui_state";
-    AvailableMethods2["SERVICE_ACTION_ASYNC"] = "service_action_async";
-    AvailableMethods2["SERVICE_ACTION_STATUS"] = "service_action_status";
-    AvailableMethods2["LATENCY_TEST_ASYNC"] = "latency_test_async";
-    AvailableMethods2["LATENCY_TEST_STATUS"] = "latency_test_status";
-    AvailableMethods2["UI_ACTION_ACK"] = "ui_action_ack";
-    AvailableMethods2["COMPONENT_ACTION_ASYNC"] = "component_action_async";
-    AvailableMethods2["COMPONENT_ACTION_STATUS"] = "component_action_status";
-    AvailableMethods2["COMPONENT_UPDATE_CHECK_CACHE"] = "component_update_check_cache";
-    AvailableMethods2["SUBSCRIPTION_UPDATE_ASYNC"] = "subscription_update_async";
-    AvailableMethods2["SUBSCRIPTION_UPDATE_STATUS"] = "subscription_update_status";
-  })(AvailableMethods = logIn2.AvailableMethods || (logIn2.AvailableMethods = {}));
-  let AvailableClashAPIMethods;
-  ((AvailableClashAPIMethods2) => {
-    AvailableClashAPIMethods2["GET_PROXIES"] = "get_proxies";
-    AvailableClashAPIMethods2["GET_CONNECTIONS"] = "get_connections";
-    AvailableClashAPIMethods2["GET_PROXY_LATENCY"] = "get_proxy_latency";
-    AvailableClashAPIMethods2["GET_PROXY_LATENCIES"] = "get_proxy_latencies";
-    AvailableClashAPIMethods2["GET_GROUP_LATENCY"] = "get_group_latency";
-    AvailableClashAPIMethods2["SET_GROUP_PROXY"] = "set_group_proxy";
-    AvailableClashAPIMethods2["CLOSE_CONNECTION"] = "close_connection";
-    AvailableClashAPIMethods2["CLOSE_ALL_CONNECTIONS"] = "close_all_connections";
-  })(AvailableClashAPIMethods = logIn2.AvailableClashAPIMethods || (logIn2.AvailableClashAPIMethods = {}));
-})(logIn || (logIn = {}));
-
 // src/loghorizon/methods/shell/callBaseMethod.ts
 var TEXT_OUTPUT_METHODS = /* @__PURE__ */ new Set([
-  logIn.AvailableMethods.GLOBAL_CHECK,
-  logIn.AvailableMethods.CHECK_LOGS,
-  logIn.AvailableMethods.CHECK_SING_BOX_LOGS
+  logIn.AvailableMethods.GLOBAL_CHECK
 ]);
 async function callBaseMethod(method, args = [], command = "/usr/bin/loghorizon", options = {}) {
   try {
@@ -2585,10 +2606,15 @@ async function callBaseMethod(method, args = [], command = "/usr/bin/loghorizon"
     if (exitCode !== 0 && !(options.allowNonZeroWithStdout && response.stdout)) {
       return {
         success: false,
-        error: response.stderr || response.stdout || ""
+        error: redactLine(response.stderr || response.stdout || "")
       };
     }
     if (response.stdout) {
+      if (method === logIn.AvailableMethods.CHECK_LOGS || method === logIn.AvailableMethods.CHECK_SING_BOX_LOGS)
+        return {
+          success: true,
+          data: recentLogLines(response.stdout).join("\n")
+        };
       if (options.expectText || TEXT_OUTPUT_METHODS.has(method)) {
         return {
           success: true,
@@ -2621,12 +2647,12 @@ async function callBaseMethod(method, args = [], command = "/usr/bin/loghorizon"
     }
     return {
       success: false,
-      error: response.stderr || ""
+      error: redactLine(response.stderr || "")
     };
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : ""
+      error: error instanceof Error ? redactLine(error.message) : ""
     };
   }
 }
@@ -4345,18 +4371,18 @@ function getCheckTitle(name) {
 }
 
 // src/loghorizon/tabs/diagnostic/checks/contstants.ts
-var DIAGNOSTICS_CHECKS = /* @__PURE__ */ ((DIAGNOSTICS_CHECKS3) => {
-  DIAGNOSTICS_CHECKS3["DNS"] = "DNS";
-  DIAGNOSTICS_CHECKS3["CONNECTIVITY"] = "CONNECTIVITY";
-  DIAGNOSTICS_CHECKS3["SINGBOX"] = "SINGBOX";
-  DIAGNOSTICS_CHECKS3["NFT"] = "NFT";
-  DIAGNOSTICS_CHECKS3["ZAPRET"] = "ZAPRET";
-  DIAGNOSTICS_CHECKS3["ZAPRET2"] = "ZAPRET2";
-  DIAGNOSTICS_CHECKS3["BYEDPI"] = "BYEDPI";
-  DIAGNOSTICS_CHECKS3["FAKEIP"] = "FAKEIP";
-  DIAGNOSTICS_CHECKS3["OUTBOUNDS"] = "OUTBOUNDS";
-  DIAGNOSTICS_CHECKS3["INBOUNDS"] = "INBOUNDS";
-  return DIAGNOSTICS_CHECKS3;
+var DIAGNOSTICS_CHECKS = /* @__PURE__ */ ((DIAGNOSTICS_CHECKS2) => {
+  DIAGNOSTICS_CHECKS2["DNS"] = "DNS";
+  DIAGNOSTICS_CHECKS2["CONNECTIVITY"] = "CONNECTIVITY";
+  DIAGNOSTICS_CHECKS2["SINGBOX"] = "SINGBOX";
+  DIAGNOSTICS_CHECKS2["NFT"] = "NFT";
+  DIAGNOSTICS_CHECKS2["ZAPRET"] = "ZAPRET";
+  DIAGNOSTICS_CHECKS2["ZAPRET2"] = "ZAPRET2";
+  DIAGNOSTICS_CHECKS2["BYEDPI"] = "BYEDPI";
+  DIAGNOSTICS_CHECKS2["FAKEIP"] = "FAKEIP";
+  DIAGNOSTICS_CHECKS2["OUTBOUNDS"] = "OUTBOUNDS";
+  DIAGNOSTICS_CHECKS2["INBOUNDS"] = "INBOUNDS";
+  return DIAGNOSTICS_CHECKS2;
 })(DIAGNOSTICS_CHECKS || {});
 var DIAGNOSTICS_CHECKS_MAP = {
   ["DNS" /* DNS */]: {
@@ -4672,6 +4698,7 @@ var LogHorizonLogWatcher = class _LogHorizonLogWatcher {
     this.running = false;
     this.paused = false;
     this.checking = false;
+    this.generation = 0;
     if (typeof document !== "undefined") {
       document.addEventListener("visibilitychange", () => {
         if (document.hidden) this.pause();
@@ -4697,7 +4724,7 @@ var LogHorizonLogWatcher = class _LogHorizonLogWatcher {
     );
   }
   normalizeLines(raw) {
-    return raw.split("\n").filter(Boolean).slice(-this.maxTrackedLines);
+    return recentLogLines(raw, this.maxTrackedLines);
   }
   async checkOnce() {
     if (!this.fetcher) {
@@ -4716,8 +4743,10 @@ var LogHorizonLogWatcher = class _LogHorizonLogWatcher {
       return;
     }
     this.checking = true;
+    const generation = this.generation;
     try {
       const raw = await this.fetcher();
+      if (generation !== this.generation) return;
       const lines = this.normalizeLines(raw);
       for (const line of lines) {
         if (this.lastLines.has(line)) {
@@ -4734,7 +4763,7 @@ var LogHorizonLogWatcher = class _LogHorizonLogWatcher {
     } catch (err) {
       logger.error("[LogHorizonLogWatcher]", "failed to read logs:", err);
     } finally {
-      this.checking = false;
+      if (generation === this.generation) this.checking = false;
     }
   }
   start() {
@@ -4747,29 +4776,41 @@ var LogHorizonLogWatcher = class _LogHorizonLogWatcher {
       return;
     }
     this.running = true;
-    void this.checkOnce();
-    this.timer = setInterval(() => this.checkOnce(), this.intervalMs);
+    this.paused = typeof document !== "undefined" && document.hidden;
+    if (!this.paused) this.startTimer();
     logger.info(
       "[LogHorizonLogWatcher]",
       `started (interval: ${this.intervalMs}ms)`
     );
   }
+  startTimer() {
+    this.timer = setInterval(() => this.checkOnce(), this.intervalMs);
+    void this.checkOnce();
+  }
+  stopTimer() {
+    this.generation++;
+    this.checking = false;
+    clearInterval(this.timer);
+    this.timer = void 0;
+  }
   stop() {
     if (!this.running) return;
     this.running = false;
-    if (this.timer) clearInterval(this.timer);
+    this.stopTimer();
+    this.paused = false;
     logger.info("[LogHorizonLogWatcher]", "stopped");
   }
   pause() {
     if (!this.running || this.paused) return;
     this.paused = true;
+    this.stopTimer();
     logger.info("[LogHorizonLogWatcher]", "paused (tab not visible)");
   }
   resume() {
     if (!this.running || !this.paused) return;
     this.paused = false;
     logger.info("[LogHorizonLogWatcher]", "resumed (tab active)");
-    void this.checkOnce();
+    this.startTimer();
   }
   reset() {
     this.lastLines = /* @__PURE__ */ new Set();
@@ -4821,6 +4862,7 @@ function isErrorLogLine(line) {
   return lower.includes("[error]") || lower.includes("[fatal]") || lower.includes("sing-box") && lower.includes("rule-set") && /\b(error|fatal)\b/.test(lower);
 }
 function getLogHorizonLogNotification(line) {
+  line = getLogNotificationKey(line);
   if (isErrorLogLine(line)) {
     return { kind: "error", line };
   }
@@ -4838,12 +4880,15 @@ function getLogHorizonLogNotification(line) {
   };
 }
 function getLogNotificationKey(line) {
-  return line.trim();
+  return redactLine(line).trim().slice(0, 1024);
 }
 var LogNotificationDeduper = class {
   constructor(storage = getSessionStorage()) {
     this.storage = storage;
-    this.seenKeys = new Set(readStoredKeys(storage));
+    this.seenKeys = new Set(
+      readStoredKeys(storage).slice(-MAX_STORED_LOG_NOTIFICATIONS).map(getLogNotificationKey)
+    );
+    if (this.seenKeys.size) writeStoredKeys(storage, Array.from(this.seenKeys));
   }
   shouldNotify(line) {
     if (!getLogHorizonLogNotification(line)) {
@@ -4854,6 +4899,8 @@ var LogNotificationDeduper = class {
       return false;
     }
     this.seenKeys.add(key);
+    if (this.seenKeys.size > MAX_STORED_LOG_NOTIFICATIONS)
+      this.seenKeys.delete(this.seenKeys.values().next().value);
     writeStoredKeys(this.storage, Array.from(this.seenKeys));
     return true;
   }
@@ -5274,7 +5321,7 @@ function showLogNotification(notification) {
   }
   ui.addNotification(
     _("logIn Error"),
-    E("div", {}, notification.line),
+    E("div", {}, document.createTextNode(notification.line)),
     "error",
     "lgh-log-error-notification"
   );
@@ -5344,19 +5391,7 @@ var SocketManager = class _SocketManager {
     return _SocketManager.instance;
   }
   resetAll() {
-    for (const [url, ws] of this.sockets.entries()) {
-      try {
-        if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
-          ws.close();
-        }
-      } catch (err) {
-        logger.error(
-          "[SOCKET]",
-          `resetAll: failed to close socket ${url}`,
-          err
-        );
-      }
-    }
+    this.disconnectAll();
     this.sockets.clear();
     this.listeners.clear();
     this.errorListeners.clear();
@@ -5369,12 +5404,8 @@ var SocketManager = class _SocketManager {
     try {
       ws = new WebSocket(url);
     } catch (err) {
-      logger.error(
-        "[SOCKET]",
-        `failed to construct WebSocket for ${url}:`,
-        err
-      );
-      this.triggerError(url, err instanceof Event ? err : String(err));
+      logger.error("[SOCKET]", "WebSocket construction failed", err);
+      this.triggerError(url, "Connection failed");
       return;
     }
     this.sockets.set(url, ws);
@@ -5384,7 +5415,7 @@ var SocketManager = class _SocketManager {
     ws.addEventListener("open", () => {
       if (this.sockets.get(url) !== ws) return;
       this.connected.set(url, true);
-      logger.info("[SOCKET]", "Connected to", url);
+      logger.info("[SOCKET]", "Connected");
     });
     ws.addEventListener("message", (event) => {
       if (this.sockets.get(url) !== ws) return;
@@ -5394,7 +5425,7 @@ var SocketManager = class _SocketManager {
           try {
             handler(event.data);
           } catch (err) {
-            logger.error("[SOCKET]", `Handler error for ${url}:`, err);
+            logger.error("[SOCKET]", "Message handler failed", err);
           }
         }
       }
@@ -5403,13 +5434,13 @@ var SocketManager = class _SocketManager {
       if (this.sockets.get(url) !== ws) return;
       this.sockets.delete(url);
       this.connected.set(url, false);
-      logger.warn("[SOCKET]", `Disconnected: ${url}`);
+      logger.warn("[SOCKET]", "Disconnected");
       this.triggerError(url, "Connection closed");
     });
-    ws.addEventListener("error", (err) => {
+    ws.addEventListener("error", () => {
       if (this.sockets.get(url) !== ws) return;
-      logger.error("[SOCKET]", `Socket error for ${url}:`, err);
-      this.triggerError(url, err);
+      logger.error("[SOCKET]", "Connection error");
+      this.triggerError(url, "Connection failed");
     });
   }
   subscribe(url, listener, onError) {
@@ -5419,13 +5450,9 @@ var SocketManager = class _SocketManager {
     if (onError) {
       this.errorListeners.get(url)?.add(onError);
     }
-    if (!this.sockets.has(url)) {
-      this.connect(url);
-    }
-    if (!this.listeners.has(url)) {
-      this.listeners.set(url, /* @__PURE__ */ new Set());
-    }
+    if (!this.listeners.has(url)) this.listeners.set(url, /* @__PURE__ */ new Set());
     this.listeners.get(url)?.add(listener);
+    this.connect(url);
   }
   unsubscribe(url, listener, onError) {
     this.listeners.get(url)?.delete(listener);
@@ -5439,18 +5466,20 @@ var SocketManager = class _SocketManager {
     if (ws && this.connected.get(url)) {
       ws.send(typeof data === "string" ? data : JSON.stringify(data));
     } else {
-      logger.warn("[SOCKET]", `Cannot send: not connected to ${url}`);
+      logger.warn("[SOCKET]", "Cannot send: not connected");
       this.triggerError(url, "Not connected");
     }
   }
   disconnect(url) {
     const ws = this.sockets.get(url);
-    if (ws) {
-      ws.close();
-      this.sockets.delete(url);
-      this.listeners.delete(url);
-      this.errorListeners.delete(url);
-      this.connected.delete(url);
+    this.sockets.delete(url);
+    this.listeners.delete(url);
+    this.errorListeners.delete(url);
+    this.connected.delete(url);
+    try {
+      ws?.close();
+    } catch (error) {
+      logger.error("[SOCKET]", "Close failed", error);
     }
   }
   disconnectAll() {
@@ -5465,7 +5494,7 @@ var SocketManager = class _SocketManager {
         try {
           cb(err);
         } catch (e) {
-          logger.error("[SOCKET]", `Error handler threw for ${url}:`, e);
+          logger.error("[SOCKET]", "Error handler failed", e);
         }
       }
     }
@@ -5626,6 +5655,255 @@ async function fetchServicesInfo() {
   return void 0;
 }
 
+// src/loghorizon/services/connections.service.ts
+function readSnapshot(data) {
+  const snapshot = data;
+  if (snapshot?.connections === null) return { ...snapshot, connections: [] };
+  if (!Array.isArray(snapshot?.connections) || snapshot.connections.some(
+    (row) => !row || typeof row.id !== "string" || !row.id
+  )) {
+    throw new Error("Invalid connections snapshot");
+  }
+  return snapshot;
+}
+function whileVisible(start) {
+  let stop;
+  function sync() {
+    if (document.hidden || document.visibilityState === "hidden") {
+      stop?.();
+      stop = void 0;
+    } else {
+      stop ?? (stop = start());
+    }
+  }
+  document.addEventListener("visibilitychange", sync);
+  sync();
+  return () => {
+    document.removeEventListener("visibilitychange", sync);
+    stop?.();
+    stop = void 0;
+  };
+}
+var POLL_INTERVAL = 1500;
+var FRAME_TIMEOUT = 6e3;
+var INITIAL_RETRY = 2e3;
+var MAX_RETRY = 3e4;
+function watchConnections({
+  poll,
+  onData,
+  onFailure,
+  onInterruption
+}) {
+  let stopped = false;
+  let polling = false;
+  let generation = 0;
+  let retryDelay = INITIAL_RETRY;
+  let attempt = 0;
+  let pollTimer;
+  let retryTimer;
+  let watchdog;
+  let url = "";
+  function stopPolling() {
+    polling = false;
+    generation++;
+    clearTimeout(pollTimer);
+  }
+  async function pollOnce(id) {
+    try {
+      const result = await poll();
+      if (id !== generation) return;
+      if (!result.success) throw new Error("RPC failed");
+      onData(readSnapshot(result.data));
+    } catch (error) {
+      if (id !== generation) return;
+      logger.error("[MONITORING]", "Connections polling failed", error);
+      onFailure();
+    } finally {
+      if (id === generation)
+        pollTimer = setTimeout(() => void pollOnce(id), POLL_INTERVAL);
+    }
+  }
+  function startPolling() {
+    if (stopped || polling) return;
+    polling = true;
+    void pollOnce(++generation);
+  }
+  function disconnect() {
+    clearTimeout(watchdog);
+    if (url) socket.disconnect(url);
+    url = "";
+  }
+  function recover() {
+    if (stopped || !url) return;
+    disconnect();
+    onInterruption?.();
+    startPolling();
+    attempt++;
+    logger.warn(
+      "[SOCKET]",
+      "Connections retry " + attempt + " in " + retryDelay + " ms"
+    );
+    retryTimer = setTimeout(connect, retryDelay);
+    retryDelay = Math.min(retryDelay * 2, MAX_RETRY);
+  }
+  function connect() {
+    if (stopped) return;
+    url = getClashWsUrl() + "/connections";
+    watchdog = setTimeout(recover, FRAME_TIMEOUT);
+    socket.subscribe(
+      url,
+      (message) => {
+        try {
+          const snapshot = readSnapshot(JSON.parse(message));
+          stopPolling();
+          onData(snapshot);
+          attempt = 0;
+          retryDelay = INITIAL_RETRY;
+          clearTimeout(watchdog);
+          watchdog = setTimeout(recover, FRAME_TIMEOUT);
+        } catch (error) {
+          logger.warn("[SOCKET]", "Invalid connections frame", error);
+          recover();
+        }
+      },
+      recover
+    );
+  }
+  if (canUseDirectClashApi()) {
+    watchdog = setTimeout(startPolling, FRAME_TIMEOUT);
+    void getClashApiSecret2().then((secret) => {
+      if (stopped) return;
+      clearTimeout(watchdog);
+      if (secret) startPolling();
+      else connect();
+    }).catch(() => {
+      clearTimeout(watchdog);
+      startPolling();
+    });
+  } else startPolling();
+  return () => {
+    stopped = true;
+    stopPolling();
+    clearTimeout(retryTimer);
+    disconnect();
+  };
+}
+
+// src/loghorizon/tabs/dashboard/trends.ts
+var WINDOW = 40;
+function append(series, value) {
+  series.push(value);
+  if (series.length > WINDOW) series.shift();
+}
+function medianLatency(values) {
+  const valid = values.filter((v) => Number.isFinite(v) && v > 0).sort((a, b) => a - b);
+  if (!valid.length) return null;
+  const mid = Math.floor(valid.length / 2);
+  return valid.length % 2 ? valid[mid] : (valid[mid - 1] + valid[mid]) / 2;
+}
+var DashboardTrends = class {
+  constructor() {
+    this.down = [];
+    this.up = [];
+    this.latencies = [];
+    this.failures = [];
+  }
+  latency(values) {
+    append(this.latencies, medianLatency(values));
+  }
+  pause() {
+    this.previous = void 0;
+  }
+  failure() {
+    this.previous = void 0;
+    append(this.down, null);
+    append(this.up, null);
+    append(this.failures, 1);
+  }
+  record({ downloadTotal: down, uploadTotal: up }, time = performance.now()) {
+    const last = this.previous;
+    this.previous = void 0;
+    let rate;
+    if (typeof down === "number" && typeof up === "number" && Number.isFinite(down) && Number.isFinite(up) && down >= 0 && up >= 0) {
+      this.previous = { down, up, time };
+      if (last && down >= last.down && up >= last.up && time - last.time >= 250 && time - last.time <= 6e3) {
+        const seconds = (time - last.time) / 1e3;
+        rate = {
+          down: Math.round((down - last.down) / seconds),
+          up: Math.round((up - last.up) / seconds)
+        };
+      }
+    }
+    append(this.down, rate?.down ?? null);
+    append(this.up, rate?.up ?? null);
+    append(this.failures, 0);
+    return rate;
+  }
+};
+function chart(label, series, value, kind) {
+  const max = Math.max(1, ...series.map((v) => v ?? 0));
+  const points = series.flatMap((v, i) => {
+    if (v === null) return [];
+    const height = v === 0 ? 1 : Math.max(2, Math.round(v / max * 32));
+    return [
+      svgEl("rect", {
+        x: (WINDOW - series.length + i) * 5,
+        y: 32 - height,
+        width: 4,
+        height,
+        rx: 1,
+        fill: "currentColor"
+      })
+    ];
+  });
+  const image = svgEl(
+    "svg",
+    {
+      viewBox: "0 0 200 32",
+      preserveAspectRatio: "none",
+      role: "img",
+      "aria-label": label + " \xB7 " + value
+    },
+    points
+  );
+  return E("div", { class: "lgh-trend lgh-trend--" + kind }, [
+    E("div", {}, [E("span", {}, label), E("b", {}, value)]),
+    image
+  ]);
+}
+function renderTrends(trends2) {
+  const container = document.getElementById("dashboard-trends");
+  if (!container) return;
+  const peak = (values) => values.some((v) => v !== null) ? prettyBytes(Math.max(...values.map((v) => v ?? 0))) + "/s" : "\u2014";
+  const median = trends2.latencies[trends2.latencies.length - 1];
+  container.replaceChildren(
+    E(
+      "small",
+      {},
+      _("Last %s updates \xB7 latency uses cached test results").replace(
+        "%s",
+        String(WINDOW)
+      )
+    ),
+    E("div", { class: "lgh_dashboard-page__widgets-section" }, [
+      chart(_("Peak download"), trends2.down, peak(trends2.down), "down"),
+      chart(_("Peak upload"), trends2.up, peak(trends2.up), "up"),
+      chart(
+        _("Median latency"),
+        trends2.latencies,
+        median == null ? "\u2014" : median + " ms",
+        "latency"
+      ),
+      chart(
+        _("Update failures"),
+        trends2.failures,
+        String(trends2.failures.reduce((n, x) => n + x, 0)),
+        "failures"
+      )
+    ])
+  );
+}
+
 // src/loghorizon/helpers/isActiveLuciTab.ts
 function isActiveLuciTab(tabId) {
   if (typeof document === "undefined") {
@@ -5662,14 +5940,14 @@ function getServiceAvailability({
 var SECTIONS_REFRESH_INTERVAL_MS = 1e4;
 var LATENCY_TEST_BUTTON_CLASS = "dashboard-sections-grid-item-test-latency";
 var LATENCY_TEST_BUTTON_LABEL_CLASS = "dashboard-sections-grid-item-test-latency__label";
-var sectionsRefreshTimer = null;
+var stopWatchingVisibility;
+var trends = new DashboardTrends();
 var sectionsRefreshPromise = null;
 var sectionsRefreshQueued = false;
 var actionStateUnsubscribe = null;
 var dashboardMounted = false;
 var dashboardMountId = 0;
-var dashboardDataUpdatesStarted = false;
-var dashboardDataUpdatesId = 0;
+var refreshGeneration = 0;
 var pageUnloading = false;
 var followedSubscriptionJobs = /* @__PURE__ */ new Set();
 var followedLatencyJobs = /* @__PURE__ */ new Set();
@@ -5684,7 +5962,8 @@ if (typeof window !== "undefined") {
   });
 }
 async function fetchDashboardSectionsOnce(mountId) {
-  if (getDashboardServiceAvailability() === "stopped") {
+  const generation = refreshGeneration;
+  if (!dashboardMounted || document.hidden || getDashboardServiceAvailability() === "stopped") {
     return false;
   }
   const prev = store.get().sectionsWidget;
@@ -5698,12 +5977,18 @@ async function fetchDashboardSectionsOnce(mountId) {
   });
   try {
     const { data, success } = await CustomLogHorizonMethods.getDashboardSections();
-    if (!dashboardMounted || mountId !== dashboardMountId || getDashboardServiceAvailability() === "stopped") {
+    if (!dashboardMounted || mountId !== dashboardMountId || generation !== refreshGeneration || getDashboardServiceAvailability() === "stopped") {
       return false;
     }
     if (!success) {
       throw new Error("failed to fetch dashboard sections");
     }
+    trends.latency(
+      data.flatMap(
+        (section) => section.outbounds.map((outbound) => outbound.latency)
+      )
+    );
+    renderTrends(trends);
     const current = store.get().sectionsWidget;
     store.set({
       sectionsWidget: {
@@ -5716,9 +6001,11 @@ async function fetchDashboardSectionsOnce(mountId) {
     return true;
   } catch (error) {
     logger.error("[DASHBOARD]", "fetchDashboardSections: failed", error);
-    if (!dashboardMounted || mountId !== dashboardMountId || getDashboardServiceAvailability() === "stopped") {
+    if (!dashboardMounted || mountId !== dashboardMountId || generation !== refreshGeneration || getDashboardServiceAvailability() === "stopped") {
       return false;
     }
+    trends.latency([]);
+    renderTrends(trends);
     const current = store.get().sectionsWidget;
     store.set({
       sectionsWidget: {
@@ -5966,81 +6253,48 @@ function stopActionStateWatcher() {
   actionStateUnsubscribe();
   actionStateUnsubscribe = null;
 }
-async function connectToClashSockets(dataUpdatesId) {
-  const mountId = dashboardMountId;
-  const clashApiSecret = await getClashApiSecret2();
-  if (!dashboardMounted || mountId !== dashboardMountId || dataUpdatesId !== dashboardDataUpdatesId || getDashboardServiceAvailability() === "stopped") {
-    return;
+function watchDashboardTraffic() {
+  function recordFailure() {
+    trends.failure();
+    renderTrends(trends);
   }
-  socket.subscribe(
-    `${getClashWsUrl()}/traffic?token=${clashApiSecret}`,
-    (msg) => {
-      if (dataUpdatesId !== dashboardDataUpdatesId || getDashboardServiceAvailability() === "stopped") {
-        return;
-      }
-      const parsedMsg = JSON.parse(msg);
+  return watchConnections({
+    poll: LogHorizonShellMethods.getClashApiConnections,
+    onData(snapshot) {
+      const { downloadTotal, uploadTotal, memory, connections } = snapshot;
+      const rate = trends.record(snapshot);
+      const totalsAvailable = Number.isFinite(downloadTotal) && Number.isFinite(uploadTotal);
       store.set({
         bandwidthWidget: {
-          loading: false,
-          failed: false,
-          data: { up: parsedMsg.up, down: parsedMsg.down }
-        }
-      });
-    },
-    (_err) => {
-      if (dataUpdatesId !== dashboardDataUpdatesId || getDashboardServiceAvailability() === "stopped") {
-        return;
-      }
-      logger.error(
-        "[DASHBOARD]",
-        "connectToClashSockets - traffic: failed to connect to",
-        getClashWsUrl()
-      );
-      store.set({
-        bandwidthWidget: {
-          loading: false,
-          failed: true,
-          data: { up: 0, down: 0 }
-        }
-      });
-    }
-  );
-  socket.subscribe(
-    `${getClashWsUrl()}/connections?token=${clashApiSecret}`,
-    (msg) => {
-      if (dataUpdatesId !== dashboardDataUpdatesId || getDashboardServiceAvailability() === "stopped") {
-        return;
-      }
-      const parsedMsg = JSON.parse(msg);
-      store.set({
+          loading: totalsAvailable && !rate,
+          failed: !totalsAvailable,
+          data: rate ?? { up: 0, down: 0 }
+        },
         trafficTotalWidget: {
           loading: false,
-          failed: false,
+          failed: !totalsAvailable,
           data: {
-            downloadTotal: parsedMsg.downloadTotal,
-            uploadTotal: parsedMsg.uploadTotal
+            downloadTotal: downloadTotal ?? 0,
+            uploadTotal: uploadTotal ?? 0
           }
         },
         systemInfoWidget: {
           loading: false,
           failed: false,
-          data: {
-            connections: parsedMsg.connections?.length,
-            memory: parsedMsg.memory
-          }
+          data: { connections: connections.length, memory: memory ?? -1 }
         }
       });
+      renderTrends(trends);
     },
-    (_err) => {
-      if (dataUpdatesId !== dashboardDataUpdatesId || getDashboardServiceAvailability() === "stopped") {
-        return;
-      }
-      logger.error(
-        "[DASHBOARD]",
-        "connectToClashSockets - connections: failed to connect to",
-        getClashWsUrl()
-      );
+    onInterruption: recordFailure,
+    onFailure() {
+      recordFailure();
       store.set({
+        bandwidthWidget: {
+          loading: false,
+          failed: true,
+          data: { up: 0, down: 0 }
+        },
         trafficTotalWidget: {
           loading: false,
           failed: true,
@@ -6049,14 +6303,11 @@ async function connectToClashSockets(dataUpdatesId) {
         systemInfoWidget: {
           loading: false,
           failed: true,
-          data: {
-            connections: 0,
-            memory: 0
-          }
+          data: { connections: 0, memory: 0 }
         }
       });
     }
-  );
+  });
 }
 function getDashboardServiceAvailability() {
   const service = store.get().servicesInfoWidget;
@@ -6067,26 +6318,29 @@ function getDashboardServiceAvailability() {
   });
 }
 function stopDashboardDataUpdates() {
-  dashboardDataUpdatesStarted = false;
-  dashboardDataUpdatesId += 1;
-  if (sectionsRefreshTimer) {
-    clearInterval(sectionsRefreshTimer);
-    sectionsRefreshTimer = null;
-  }
-  sectionsRefreshQueued = false;
-  socket.resetAll();
+  stopWatchingVisibility?.();
+  stopWatchingVisibility = void 0;
 }
 function startDashboardDataUpdates() {
-  if (dashboardDataUpdatesStarted || !dashboardMounted || getDashboardServiceAvailability() === "stopped") {
+  if (stopWatchingVisibility || !dashboardMounted || getDashboardServiceAvailability() === "stopped")
     return;
-  }
-  dashboardDataUpdatesStarted = true;
-  const dataUpdatesId = ++dashboardDataUpdatesId;
-  void fetchDashboardSections({ force: true });
-  void connectToClashSockets(dataUpdatesId);
-  sectionsRefreshTimer = setInterval(() => {
-    void fetchDashboardSections();
-  }, SECTIONS_REFRESH_INTERVAL_MS);
+  trends = new DashboardTrends();
+  stopWatchingVisibility = whileVisible(() => {
+    renderTrends(trends);
+    void fetchDashboardSections({ force: true });
+    const stopTraffic = watchDashboardTraffic();
+    const timer = setInterval(
+      () => void fetchDashboardSections(),
+      SECTIONS_REFRESH_INTERVAL_MS
+    );
+    return () => {
+      trends.pause();
+      refreshGeneration++;
+      sectionsRefreshQueued = false;
+      clearInterval(timer);
+      stopTraffic();
+    };
+  });
 }
 function syncDashboardServiceAvailability() {
   const availability = getDashboardServiceAvailability();
@@ -6920,7 +7174,7 @@ async function renderSystemInfoWidget() {
       },
       {
         key: _("Memory Usage"),
-        value: String(prettyBytes(systemInfoWidget.data.memory))
+        value: systemInfoWidget.data.memory >= 0 ? String(prettyBytes(systemInfoWidget.data.memory)) : "\u2014"
       }
     ]
   });
@@ -7000,7 +7254,7 @@ async function onPageMount() {
     if (!dashboardMounted || mountId !== dashboardMountId) {
       return;
     }
-    if (!uiState) {
+    if (!uiState && !document.hidden) {
       void fetchServicesInfo();
     }
   }
@@ -7180,7 +7434,38 @@ var styles = `
     min-width: 0;
 }
 
-.lgh_dashboard-page__widgets-section__item__title {}
+
+#dashboard-trends {
+    margin-top: 12px;
+}
+#dashboard-trends > small {
+    color: var(--text-color-medium, inherit);
+}
+.lgh-trend {
+    min-width: 0;
+    padding: 6px 10px 8px;
+    border-bottom: 1px solid var(--background-color-low, lightgray);
+}
+.lgh-trend > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 2px 6px;
+    font-variant-numeric: tabular-nums;
+    font-size: 13px;
+}
+.lgh-trend svg {
+    display: block;
+    margin-top: 6px;
+    width: 100%;
+    height: 32px;
+    color: var(--primary-color-high, #3089ce);
+}
+.lgh-trend--up svg { color: var(--success-color-medium, #25957b); }
+.lgh-trend--latency svg { color: var(--warn-color-medium, #bf862e); }
+.lgh-trend--failures svg { color: var(--error-color-medium, #c55b55); }
+
 
 .lgh_dashboard-page__widgets-section__item__row {
     min-width: 0;
@@ -8120,7 +8405,7 @@ function renderModal(text, name, options) {
     updateText(getDisplayText(rawText));
   };
   const refreshText = async (force = false) => {
-    if (!options?.getText || !force && !autoRefreshEnabled || refreshInFlight) {
+    if (document.hidden || !options?.getText || !force && !autoRefreshEnabled || refreshInFlight) {
       return;
     }
     if (!body.isConnected) {
@@ -8141,8 +8426,8 @@ function renderModal(text, name, options) {
       const normalizedText = nextText ?? "";
       rawText = normalizedText;
       updateText(getDisplayText(normalizedText));
-    } catch (error) {
-      console.warn("[renderModal] failed to refresh modal content", error);
+    } catch {
+      console.warn("[renderModal] failed to refresh modal content");
     } finally {
       refreshInFlight = false;
       if (pendingRefresh) {
@@ -8177,7 +8462,7 @@ function renderModal(text, name, options) {
     void refreshText(true);
   };
   const startRefreshTimer = () => {
-    if (!options?.getText || !autoRefreshEnabled || timer || typeof document === "undefined") {
+    if (document.hidden || !options?.getText || !autoRefreshEnabled || timer || typeof document === "undefined") {
       return;
     }
     timer = setInterval(() => {
@@ -8486,10 +8771,28 @@ function renderCheckSection(props) {
   });
   runButton.setAttribute("aria-label", `${_("Check")}: ${props.title}`);
   runButton.setAttribute("aria-busy", String(loading2));
+  const actions = [];
+  if (props.onSelect) {
+    const checkbox = E("input", {
+      type: "checkbox",
+      class: "cbi-input-checkbox",
+      checked: props.selected || void 0,
+      disabled: props.disabled || void 0,
+      "aria-label": _("Select %s").replace("%s", props.title)
+    });
+    checkbox.addEventListener(
+      "change",
+      () => props.onSelect?.(checkbox.checked)
+    );
+    actions.push(
+      E("label", { class: "lgh-check-select" }, [checkbox, _("Select")])
+    );
+  }
+  actions.push(runButton);
   const children = [
     iconWrap,
     content,
-    E("div", { class: "lgh_diagnostic_alert__actions" }, [runButton])
+    E("div", { class: "lgh_diagnostic_alert__actions" }, actions)
   ];
   if (props.items.length) children.push(renderCheckSummary(props.items));
   return E(
@@ -8504,6 +8807,9 @@ function renderRunAction({
   loading: loading2,
   disabled,
   click,
+  runSelected,
+  selectedCount = 0,
+  exportReport,
   running,
   cancelling,
   cancel
@@ -8519,6 +8825,22 @@ function renderRunAction({
   runButton.setAttribute("aria-label", _("Run all checks"));
   runButton.setAttribute("aria-busy", String(loading2));
   const buttons = [runButton];
+  if (runSelected)
+    buttons.push(
+      renderButton({
+        text: _("Check selected (%s)").replace("%s", String(selectedCount)),
+        onClick: runSelected,
+        disabled: disabled || running || cancelling || selectedCount === 0
+      })
+    );
+  if (exportReport)
+    buttons.push(
+      renderButton({
+        text: _("Download anonymized report"),
+        onClick: exportReport,
+        disabled: running
+      })
+    );
   if (running) {
     const cancelText = cancelling ? _("Cancelling") : _("Cancel");
     const cancelButton = renderButton({
@@ -8715,6 +9037,18 @@ var DIAGNOSTIC_RUN_STORAGE_KEY = "loghorizon:diagnostic-run:v1";
 var DIAGNOSTIC_RUN_TTL_MS = 30 * 60 * 1e3;
 var CHECK_STATES = ["loading", "warning", "success", "error", "skipped"];
 var CHECK_ITEM_STATES = ["error", "warning", "success"];
+function redactCheck(check) {
+  return {
+    ...check,
+    title: redactLine(check.title),
+    description: redactLine(check.description),
+    items: check.items.map((item) => ({
+      ...item,
+      key: redactLine(item.key),
+      value: redactLine(item.value)
+    }))
+  };
+}
 function getSessionStorage3() {
   if (typeof window === "undefined") {
     return null;
@@ -8768,7 +9102,10 @@ function readPersistedDiagnosticRun(storage = getSessionStorage3()) {
       storage.removeItem(DIAGNOSTIC_RUN_STORAGE_KEY);
       return null;
     }
-    return parsed;
+    return {
+      ...parsed,
+      diagnosticsChecks: parsed.diagnosticsChecks.map(redactCheck)
+    };
   } catch {
     storage.removeItem(DIAGNOSTIC_RUN_STORAGE_KEY);
     return null;
@@ -8783,6 +9120,7 @@ function savePersistedDiagnosticRun(run, storage = getSessionStorage3()) {
       DIAGNOSTIC_RUN_STORAGE_KEY,
       JSON.stringify({
         ...run,
+        diagnosticsChecks: run.diagnosticsChecks.map(redactCheck),
         updatedAt: Date.now()
       })
     );
@@ -8809,7 +9147,7 @@ function updateCheckStore(check, minified) {
   };
   const targetCheck = minified ? smallCheck : check;
   store.set({
-    diagnosticsChecks: [...other, targetCheck]
+    diagnosticsChecks: [...other, redactCheck(targetCheck)]
   });
 }
 
@@ -10066,9 +10404,14 @@ function cancelDiagnosticRun() {
 async function runDiagnosticChecks(options) {
   if (activeRun || !options.resume && (store.get().diagnosticsRunAction.loading || !options.canRun()))
     return false;
+  const selection = options.codes && [...new Set(options.codes)];
+  if (selection && (!selection.length || selection.some(
+    (code) => !Object.values(DIAGNOSTICS_CHECKS).includes(code)
+  )))
+    return false;
   const providerOptions = options.resume?.providerOptions ?? options.getProviderOptions();
   const run = {
-    codes: options.resume?.checkCodes ?? (options.code ? [options.code] : getDiagnosticRunners(providerOptions).map((r) => r.code)),
+    codes: options.resume?.checkCodes ?? selection ?? (options.code ? [options.code] : getDiagnosticRunners(providerOptions).map((r) => r.code)),
     nextRunnerIndex: options.resume?.nextRunnerIndex ?? 0,
     providerOptions,
     cancelRequested: options.resume?.cancelRequested ?? false
@@ -10097,7 +10440,7 @@ async function runDiagnosticChecks(options) {
     if (!run.cancelRequested) {
       await options.refreshProviders();
       run.providerOptions = options.getProviderOptions();
-      if (!options.resume && !options.code)
+      if (!options.resume && !options.code && !selection)
         run.codes = getDiagnosticRunners(run.providerOptions).map(
           (r) => r.code
         );
@@ -10200,6 +10543,17 @@ async function runDiagnosticChecks(options) {
 var MASKED_VALUE = "MASKED";
 var SING_BOX_MASKED_KEYS = /* @__PURE__ */ new Set([
   "auth_key",
+  "headers",
+  "token",
+  "authorization",
+  "api_key",
+  "url",
+  "path",
+  "users",
+  "key",
+  "auth",
+  "access_token",
+  "client_secret",
   "control_url",
   "exit_node",
   "hostname",
@@ -10332,7 +10686,10 @@ function maskGlobalCheckLine(line) {
   }
   maskedLine = maskOptionPath(maskedLine, "option dns_server '");
   maskedLine = maskOptionPath(maskedLine, "list dns_server '");
-  return maskedLine;
+  return redactLine(maskedLine).replace(
+    /(\b(?:option|list)\s+\S+) MASKED$/,
+    "$1 'MASKED'"
+  );
 }
 function maskMultilineContinuation(line) {
   const leadingSpace = line.match(/^\s*/)?.[0] ?? "";
@@ -10347,11 +10704,13 @@ function maskSingBoxConfigValue(value) {
     return Object.fromEntries(
       Object.entries(value).map(([key, item]) => [
         key,
-        SING_BOX_MASKED_KEYS.has(key) ? MASKED_VALUE : maskSingBoxConfigValue(item)
+        SING_BOX_MASKED_KEYS.has(key.toLowerCase()) || /(?:token|secret|password|api[-_]?key|private[-_]?key|authorization|cookie)$/i.test(
+          key
+        ) ? MASKED_VALUE : maskSingBoxConfigValue(item)
       ])
     );
   }
-  return value;
+  return typeof value === "string" ? redactLine(value) : value;
 }
 function stringifySingBoxConfig(value) {
   return typeof value === "string" ? value : JSON.stringify(value, null, 2);
@@ -10361,7 +10720,7 @@ function formatMaskedSingBoxConfig(value) {
     try {
       return JSON.stringify(maskSingBoxConfigValue(JSON.parse(value)), null, 2);
     } catch (_error) {
-      return value;
+      return MASKED_VALUE;
     }
   }
   return JSON.stringify(maskSingBoxConfigValue(value), null, 2);
@@ -10382,11 +10741,38 @@ function maskGlobalCheckText(text = "") {
         inMaskedMultiline = true;
       }
     }
-    return maskedLine;
+    return maskedLine.includes("'MASKED'") ? maskedLine : redactLine(maskedLine);
   }).join("\n");
 }
 
+// src/loghorizon/tabs/diagnostic/supportReport.ts
+function supportReport(checks) {
+  const states = ["loading", "skipped", "success", "error", "warning"];
+  const results = checks.flatMap(({ code, state, checkedAt }) => {
+    if (!Object.values(DIAGNOSTICS_CHECKS).includes(code) || !states.includes(state))
+      return [];
+    return [
+      {
+        code,
+        state,
+        checkedAt: typeof checkedAt === "number" && checkedAt > 0 && checkedAt <= 864e13 ? new Date(checkedAt).toISOString() : void 0
+      }
+    ];
+  });
+  return JSON.stringify(
+    {
+      format: "logIn-support-v1",
+      generatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+      checks: results,
+      events: logger.supportEvents()
+    },
+    null,
+    2
+  );
+}
+
 // src/loghorizon/tabs/diagnostic/initController.ts
+var selectedChecks = /* @__PURE__ */ new Set();
 var SERVICE_STATUS_REFRESH_INTERVAL_MS = 2e3;
 var SERVICE_ACTION_STATUS_TIMEOUT_MS = 45e3;
 var latestProviderInfoRequestId = 0;
@@ -10725,6 +11111,13 @@ function renderDiagnosticsChecks() {
   const renderedDiagnosticsChecks = diagnosticsChecks.map(
     (check) => renderCheckSection({
       ...check,
+      selected: selectedChecks.has(check.code),
+      onSelect: (selected) => {
+        const code = check.code;
+        if (selected) selectedChecks.add(code);
+        else selectedChecks.delete(code);
+        renderDiagnosticRunActionWidget();
+      },
       onRun: () => {
         void runChecks({ code: check.code });
       },
@@ -10749,7 +11142,14 @@ function isDiagnosticRunDisabled() {
 function renderDiagnosticRunActionWidget() {
   const action = store.get().diagnosticsRunAction;
   const container = document.getElementById("lgh_diagnostic-page-run-check");
+  const selected = [...store.get().diagnosticsChecks].sort((a, b) => a.order - b.order).map((check) => check.code).filter((code) => selectedChecks.has(code));
   const renderedAction = renderRunAction({
+    selectedCount: selected.length,
+    runSelected: () => void runChecks({ codes: selected }),
+    exportReport: () => downloadAsTxt(
+      supportReport(store.get().diagnosticsChecks),
+      "login-support.txt"
+    ),
     loading: action.loading && action.checkCodes?.length !== 1,
     running: action.loading,
     cancelling: action.cancelling,
@@ -11162,6 +11562,7 @@ function renderDiagnosticSystemInfoWidget() {
 }
 async function onStoreUpdate2(_next, _prev, diff) {
   if (diff.diagnosticsChecks) {
+    renderDiagnosticRunActionWidget();
     renderDiagnosticsChecks();
     renderWikiDisclaimerWidget();
   }
@@ -11185,10 +11586,12 @@ async function onStoreUpdate2(_next, _prev, diff) {
 }
 async function runChecks({
   code,
+  codes,
   resume
 } = {}) {
   return runDiagnosticChecks({
     code,
+    codes,
     resume,
     refreshProviders: () => fetchDiagnosticsProviderInfo({ resetChecks: false }),
     getProviderOptions: getDiagnosticsProviderOptions,
@@ -11507,7 +11910,20 @@ var styles4 = `
 
 .lgh_diagnostic_alert--skipped {}
 
-.lgh_diagnostic_alert__icon {}
+.lgh_diagnostic_alert__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+.lgh-check-select {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    color: var(--text-color-high, inherit);
+    cursor: pointer;
+}
 
 .lgh_diagnostic_alert__content {}
 
@@ -11687,14 +12103,7 @@ function render3() {
 }
 
 // src/loghorizon/tabs/monitoring/initController.ts
-function normalizeConnectionsPayload(value) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return {};
-  }
-  return value;
-}
 var RENDER_INTERVAL_MS = 500;
-var CONNECTIONS_RPC_POLL_INTERVAL_MS = 1500;
 var CLOSED_CONNECTION_LIMIT = 300;
 var ALL_FILTER_VALUE = "all";
 var dependencies = {};
@@ -11703,13 +12112,9 @@ var monitoringMountId = 0;
 var monitoringLifecycleRegistered = false;
 var monitoringControllerInitialized = false;
 var serviceStateUnsubscribe = null;
-var renderTimer = null;
-var connectionsPollTimer = null;
-var connectionsSocketUrl = "";
-var connectionsUpdatesId = 0;
+var stopWatchingVisibility2;
+var stopFeed;
 var renderSkippedForSelection = false;
-var pendingConnectionsPayload = null;
-var pollingConnections = false;
 var activeTab = "active";
 var selectedDeviceFilter = ALL_FILTER_VALUE;
 var searchQuery = "";
@@ -12022,10 +12427,6 @@ function trimClosedConnections() {
   });
 }
 function applyConnectionsPayload(payload) {
-  if (monitoringPaused) {
-    pendingConnectionsPayload = payload;
-    return;
-  }
   const mountId = monitoringMountId;
   const now = Date.now();
   const incomingIds = /* @__PURE__ */ new Set();
@@ -12400,18 +12801,8 @@ function setMonitoringPaused(paused) {
   monitoringPausedAt = paused ? Date.now() : null;
   renderSkippedForSelection = false;
   renderControls();
-  if (!paused) {
-    const payload = pendingConnectionsPayload;
-    pendingConnectionsPayload = null;
-    if (payload) {
-      applyConnectionsPayload(payload);
-      return;
-    }
-    if (connectionsPollTimer) {
-      void pollConnectionsSnapshot();
-      return;
-    }
-  }
+  if (paused) stopConnectionsUpdates();
+  else startConnectionsUpdates();
   renderConnections();
 }
 function isElementOverflowing(element) {
@@ -12563,7 +12954,6 @@ async function closeConnection(connectionId) {
       activeConnections.delete(connectionId);
       moveConnectionToClosed(connection, now);
       trimClosedConnections();
-      pendingConnectionsPayload = null;
       renderControls();
     }
   } catch (error) {
@@ -12591,7 +12981,6 @@ async function closeAllConnections() {
       moveConnectionToClosed(connection, now);
     });
     activeConnections.clear();
-    pendingConnectionsPayload = null;
     trimClosedConnections();
   } catch (error) {
     logger.error("[MONITORING]", "closeAllConnections: failed", error);
@@ -12679,95 +13068,22 @@ async function loadRouteDisplayNames() {
     renderConnections();
   }
 }
-async function pollConnectionsSnapshot() {
-  if (pollingConnections || !monitoringMounted || monitoringPaused || serviceAvailability !== "running") {
-    return;
-  }
-  const mountId = monitoringMountId;
-  pollingConnections = true;
-  try {
-    const response = await LogHorizonShellMethods.getClashApiConnections();
-    if (!monitoringMounted || mountId !== monitoringMountId || serviceAvailability !== "running") {
-      return;
-    }
-    if (!response.success) {
-      failed = true;
-      loading = false;
-      renderConnections();
-      return;
-    }
-    applyConnectionsPayload(normalizeConnectionsPayload(response.data));
-  } catch (error) {
-    if (!monitoringMounted || mountId !== monitoringMountId || serviceAvailability !== "running") {
-      return;
-    }
-    logger.error("[MONITORING]", "connections polling failed", error);
-    failed = true;
-    loading = false;
-    renderConnections();
-  } finally {
-    pollingConnections = false;
-  }
-}
-function startConnectionsPolling() {
-  if (connectionsPollTimer) {
-    return;
-  }
-  void pollConnectionsSnapshot();
-  connectionsPollTimer = setInterval(() => {
-    void pollConnectionsSnapshot();
-  }, CONNECTIONS_RPC_POLL_INTERVAL_MS);
-}
-async function connectToConnectionsSocket(updatesId) {
-  const mountId = monitoringMountId;
-  const clashApiSecret = await getClashApiSecret2();
-  if (!monitoringMounted || mountId !== monitoringMountId || updatesId !== connectionsUpdatesId || serviceAvailability !== "running") {
-    return;
-  }
-  connectionsSocketUrl = `${getClashWsUrl()}/connections?token=${clashApiSecret}`;
-  socket.subscribe(
-    connectionsSocketUrl,
-    (msg) => {
-      if (updatesId !== connectionsUpdatesId || serviceAvailability !== "running") {
-        return;
-      }
-      try {
-        applyConnectionsPayload(JSON.parse(msg));
-      } catch (error) {
-        logger.error("[MONITORING]", "connections socket parse failed", error);
-      }
-    },
-    (_err) => {
-      if (!monitoringMounted || mountId !== monitoringMountId || updatesId !== connectionsUpdatesId || serviceAvailability !== "running") {
-        return;
-      }
-      failed = true;
-      loading = false;
-      renderConnections();
-    }
-  );
-}
 function startConnectionsUpdates() {
-  if (serviceAvailability !== "running") {
+  if (stopFeed || !monitoringMounted || monitoringPaused || document.hidden || serviceAvailability !== "running")
     return;
-  }
-  if (canUseDirectClashApi()) {
-    const updatesId = ++connectionsUpdatesId;
-    void connectToConnectionsSocket(updatesId);
-    return;
-  }
-  startConnectionsPolling();
+  stopFeed = watchConnections({
+    poll: LogHorizonShellMethods.getClashApiConnections,
+    onData: applyConnectionsPayload,
+    onFailure: () => {
+      failed = true;
+      loading = false;
+      renderConnections();
+    }
+  });
 }
 function stopConnectionsUpdates() {
-  connectionsUpdatesId += 1;
-  if (connectionsPollTimer) {
-    clearInterval(connectionsPollTimer);
-    connectionsPollTimer = null;
-  }
-  if (connectionsSocketUrl) {
-    socket.disconnect(connectionsSocketUrl);
-    connectionsSocketUrl = "";
-  }
+  stopFeed?.();
+  stopFeed = void 0;
 }
 function setServiceAvailability(next) {
   if (serviceAvailability === next) {
@@ -12780,7 +13096,6 @@ function setServiceAvailability(next) {
     startConnectionsUpdates();
   } else {
     stopConnectionsUpdates();
-    pendingConnectionsPayload = null;
     if (next === "stopped") {
       loading = false;
       failed = false;
@@ -12821,7 +13136,6 @@ function resetMonitoringState() {
   monitoringPaused = false;
   monitoringPausedAt = null;
   serviceAvailability = "loading";
-  pendingConnectionsPayload = null;
   activeConnections.clear();
   closedConnections.clear();
   closingConnectionIds.clear();
@@ -12842,8 +13156,18 @@ async function onPageMount3() {
   renderControls();
   renderConnections();
   watchServiceState();
-  void loadLocalDevices();
-  void loadRouteDisplayNames();
+  stopWatchingVisibility2 = whileVisible(() => {
+    void loadLocalDevices();
+    void loadRouteDisplayNames();
+    startConnectionsUpdates();
+    const timer = setInterval(() => {
+      if (!monitoringPaused) renderConnections();
+    }, RENDER_INTERVAL_MS);
+    return () => {
+      clearInterval(timer);
+      stopConnectionsUpdates();
+    };
+  });
   if (getCachedRuntimeUiState()) {
     void refreshRuntimeUiState({ force: true });
   } else {
@@ -12851,26 +13175,18 @@ async function onPageMount3() {
     if (!monitoringMounted || mountId !== monitoringMountId) {
       return;
     }
-    if (!uiState && serviceAvailability === "loading") {
+    if (!document.hidden && !uiState && serviceAvailability === "loading") {
       setServiceAvailability("unavailable");
     }
   }
   document.addEventListener("selectionchange", flushRenderAfterSelection);
   document.addEventListener("copy", handleMonitoringValueCopy);
-  renderTimer = setInterval(() => {
-    if (monitoringPaused) {
-      return;
-    }
-    renderConnections();
-  }, RENDER_INTERVAL_MS);
 }
 function onPageUnmount3() {
   monitoringMounted = false;
   monitoringMountId += 1;
-  if (renderTimer) {
-    clearInterval(renderTimer);
-    renderTimer = null;
-  }
+  stopWatchingVisibility2?.();
+  stopWatchingVisibility2 = void 0;
   stopConnectionsUpdates();
   serviceStateUnsubscribe?.();
   serviceStateUnsubscribe = null;
@@ -12907,7 +13223,7 @@ async function initController3(controllerDependencies = {}) {
   monitoringControllerInitialized = true;
   onMount("monitoring-status").then(() => {
     registerLifecycleListeners3();
-    if (store.get().tabService.current === "monitoring") {
+    if (store.get().tabService.current === "monitoring" || isActiveLuciTab("monitoring")) {
       onPageMount3();
     }
   });

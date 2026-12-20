@@ -1,3 +1,4 @@
+import { redactCheck } from '../diagnosticRunPersistence';
 import { IDiagnosticsChecksStoreItem, store } from '../../../services';
 
 export function updateCheckStore(
@@ -15,6 +16,6 @@ export function updateCheckStore(
   const targetCheck = minified ? smallCheck : check;
 
   store.set({
-    diagnosticsChecks: [...other, targetCheck],
+    diagnosticsChecks: [...other, redactCheck(targetCheck)],
   });
 }

@@ -361,7 +361,7 @@ assert_eq "1.13.14-extended-2.5.0" \
   "$(printf 'sing-box version 1.13.14-extended-2.5.0\n\nEnvironment: go1.26.4 linux/amd64\n' | ucode "$UPDATER" stdin-first-line-last-field)" \
   "sing-box extended binary version parsing"
 
-# sing-box 1.14 rejects the generated config, so updates are capped at 1.13.
+# Passing the 1.14 DNS tests alone must not raise the automatic update limit.
 sing_box_releases='[{"tag_name":"v1.14.3-extended-2.7.3"},{"tag_name":"v1.14.0-extended-2.7.0-beta.1","prerelease":true},{"tag_name":"v1.13.18-extended-2.6.5"},{"tag_name":"v1.13.16-extended-2.6.2"}]'
 assert_eq "v1.13.18-extended-2.6.5" \
   "$(printf '%s' "$sing_box_releases" | ucode "$UPDATER" sing-box-extended-release-tag 1.13)" \
@@ -376,8 +376,8 @@ if ucode "$UPDATER" sing-box-tag-within-minor v1.14.3-extended-2.7.3 1.13; then
 fi
 ucode "$UPDATER" sing-box-tag-within-minor v2.0.0 1.13 &&
   fail "a newer major sing-box tag must be outside the 1.13 cap" || true
-grep -Fq 'SING_BOX_MAX_SUPPORTED_MINOR = getenv("LOGHORIZON_SING_BOX_MAX_SUPPORTED_MINOR") || "1.13"' "$ACTION_UC" ||
-  fail "sing-box-extended updates must stay on 1.13 until the generator supports 1.14"
+[ "$(ucode "$(dirname "$ACTION_UC")/../core/constants.uc" get LOGHORIZON_SING_BOX_MAX_SUPPORTED_MINOR)" = "1.13" ] ||
+  fail "sing-box-extended updates must stay on 1.13 until the update limit changes"
 
 component_actions_dir="$WORK_DIR/component-actions"
 fake_lib="$WORK_DIR/lib"

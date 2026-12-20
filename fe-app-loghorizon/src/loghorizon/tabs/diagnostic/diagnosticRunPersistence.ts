@@ -1,4 +1,5 @@
-import type { StoreType } from '../../services';
+import { redactLine } from '../../../helpers/redact';
+import type { IDiagnosticsChecksStoreItem, StoreType } from '../../services';
 import type { DiagnosticsProviderOptions } from './diagnostic.store';
 import { DIAGNOSTICS_CHECKS } from './checks/contstants';
 
@@ -14,6 +15,19 @@ export interface PersistedDiagnosticRun {
   updatedAt: number;
   checkCodes?: DIAGNOSTICS_CHECKS[];
   cancelRequested?: boolean;
+}
+
+export function redactCheck(check: IDiagnosticsChecksStoreItem) {
+  return {
+    ...check,
+    title: redactLine(check.title),
+    description: redactLine(check.description),
+    items: check.items.map((item) => ({
+      ...item,
+      key: redactLine(item.key),
+      value: redactLine(item.value),
+    })),
+  };
 }
 
 function getSessionStorage(): Storage | null {
@@ -130,7 +144,10 @@ export function readPersistedDiagnosticRun(
       return null;
     }
 
-    return parsed;
+    return {
+      ...parsed,
+      diagnosticsChecks: parsed.diagnosticsChecks.map(redactCheck),
+    };
   } catch {
     storage.removeItem(DIAGNOSTIC_RUN_STORAGE_KEY);
     return null;
@@ -150,6 +167,7 @@ export function savePersistedDiagnosticRun(
       DIAGNOSTIC_RUN_STORAGE_KEY,
       JSON.stringify({
         ...run,
+        diagnosticsChecks: run.diagnosticsChecks.map(redactCheck),
         updatedAt: Date.now(),
       }),
     );

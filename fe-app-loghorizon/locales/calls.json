@@ -764,6 +764,13 @@
     ]
   },
   {
+    "call": "Check selected (%s)",
+    "key": "Check selected (%s)",
+    "places": [
+      "src/loghorizon/tabs/diagnostic/partials/renderRunAction.ts:42"
+    ]
+  },
+  {
     "call": "Check timeout after which the server is considered dead",
     "key": "Check timeout after which the server is considered dead",
     "places": [
@@ -1633,6 +1640,13 @@
     "key": "Download",
     "places": [
       "src/partials/modal/renderModal.ts:253"
+    ]
+  },
+  {
+    "call": "Download anonymized report",
+    "key": "Download anonymized report",
+    "places": [
+      "src/loghorizon/tabs/diagnostic/partials/renderRunAction.ts:50"
     ]
   },
   {
@@ -3227,6 +3241,13 @@
     ]
   },
   {
+    "call": "Last %s updates · latency uses cached test results",
+    "key": "Last %s updates · latency uses cached test results",
+    "places": [
+      "src/loghorizon/tabs/dashboard/trends.ts:124"
+    ]
+  },
+  {
     "call": "Last checked",
     "key": "Last checked",
     "places": [
@@ -3528,6 +3549,13 @@
     "key": "Maximum time to wait for example.com to resolve during a DNS health check.",
     "places": [
       "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/settings.js:242"
+    ]
+  },
+  {
+    "call": "Median latency",
+    "key": "Median latency",
+    "places": [
+      "src/loghorizon/tabs/dashboard/trends.ts:133"
     ]
   },
   {
@@ -4190,6 +4218,20 @@
     ]
   },
   {
+    "call": "Peak download",
+    "key": "Peak download",
+    "places": [
+      "src/loghorizon/tabs/dashboard/trends.ts:130"
+    ]
+  },
+  {
+    "call": "Peak upload",
+    "key": "Peak upload",
+    "places": [
+      "src/loghorizon/tabs/dashboard/trends.ts:131"
+    ]
+  },
+  {
     "call": "Pending",
     "key": "Pending",
     "places": [
@@ -4780,6 +4822,20 @@
     "places": [
       "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2440",
       "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/server.js:2593"
+    ]
+  },
+  {
+    "call": "Select",
+    "key": "Select",
+    "places": [
+      "src/loghorizon/tabs/diagnostic/partials/renderCheckSection.ts:122"
+    ]
+  },
+  {
+    "call": "Select %s",
+    "key": "Select %s",
+    "places": [
+      "src/loghorizon/tabs/diagnostic/partials/renderCheckSection.ts:116"
     ]
   },
   {
@@ -6149,6 +6205,13 @@
     "key": "Update",
     "places": [
       "src/loghorizon/tabs/updates/initController.ts:757"
+    ]
+  },
+  {
+    "call": "Update failures",
+    "key": "Update failures",
+    "places": [
+      "src/loghorizon/tabs/dashboard/trends.ts:139"
     ]
   },
   {

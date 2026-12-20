@@ -1,0 +1,3 @@
+#!/usr/bin/ucode
+const lib = getenv("LOGHORIZON_LIB") || "/usr/lib/loghorizon";
+exit(system([ "ucode", "-L", lib, "--", lib + "/service/safe.uc", ...ARGV ]));

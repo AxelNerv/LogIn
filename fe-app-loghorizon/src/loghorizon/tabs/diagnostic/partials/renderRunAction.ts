@@ -5,6 +5,9 @@ interface IRenderDiagnosticRunActionProps {
   loading: boolean;
   disabled?: boolean;
   click: () => void;
+  runSelected?: () => void;
+  selectedCount?: number;
+  exportReport?: () => void;
   running?: boolean;
   cancelling?: boolean;
   cancel?: () => void;
@@ -14,6 +17,9 @@ export function renderRunAction({
   loading,
   disabled,
   click,
+  runSelected,
+  selectedCount = 0,
+  exportReport,
   running,
   cancelling,
   cancel,
@@ -30,6 +36,22 @@ export function renderRunAction({
   runButton.setAttribute('aria-busy', String(loading));
 
   const buttons = [runButton];
+  if (runSelected)
+    buttons.push(
+      renderButton({
+        text: _('Check selected (%s)').replace('%s', String(selectedCount)),
+        onClick: runSelected,
+        disabled: disabled || running || cancelling || selectedCount === 0,
+      }),
+    );
+  if (exportReport)
+    buttons.push(
+      renderButton({
+        text: _('Download anonymized report'),
+        onClick: exportReport,
+        disabled: running,
+      }),
+    );
   if (running) {
     const cancelText = cancelling ? _('Cancelling') : _('Cancel');
     const cancelButton = renderButton({

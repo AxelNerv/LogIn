@@ -87,7 +87,11 @@ printf 'loghorizon.demo.action=outbound\nloghorizon.demo.domain_ip_lists=%s\n' "
 mkdir -p "$WORK_DIR/bin"
 cat >"$WORK_DIR/bin/nft" <<'SH'
 #!/bin/sh
-echo "$*" >>"$NFT_LOG"
+if [ "$1" = -f ]; then
+  cat "$2" >>"$NFT_LOG"
+else
+  echo "$*" >>"$NFT_LOG"
+fi
 SH
 chmod +x "$WORK_DIR/bin/nft"
 PATH="$WORK_DIR/bin:$PATH" NFT_LOG="$WORK_DIR/nft.log" LOGHORIZON_UCI_STATE_FILE="$WORK_DIR/uci.state" \

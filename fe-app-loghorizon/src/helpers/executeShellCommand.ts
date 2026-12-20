@@ -1,3 +1,5 @@
+import { logIn } from '../loghorizon/types';
+import { redactLine } from './redact';
 import { COMMAND_TIMEOUT } from '../constants';
 import { withTimeout } from './withTimeout';
 
@@ -22,12 +24,16 @@ export async function executeShellCommand({
     return await withTimeout(
       fs.exec(command, args),
       timeout,
-      [command, ...args].join(' '),
+      Object.values(logIn.AvailableMethods).includes(
+        args[0] as logIn.AvailableMethods,
+      )
+        ? args[0]
+        : 'exec',
     );
   } catch (err) {
     const error = err as Error & { code?: unknown };
     const code = typeof error?.code === 'number' ? error.code : 1;
 
-    return { stdout: '', stderr: error?.message, code };
+    return { stdout: '', stderr: redactLine(error?.message || ''), code };
   }
 }

@@ -64,3 +64,30 @@ describe('LogHorizonLogWatcher', () => {
     ]);
   });
 });
+it('ignores a logread response received after pausing and fetches again on resume', async () => {
+  const watcher = LogHorizonLogWatcher.getInstance();
+  const seen: string[] = [];
+  let resolve!: (value: string) => void;
+  let called = 0;
+  watcher.init(
+    () =>
+      ++called === 1
+        ? new Promise((r) => {
+            resolve = r;
+          })
+        : 'fresh',
+    { onNewLog: (line) => seen.push(line) },
+  );
+  watcher.start();
+  try {
+    watcher.pause();
+    resolve('stale');
+    await Promise.resolve();
+    expect(seen).toEqual([]);
+    watcher.resume();
+    await Promise.resolve();
+    expect(seen).toEqual(['fresh']);
+  } finally {
+    watcher.stop();
+  }
+});

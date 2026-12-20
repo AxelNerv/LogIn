@@ -15,6 +15,7 @@ import type { PersistedDiagnosticRun } from './diagnosticRunPersistence';
 
 interface RunOptions {
   code?: DIAGNOSTICS_CHECKS;
+  codes?: DIAGNOSTICS_CHECKS[];
   resume?: PersistedDiagnosticRun;
   refreshProviders: () => Promise<void>;
   getProviderOptions: () => DiagnosticsProviderOptions;
@@ -85,11 +86,21 @@ export async function runDiagnosticChecks(
   )
     return false;
 
+  const selection = options.codes && [...new Set(options.codes)];
+  if (
+    selection &&
+    (!selection.length ||
+      selection.some(
+        (code) => !Object.values(DIAGNOSTICS_CHECKS).includes(code),
+      ))
+  )
+    return false;
   const providerOptions =
     options.resume?.providerOptions ?? options.getProviderOptions();
   const run: ActiveRun = {
     codes:
       options.resume?.checkCodes ??
+      selection ??
       (options.code
         ? [options.code]
         : getDiagnosticRunners(providerOptions).map((r) => r.code)),
@@ -124,7 +135,7 @@ export async function runDiagnosticChecks(
     if (!run.cancelRequested) {
       await options.refreshProviders();
       run.providerOptions = options.getProviderOptions();
-      if (!options.resume && !options.code)
+      if (!options.resume && !options.code && !selection)
         run.codes = getDiagnosticRunners(run.providerOptions).map(
           (r) => r.code,
         );

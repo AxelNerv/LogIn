@@ -62,6 +62,7 @@ export function render() {
             }),
           ),
         ]),
+        E('div', { id: 'dashboard-trends' }),
         // All outbounds
         E(
           'div',

@@ -2,6 +2,8 @@
 
 let fs = require("fs");
 let uci = require("core.uci");
+let flow = require("diagnostics.rule_flow");
+let rules = require("diagnostics.rule_match");
 let runtime_constants = require("singbox.constants");
 
 const CONFIG_NAME = getenv("LOGHORIZON_CONFIG_NAME") || "loghorizon";
@@ -47,44 +49,6 @@ function step(name, success, message, details) {
     return value;
 }
 
-function valid_domain(domain) {
-    return domain != "" && length(domain) <= 253 && match(domain, /[^A-Za-z0-9.-]/) == null &&
-        substr(domain, 0, 1) != "." && substr(domain, length(domain) - 1) != ".";
-}
-
-function contains(values, needle) {
-    needle = as_string(needle);
-    for (let value in as_array(values))
-        if (as_string(value) == needle) return true;
-    return false;
-}
-
-function suffix_match(domain, suffix) {
-    domain = lc(domain);
-    suffix = lc(as_string(suffix));
-    return suffix != "" && (domain == suffix ||
-        (length(domain) > length(suffix) && substr(domain, length(domain) - length(suffix) - 1) == "." + suffix));
-}
-
-function direct_domain_match(rule, domain) {
-    domain = lc(domain);
-    for (let value in as_array(rule.domain))
-        if (lc(as_string(value)) == domain) return "domain";
-    for (let value in as_array(rule.domain_suffix))
-        if (suffix_match(domain, value)) return "domain_suffix";
-    for (let value in as_array(rule.domain_keyword))
-        if (index(domain, lc(as_string(value))) >= 0) return "domain_keyword";
-    for (let value in as_array(rule.domain_regex)) {
-        let pattern = replace(as_string(value), /\(\?[imsU-]+\)/g, "");
-        try {
-            if (match(domain, regexp(pattern)) != null) return "domain_regex";
-        }
-        catch (e) {
-        }
-    }
-    return "";
-}
-
 function ruleset_map(config) {
     let result = {};
     for (let item in as_array(config.route && config.route.rule_set))
@@ -99,178 +63,11 @@ function ruleset_match(item, domain) {
     let format = as_string(item.format || "source");
     let stat = fs.stat(path);
     if (stat == null || int(stat.size || 0) <= 0)
-        return { matched: false, error: "rule set file is missing or empty", path, format };
+        return { matched: false, error: "rule set file is missing or empty" };
     let result = command_capture([ SING_BOX_BIN, "rule-set", "match", path, domain, "-f", format ], true);
     if (result.status != 0)
-        return { matched: false, error: result.output != "" ? result.output : "sing-box rule-set match failed", path, format };
-    return { matched: result.output != "", path, format };
-}
-
-function rule_allows_tproxy(rule) {
-    let inbounds = as_array(rule.inbound);
-    return length(inbounds) == 0 || contains(inbounds, "tproxy-in") || contains(inbounds, "tproxy6-in");
-}
-
-function dns_inbound_is_dedicated(inbound) {
-    inbound = as_string(inbound);
-    return index(inbound, "dns-health-") == 0 || inbound == "source-dns-in";
-}
-
-function dns_rule_is_health_probe(rule) {
-    if (type(rule) != "object")
-        return false;
-
-    let inbounds = as_array(rule.inbound);
-    if (length(inbounds) > 0) {
-        let all_dedicated = true;
-        for (let inbound in inbounds) {
-            if (!dns_inbound_is_dedicated(inbound)) {
-                all_dedicated = false;
-                break;
-            }
-        }
-        if (all_dedicated)
-            return true;
-    }
-
-    if (as_string(rule.type) == "logical" && as_string(rule.mode) == "and" && type(rule.rules) == "array") {
-        for (let sub in rule.rules)
-            if (dns_rule_is_health_probe(sub))
-                return true;
-    }
-
-    return false;
-}
-
-function unsupported_rule_keys(rule, allowed) {
-    let result = [];
-    for (let key in keys(rule)) {
-        if (key == "invert" && rule[key] !== true) continue;
-        if (!allowed[key]) push(result, key);
-    }
-    return result;
-}
-
-function value_matches(values, expected) {
-    expected = as_string(expected);
-    for (let value in as_array(values))
-        if (as_string(value) == expected) return true;
-    return false;
-}
-
-function port_range_matches(values, port) {
-    port = int(port);
-    for (let value in as_array(values)) {
-        let bounds = split(as_string(value), ":");
-        if (length(bounds) == 2 && port >= int(bounds[0]) && port <= int(bounds[1])) return true;
-    }
-    return false;
-}
-
-function rule_matches_flow_context(rule, context) {
-    if (rule.network != null && !value_matches(rule.network, context.network)) return false;
-    if (rule.protocol != null && !value_matches(rule.protocol, context.protocol)) return false;
-    if (rule.port != null || rule.port_range != null) {
-        let port_matched = (rule.port != null && value_matches(rule.port, context.port)) ||
-            (rule.port_range != null && port_range_matches(rule.port_range, context.port));
-        if (!port_matched) return false;
-    }
-    if (rule.ip_version != null && !value_matches(rule.ip_version, context.ip_version)) return false;
-    return true;
-}
-
-function has_domain_matchers(rule) {
-    return length(as_array(rule.domain)) > 0 || length(as_array(rule.domain_suffix)) > 0 ||
-        length(as_array(rule.domain_keyword)) > 0 || length(as_array(rule.domain_regex)) > 0 ||
-        length(as_array(rule.rule_set)) > 0;
-}
-
-const ROUTE_RULE_KEYS = {
-    action: true, outbound: true, inbound: true,
-    domain: true, domain_suffix: true, domain_keyword: true, domain_regex: true, rule_set: true,
-    network: true, protocol: true, port: true, port_range: true, ip_version: true,
-    method: true, no_drop: true
-};
-
-const DNS_RULE_KEYS = {
-    action: true, server: true, query_type: true,
-    domain: true, domain_suffix: true, domain_keyword: true, domain_regex: true, rule_set: true,
-    disable_cache: true, rewrite_ttl: true, client_subnet: true
-};
-
-function find_route(config, domain, context) {
-    let sets = ruleset_map(config);
-    let checked_sets = [];
-    let index_value = -1;
-    for (let rule in as_array(config.route && config.route.rules)) {
-        index_value++;
-        if (type(rule) != "object" || !rule_allows_tproxy(rule))
-            continue;
-        let action = as_string(rule.action);
-        if (action != "route" && action != "reject") continue;
-        let direct = direct_domain_match(rule, domain);
-        let matcher = direct;
-        for (let tag in as_array(rule.rule_set)) {
-            tag = as_string(tag);
-            let result = ruleset_match(sets[tag], domain);
-            push(checked_sets, { tag, matched: result.matched, error: result.error || "", path: result.path || "" });
-            if (result.error != null && result.error != "")
-                return { found: false, error: "cannot inspect rule set " + tag + ": " + result.error, checked_sets };
-            if (result.matched && matcher == "") matcher = "rule_set:" + tag;
-        }
-        if (!rule_matches_flow_context(rule, context)) continue;
-        let unsupported = unsupported_rule_keys(rule, ROUTE_RULE_KEYS);
-        // Destination IPs are alternatives to a confirmed domain match.
-        // Without one, we cannot infer a match from the address range alone.
-        if (matcher != "")
-            unsupported = filter(unsupported, key => key != "ip_cidr");
-        if (matcher == "" && has_domain_matchers(rule)) continue;
-        if (length(unsupported) > 0)
-            return { found: false, indeterminate: true, index: index_value,
-                error: "cannot verify route rule with unsupported conditions: " + join(", ", unsupported), checked_sets };
-        if (action == "reject")
-            return { found: false, rejected: true, index: index_value,
-                error: "traffic is rejected by an earlier generated route rule", matcher, checked_sets };
-        return { found: true, index: index_value, outbound: as_string(rule.outbound), matcher, checked_sets };
-    }
-    return { found: false, checked_sets };
-}
-
-function find_dns_route(config, domain) {
-    let sets = ruleset_map(config);
-    let index_value = -1;
-    for (let rule in as_array(config.dns && config.dns.rules)) {
-        index_value++;
-        if (type(rule) != "object") continue;
-        let action = as_string(rule.action);
-        if (action != "route" && action != "reject") continue;
-        // A plain domain-path check represents an ordinary client lookup. DNS
-        // health probes and other dedicated inbounds are separate flows and
-        // must not make the result indeterminate merely because they appear
-        // before the client rule in the generated config.
-        if (dns_rule_is_health_probe(rule)) continue;
-        let query_types = as_array(rule.query_type);
-        if (length(query_types) > 0 && !contains(query_types, "A") && !contains(query_types, 1)) continue;
-        let direct = direct_domain_match(rule, domain);
-        let matcher = direct;
-        for (let tag in as_array(rule.rule_set)) {
-            tag = as_string(tag);
-            let result = ruleset_match(sets[tag], domain);
-            if (result.error != null && result.error != "")
-                return { found: false, error: "cannot inspect DNS rule set " + tag + ": " + result.error };
-            if (result.matched && matcher == "") matcher = "rule_set:" + tag;
-        }
-        let unsupported = unsupported_rule_keys(rule, DNS_RULE_KEYS);
-        if (matcher == "" && has_domain_matchers(rule)) continue;
-        if (length(unsupported) > 0)
-            return { found: false, indeterminate: true, index: index_value,
-                error: "cannot verify DNS rule with unsupported conditions: " + join(", ", unsupported) };
-        if (action == "reject")
-            return { found: false, rejected: true, index: index_value,
-                error: "DNS query is rejected by an earlier generated rule", matcher };
-        return { found: true, index: index_value, server: as_string(rule.server), matcher };
-    }
-    return { found: false };
+        return { matched: false, error: "sing-box rule-set match failed" };
+    return { matched: match(result.output, /(^|\n)match rules?\./) != null };
 }
 
 function outbound_exists(config, tag) {
@@ -279,88 +76,157 @@ function outbound_exists(config, tag) {
     return false;
 }
 
-function dns_result(domain) {
-    let result = command_capture([ DIG_BIN, "+short", domain, "A" ], false);
-    let addresses = [];
-    for (let line in split(result.output, "\n")) {
-        line = trim(line);
-        if (match(line, /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/) != null) push(addresses, line);
+function section_map() {
+    let sections = {};
+    for (let row in uci.section_objects(CONFIG_NAME, "section")) {
+        if (row.enabled == "0") continue;
+        let name = row[".name"];
+        let key = runtime_constants.outbound_tag(name);
+        if (row.action == "bypass") key = runtime_constants.BYPASS_OUTBOUND_TAG;
+        if (row.action == "block") key = "reject";
+        // Multiple bypass/block sections share a single generated target.
+        sections[key] = exists(sections, key) ? "" : name;
     }
-    let fakeip = false;
-    for (let address in addresses)
-        if (match(address, /^198\.(18|19)\./) != null) fakeip = true;
-    return { success: result.status == 0 && length(addresses) > 0, addresses, fakeip };
+    return sections;
 }
 
-function latency_result(tag, domain) {
-    let result = command_capture([ LOGHORIZON_BIN, "clash_api", "get_proxy_latency", tag,
-        TEST_TIMEOUT, "https://" + domain + "/" ], false);
+function check_dns(config, request, inspect) {
+    // dig runs on the router. A device-filtered DNS policy is a prediction
+    // and cannot be verified by comparing it to the router's own answer.
+    let ctx = request.context;
+    let v6 = ctx.ip_version == 6;
+    let query_type = v6 ? "AAAA" : "A";
+    let resolver = rules.find(config, { domain: request.domain, context: { ip_version: ctx.ip_version } },
+        inspect, true, {}).winner;
+    let result = command_capture([ DIG_BIN, "+short", request.domain, query_type ], false);
+    let addresses = [];
+    let fakeip = false;
+    let range = v6 ? runtime_constants.FAKEIP_INET6_RANGE : runtime_constants.FAKEIP_INET4_RANGE;
+    for (let line in split(result.output, "\n")) {
+        let address = trim(line);
+        if (length(iptoarr(address)) != (v6 ? 16 : 4)) continue;
+        push(addresses, address);
+        if (flow.matches_cidrs(range, address, ctx.ip_version)) fakeip = true;
+    }
+    let resolved = result.status == 0 && length(addresses) > 0;
+    let expected_fakeip = resolver.action == "route" ? resolver.server == runtime_constants.FAKEIP_DNS_SERVER_TAG : null;
+    let error = resolver.error || (resolver.action == "reject" ? "DNS query is rejected by an earlier generated rule" : "");
+    let ok = resolved && !error && (expected_fakeip == null || fakeip == expected_fakeip);
+    let details = {
+        scope: "router", query_type, addresses, fakeip, expected_fakeip,
+        server: resolver.server || "", matcher: resolver.matcher || ""
+    };
+    if (ctx.source_ip) details.source_policy = rules.find(config, request, inspect, true, {}).winner;
+    return step("dns", ok, error || (!resolved ? "Domain did not resolve" :
+        (ok ? "DNS answer matches the generated DNS rule" :
+        (expected_fakeip ? "Generated rule expects FakeIP but DNS returned a real address" :
+        "DNS returned a stale or unexpected FakeIP address"))), details);
+}
+
+function check_connection(tag, request) {
+    let ctx = request.context;
+    let http = ctx.protocol == "http";
+    let host = ctx.destination_ip == request.domain && ctx.ip_version == 6 ? "[" + request.domain + "]" : request.domain;
+    let port = ctx.port == (http ? 80 : 443) ? "" : ":" + ctx.port;
+    let url = (http ? "http://" : "https://") + host + port + "/";
+    let result = command_capture([ LOGHORIZON_BIN, "clash_api", "get_proxy_latency", tag, TEST_TIMEOUT, url ], false);
     let value = null;
     try { value = json(result.output); } catch (e) { }
-    let delay = type(value) == "object" ? int(value.delay || 0) : 0;
-    return { success: result.status == 0 && delay > 0, delay, output: result.output };
+    let delay = type(value) == "object" && type(value.delay) == "int" ? value.delay : 0;
+    return { attempted: true, confirmed: result.status == 0 && delay > 0, delay,
+        scope: "outbound", url, family_forced: ctx.destination_ip == request.domain };
 }
 
-function main(section, domain) {
-    section = as_string(section);
-    domain = lc(as_string(domain));
+function main(section, target, options_json) {
+    let request = flow.parse(target, options_json);
     let steps = [];
-    if (section == "" || match(section, /[^A-Za-z0-9_-]/) != null || !valid_domain(domain)) {
-        print(sprintf("%J\n", { success: false, section, domain, steps: [ step("input", false, "Invalid section or domain", null) ] }));
+    let connection = { attempted: false, confirmed: false };
+    if (request.error || !section || match(section, /[^A-Za-z0-9_-]/)) {
+        print(sprintf("%J\n", { success: false, status: "invalid", error: request.error || "section",
+            connection, steps: [ step("input", false, "Invalid section or flow", null) ] }));
         return 1;
     }
 
     let enabled = as_string(uci.get(CONFIG_NAME + "." + section + ".enabled")) != "0";
     let action = as_string(uci.get(CONFIG_NAME + "." + section + ".action"));
-    push(steps, step("section", enabled && action != "", enabled ? "Section is enabled" : "Section is disabled", { action }));
-
+    let active = enabled && action != "";
+    push(steps, step("section", active, active ? "Section is enabled" : "Section is disabled or missing", { action }));
+    let domain = request.domain;
+    let flow_context = request.context;
+    let mode = request.mode;
     let config = null;
     try { config = json(as_string(fs.readfile(CONFIG_PATH))); } catch (e) { }
-    if (type(config) != "object") {
-        push(steps, step("config", false, "Generated sing-box config is unavailable", { path: CONFIG_PATH }));
-        print(sprintf("%J\n", { success: false, section, domain, steps }));
+    if (type(config) != "object" || type(config.route) != "object") {
+        push(steps, step("config", false, "Generated sing-box config is unavailable", null));
+        print(sprintf("%J\n", { success: false, status: "indeterminate", error: "config",
+            section, domain, mode, flow_context, connection, steps }));
         return 1;
     }
     push(steps, step("config", true, "Generated sing-box config loaded", null));
 
-    let flow_context = { network: "tcp", protocol: "tls", port: 443, ip_version: 4 };
-    let route = find_route(config, domain, flow_context);
-    let expected = runtime_constants.tag(section, "out");
-    let route_ok = route.found === true && route.outbound == expected;
-    let route_message = route.error || (route.found ?
-        (route_ok ? "Domain selects the requested section" : "Domain is intercepted by another section") :
-        "No matching route rule was found");
-    push(steps, step("route", route_ok, route_message, {
-        expected_outbound: expected,
-        actual_outbound: route.outbound || "",
-        matcher: route.matcher || "",
-        rule_index: route.index != null ? route.index : null,
-        flow_context,
-        checked_rule_sets: route.checked_sets || []
+    let sets = ruleset_map(config);
+    let checked_rule_sets = [];
+    let cache = {};
+    let inspect = function(tag, dns) {
+        let key = (dns && flow_context.destination_ip ? "dns:" : "route:") + tag;
+        if (!exists(cache, key)) {
+            let item = ruleset_match(sets[tag], domain);
+            if (!dns && !item.matched && !item.error && flow_context.destination_ip && domain != flow_context.destination_ip)
+                item = ruleset_match(sets[tag], flow_context.destination_ip);
+            cache[key] = item;
+            push(checked_rule_sets, { tag, matched: item.matched, error: item.error || "" });
+        }
+        return cache[key];
+    };
+
+    let scan = rules.find(config, request, inspect, false, section_map());
+    let route = scan.winner;
+    let expected = action == "bypass" ? runtime_constants.BYPASS_OUTBOUND_TAG : runtime_constants.outbound_tag(section);
+    if (action == "bypass" && route.action == "route" && route.outbound == expected && !route.section) {
+        route.indeterminate = true;
+        route.condition = "shared_outbound";
+        route.error = "The shared bypass outbound does not identify a unique section";
+    }
+    let matched = !route.indeterminate && route.action == "route" && route.outbound == expected;
+    let status = route.indeterminate ? "indeterminate" : (matched ? "matched" : "not_matched");
+    let route_message = route.error || (route.action == "reject" ? "Traffic is rejected by an earlier generated route rule" :
+        (route.action == "hijack-dns" ? "Traffic is intercepted by the DNS handler" :
+        (route.action == "final" ? "No matching route rule was found" :
+        (matched ? "Domain selects the requested section" : "Domain is intercepted by another section"))));
+    push(steps, step("route", matched, route_message, {
+        expected_outbound: expected, actual_outbound: route.outbound || "", matcher: route.matcher || "",
+        rule_index: route.index, flow_context, checked_rule_sets: slice(checked_rule_sets, 0)
     }));
 
     let outbound_ok = outbound_exists(config, expected);
     push(steps, step("outbound", outbound_ok, outbound_ok ? "Requested outbound exists" : "Requested outbound is missing", { tag: expected }));
+    let success = active && matched && outbound_ok;
+    if (mode == "manual") {
+        let supported = flow_context.network == "tcp" && (flow_context.protocol == "tls" || flow_context.protocol == "http");
+        if (!supported || (!success && options_json)) {
+            connection.reason = supported ? "route" : "unsupported_protocol";
+            success = false;
+        }
+        else {
+            // Preserve legacy BlockCheck's independent DNS and outbound checks.
+            let dns = null;
+            if (domain != flow_context.destination_ip) {
+                dns = check_dns(config, request, inspect);
+                push(steps, dns);
+            }
+            if (outbound_ok) connection = check_connection(expected, request);
+            push(steps, step("api", connection.confirmed,
+                connection.confirmed ? "Outbound answered through Clash API" : "Outbound health request failed", connection));
+            success = success && (!dns || dns.success) && connection.confirmed;
+            if (success) status = "confirmed";
+        }
+    }
 
-    let dns = dns_result(domain);
-    let dns_route = find_dns_route(config, domain);
-    let expected_fakeip = dns_route.found === true ? dns_route.server == "fakeip-server" : null;
-    let dns_ok = dns.success && !dns_route.error &&
-        (expected_fakeip == null || dns.fakeip == expected_fakeip);
-    dns.expected_fakeip = expected_fakeip;
-    dns.server = dns_route.server || "";
-    dns.matcher = dns_route.matcher || "";
-    push(steps, step("dns", dns_ok, !dns.success ? "Domain did not resolve" :
-        (dns_route.error || (dns_ok ? "DNS answer matches the generated DNS rule" :
-        (expected_fakeip ? "Generated rule expects FakeIP but DNS returned a real address" :
-        "DNS returned a stale or unexpected FakeIP address"))), dns));
-
-    let latency = outbound_ok ? latency_result(expected, domain) : { success: false, delay: 0, output: "" };
-    push(steps, step("api", latency.success, latency.success ? "Outbound answered through Clash API" : "Outbound health request failed", latency));
-
-    let success = enabled && action != "" && route_ok && outbound_ok && dns_ok && latency.success;
-    print(sprintf("%J\n", { success, section, domain, action, expected_outbound: expected, steps }));
+    print(sprintf("%J\n", {
+        success, status, mode, section, domain, action, expected_outbound: expected,
+        flow_context, route, overlaps: scan.overlaps, uncertain: scan.uncertain, connection, steps
+    }));
     return success ? 0 : 2;
 }
 
-exit(main(ARGV[1], ARGV[2]));
+exit(main(ARGV[1], ARGV[2], ARGV[3]));

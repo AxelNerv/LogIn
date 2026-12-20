@@ -283,7 +283,7 @@ function pid_alive(pid) {
 }
 
 function lock_dir_write_owner(lock_dir, owner_pid) {
-    return write_text_file(as_string(lock_dir) + "/pid", as_string(owner_pid) + "\n");
+    return require("service.snapshot").write_atomic(as_string(lock_dir) + "/pid", as_string(owner_pid) + "\n");
 }
 
 function release_runtime_dir_lock(lock_dir) {
@@ -349,7 +349,7 @@ function write_reload_state(path, values) {
     if (!ensure_parent_dir(path))
         exit(1);
 
-    if (!fs.writefile(path, reload_state_text(values)))
+    if (!require("service.snapshot").write_atomic(path, reload_state_text(values)))
         exit(1);
 }
 
@@ -359,7 +359,7 @@ function copy_file(source, target) {
         return false;
     if (!ensure_parent_dir(target))
         return false;
-    return write_text_file(target, data);
+    return require("service.snapshot").write_atomic(target, data);
 }
 
 function cleanup_rule_condition_cache(path) {
@@ -705,11 +705,12 @@ function has_community_subnet_list(value) {
 function rule_has_list_update_source(enabled, action, community_lists, remote_domain_lists, remote_subnet_lists, rule_set_with_subnets, domain_ip_lists) {
     if (!arg_bool(enabled))
         return false;
+    if (trim(as_string(community_lists)) != "")
+        return true;
     if (as_string(action) == "dns")
         return list_has_remote_references(domain_ip_lists);
 
     return (
-        has_community_subnet_list(community_lists) ||
         as_string(remote_domain_lists) != "" ||
         as_string(remote_subnet_lists) != "" ||
         as_string(rule_set_with_subnets) != "" ||
@@ -1101,12 +1102,13 @@ function append_list_update_signature_body(body, section) {
     let action = option(section, "action", "");
     body = signature_add_value(body, "lists." + name + ".action", action);
     if (action == "dns") {
+        body = signature_add_value(body, "lists." + name + ".community_lists", connections.community_lists_value(section));
         body = signature_add_value(body, "lists." + name + ".domain_ip_lists", option(section, "domain_ip_lists", ""));
         return body;
     }
 
     body = signature_add_value(body, "lists." + name + ".ports", section_rule_ports_csv(section));
-    body = signature_add_value(body, "lists." + name + ".community_subnet_lists", rule_config.filter_community_subnet_lists_value(connections.community_lists_value(section)));
+    body = signature_add_value(body, "lists." + name + ".community_lists", connections.community_lists_value(section));
     body = signature_add_value(body, "lists." + name + ".remote_domain_lists", option(section, "remote_domain_lists", ""));
     body = signature_add_value(body, "lists." + name + ".remote_subnet_lists", option(section, "remote_subnet_lists", ""));
     body = signature_add_value(body, "lists." + name + ".rule_set_with_subnets", connections.rule_sets_with_subnets_value(section));
@@ -1126,6 +1128,9 @@ function list_update_signature_body(sections) {
 
 function cron_signature_body(settings, sections) {
     let body = signature_add_value("", "settings.update_interval", settings_update_interval(settings));
+    for (let row in sections)
+        if (option(row, "temporary_until", "") != "" && bool_option(row, "enabled", true))
+            body = signature_add_value(body, "timed." + section_name(row), option(row, "temporary_until", ""));
     body = signature_add_value(body, "settings.component_update_check_interval", settings_component_update_check_interval(settings));
 
     for (let section in sections)
@@ -1235,6 +1240,8 @@ function append_sing_box_rule_signature_body(body, section, sections) {
         return body;
 
     let prefix = "rule." + name;
+    if (option(section, "temporary_until", "") != "")
+        body = signature_add_value(body, prefix + ".until", option(section, "temporary_until", ""));
     body = signature_add_value(body, prefix + ".action", action);
 
     if (connections.is_connections_action(action)) {

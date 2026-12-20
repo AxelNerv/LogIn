@@ -106,7 +106,38 @@ export const styles = `
     min-width: 0;
 }
 
-.lgh_dashboard-page__widgets-section__item__title {}
+
+#dashboard-trends {
+    margin-top: 12px;
+}
+#dashboard-trends > small {
+    color: var(--text-color-medium, inherit);
+}
+.lgh-trend {
+    min-width: 0;
+    padding: 6px 10px 8px;
+    border-bottom: 1px solid var(--background-color-low, lightgray);
+}
+.lgh-trend > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 2px 6px;
+    font-variant-numeric: tabular-nums;
+    font-size: 13px;
+}
+.lgh-trend svg {
+    display: block;
+    margin-top: 6px;
+    width: 100%;
+    height: 32px;
+    color: var(--primary-color-high, #3089ce);
+}
+.lgh-trend--up svg { color: var(--success-color-medium, #25957b); }
+.lgh-trend--latency svg { color: var(--warn-color-medium, #bf862e); }
+.lgh-trend--failures svg { color: var(--error-color-medium, #c55b55); }
+
 
 .lgh_dashboard-page__widgets-section__item__row {
     min-width: 0;

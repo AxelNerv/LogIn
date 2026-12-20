@@ -23,6 +23,10 @@ function constants_map() {
     c.LOGHORIZON_SERVICE_NAME = env("LOGHORIZON_SERVICE_NAME", "loghorizon");
     c.LOGHORIZON_SERVICE_INIT = env("LOGHORIZON_SERVICE_INIT", "/etc/init.d/loghorizon");
     c.LOGHORIZON_RELEASE_REPO = env("LOGHORIZON_RELEASE_REPO", "AxelNerv/LogIn");
+    let commit = "__COMPILED_COMMIT_VARIABLE__";
+    c.LOGHORIZON_BUILD_COMMIT = match(commit, /^[0-9a-f]{40}$/) ? commit : "unknown";
+    c.LOGHORIZON_SING_BOX_MAX_SUPPORTED_MINOR = "1.13";
+    c.LOGHORIZON_RELEASE_CACHE = env("LOGHORIZON_RUNTIME_STATE_DIR", "/var/run/loghorizon") + "/release-preview.json";
     c.LOGHORIZON_LUCI_VIEW_NAMESPACE = env("LOGHORIZON_LUCI_VIEW_NAMESPACE", "loghorizon");
     c.LOGHORIZON_LUCI_VIEW_DIR = env("LOGHORIZON_LUCI_VIEW_DIR", "/www/luci-static/resources/view/" + c.LOGHORIZON_LUCI_VIEW_NAMESPACE);
     c.LOGHORIZON_LUCI_I18N_DOMAIN = env("LOGHORIZON_LUCI_I18N_DOMAIN", "loghorizon");

@@ -1,3 +1,4 @@
+import { redactLine, recentLogLines } from '../../../helpers/redact';
 import { executeShellCommand } from '../../../helpers';
 import { logIn } from '../../types';
 
@@ -10,8 +11,6 @@ interface CallBaseMethodOptions {
 
 const TEXT_OUTPUT_METHODS = new Set<logIn.AvailableMethods>([
   logIn.AvailableMethods.GLOBAL_CHECK,
-  logIn.AvailableMethods.CHECK_LOGS,
-  logIn.AvailableMethods.CHECK_SING_BOX_LOGS,
 ]);
 
 export async function callBaseMethod<T>(
@@ -34,11 +33,19 @@ export async function callBaseMethod<T>(
     ) {
       return {
         success: false,
-        error: response.stderr || response.stdout || '',
+        error: redactLine(response.stderr || response.stdout || ''),
       };
     }
 
     if (response.stdout) {
+      if (
+        method === logIn.AvailableMethods.CHECK_LOGS ||
+        method === logIn.AvailableMethods.CHECK_SING_BOX_LOGS
+      )
+        return {
+          success: true,
+          data: recentLogLines(response.stdout).join('\n') as T,
+        };
       if (options.expectText || TEXT_OUTPUT_METHODS.has(method)) {
         return {
           success: true,
@@ -75,12 +82,12 @@ export async function callBaseMethod<T>(
 
     return {
       success: false,
-      error: response.stderr || '',
+      error: redactLine(response.stderr || ''),
     };
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : '',
+      error: error instanceof Error ? redactLine(error.message) : '',
     };
   }
 }

@@ -24,12 +24,10 @@ function read_json_file(path) {
 }
 
 function write_text_file(path, text) {
-    let result = fs.writefile(path, text);
-    if (result == null)
+    if (fs.writefile(path, text) !== length(text))
         return false;
-    if (type(result) == "boolean" && !result)
-        return false;
-    return true;
+    let info = fs.stat(path);
+    return info && info.size == length(text);
 }
 
 function write_json_file(path, value) {
@@ -122,6 +120,11 @@ function combine_plain_destinations(ruleset) {
     ruleset.rules = [ combined ];
 }
 
+function candidate_path(path) {
+    let stamp = clock();
+    return sprintf("%s.candidate.%d.%d", path, stamp[0], stamp[1]);
+}
+
 function patch_source_values(path, key, values, plain_list) {
     let ruleset = object_or_empty(read_json_file(path));
     values = array_or_empty(values);
@@ -140,12 +143,27 @@ function patch_source_values(path, key, values, plain_list) {
     let found = false;
     for (let rule in ruleset.rules) {
         if (type(rule) == "object" && rule[key] != null) {
+            if (plain_list) {
+                let plain = true;
+                for (let field in keys(rule))
+                    if (field != "domain_suffix" && field != "ip_cidr")
+                        plain = false;
+                if (!plain)
+                    continue;
+            }
             let merged = [];
             for (let item in array_or_empty(rule[key]))
                 push(merged, item);
             for (let item in values)
                 push(merged, item);
-            rule[key] = unique_values(merged);
+            if (plain_list) {
+                let seen = {};
+                for (let item in merged)
+                    seen[item] = true;
+                rule[key] = sort(keys(seen));
+            }
+            else
+                rule[key] = unique_values(merged);
             found = true;
             break;
         }
@@ -160,72 +178,173 @@ function patch_source_values(path, key, values, plain_list) {
     if (plain_list)
         combine_plain_destinations(ruleset);
 
-    if (!write_json_file(path, ruleset))
+    let candidate = candidate_path(path);
+    if (!write_json_file(candidate, ruleset) || !fs.rename(candidate, path)) {
+        fs.unlink(candidate);
         exit(1);
+    }
 }
 
 function patch_source(path, key, value_text) {
     patch_source_values(path, key, json_decode_text(value_text));
 }
 
-function normalize_plain_ruleset_value(value, kind) {
-    if (kind == "domains")
-        return ip.valid_ipv4(value, false, false) ? null : domain_config.suffix_to_ascii(value);
-    if (kind == "subnets")
-        return ip.nft_ip_or_cidr(value) ? value : null;
+// Normalized, tagged records allow BusyBox sort -u to deduplicate across
+// sources without building a second copy of the complete JSON in ucode.
+function plain_record(value) {
+    if (match(value, /[:\/]/) || match(value, /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+\.?$/))
+        return substr(value, -1) != "." && ip.nft_ip_or_cidr(value) ? "i" + value : null;
 
-    return null;
+    let domain = domain_config.suffix_to_ascii(value);
+    return domain != null ? "d" + domain : null;
 }
 
-function write_optional_lines(path, lines) {
-    if (path == null || path == "")
-        return;
-
-    if (!write_text_file(path, length(lines) > 0 ? join("\n", lines) + "\n" : ""))
-        exit(1);
+function write_chunk(file, values) {
+    if (!length(values))
+        return true;
+    let data = join("\n", values) + "\n";
+    return file.write(data) === length(data);
 }
 
-function import_plain_list(plain_path, ruleset_path, key, kind, chunk_size_text, invalid_path, counts_path) {
-    let data = fs.readfile(plain_path);
-    if (data == null)
-        exit(1);
+// A buffered write can appear to succeed and fail only on close (ENOSPC).
+function close_output(file, path) {
+    if (!file)
+        return false;
+    let size = file.tell();
+    file.close();
+    let stat = fs.stat(path);
+    return stat && size != null && stat.size === size;
+}
 
-    let chunk_size = int(chunk_size_text || 5000);
-    if (chunk_size < 1)
-        chunk_size = 5000;
-
+function scan_plain(path, output, kind, chunk_size, invalid_path, counts_path) {
+    let input = fs.open(path, "r");
+    let records = fs.open(output, "w");
+    let invalid = invalid_path ? fs.open(invalid_path, "w") : null;
+    let counts = counts_path ? fs.open(counts_path, "w") : null;
+    let ok = input && records && (!invalid_path || invalid) && (!counts_path || counts);
+    let rejected = 0, accepted = 0, bytes = 0;
     let chunk = [];
-    let invalid = [];
-    let counts = [];
-
-    for (let line in split(as_string(data), "\n")) {
-        line = trim_string(rule_config.strip_list_comment(line));
-
-        if (line == "")
+    while (ok) {
+        let line = input.read("line");
+        if (!length(line))
+            break;
+        bytes += length(line);
+        line = trim(rule_config.strip_list_comment(line));
+        if (!length(line))
             continue;
 
-        let normalized = normalize_plain_ruleset_value(line, kind);
-        if (normalized == null) {
-            push(invalid, line);
+        let record = plain_record(line);
+        if (!record || (kind == "domains" && substr(record, 0, 1) != "d") ||
+            (kind == "subnets" && substr(record, 0, 1) != "i")) {
+            rejected++;
+            if (invalid && invalid.write(line + "\n") !== length(line) + 1)
+                ok = false;
             continue;
         }
-
-        push(chunk, normalized);
-
-        if (length(chunk) == chunk_size) {
-            push(counts, "" + length(chunk));
-            patch_source_values(ruleset_path, key, chunk, true);
+        push(chunk, record);
+        accepted++;
+        if (length(chunk) >= chunk_size) {
+            ok = write_chunk(records, chunk) && (!counts || write_chunk(counts, [ "" + length(chunk) ]));
             chunk = [];
         }
     }
 
-    if (length(chunk) > 0) {
-        push(counts, "" + length(chunk));
-        patch_source_values(ruleset_path, key, chunk, true);
+    if (ok && length(chunk))
+        ok = write_chunk(records, chunk) && (!counts || write_chunk(counts, [ "" + length(chunk) ]));
+    // getline returns null on both EOF and read failure.
+    let stat = fs.stat(path);
+    ok = ok && stat && stat.size == bytes;
+    if (input)
+        input.close();
+    ok = close_output(records, output) && ok;
+    if (invalid)
+        ok = close_output(invalid, invalid_path) && ok;
+    if (counts)
+        ok = close_output(counts, counts_path) && ok;
+    return { ok: !!ok, rejected, accepted };
+}
+
+function write_part(file, text) {
+    return file.write(text) === length(text);
+}
+
+// Each record has already been normalized. Stream a single headless rule
+// (domain OR IP), including when a single source spans many input chunks.
+function merge_records(paths, output, domains_only, addresses) {
+    let result = { ok: false, domains: false, ips: false };
+    if (!length(paths)) {
+        result.ok = write_json_file(output, { version: 3, rules: [] });
+        return result;
     }
 
-    write_optional_lines(invalid_path, invalid);
-    write_optional_lines(counts_path, counts);
+    let command = "LC_ALL=C sort -u";
+    for (let path in paths)
+        command += " '" + replace(path, /'/g, "'\\''") + "'";
+    let records = fs.popen(command, "r");
+    if (!records)
+        return result;
+    let file = fs.open(output, "w");
+    let ok = file && write_part(file, '{"version":3,"rules":[');
+    let previous = "";
+    while (ok) {
+        let line = records.read("line");
+        if (!length(line))
+            break;
+        let kind = substr(line, 0, 1);
+        let value = rtrim(substr(line, 1));
+        if ((kind != "d" && kind != "i") || !length(value)) {
+            ok = false;
+            break;
+        }
+        if (kind == "i" && domains_only)
+            continue;
+        if (kind == "i" && addresses != null)
+            push(addresses, value);
+        let prefix = ",";
+        if (previous != kind) {
+            prefix = (previous == "" ? "{" : "],") + (kind == "d" ? '"domain_suffix":[' : '"ip_cidr":[');
+            result.domains = result.domains || kind == "d";
+            result.ips = result.ips || kind == "i";
+            previous = kind;
+        }
+        ok = write_part(file, prefix + sprintf("%J", value));
+    }
+
+    if (records.close() != 0)
+        ok = false;
+    if (file) {
+        ok = ok && write_part(file, (previous == "" ? "" : "]}") + "]}\n");
+        result.ok = close_output(file, output) && ok;
+    }
+    return result;
+}
+
+function import_plain_list(plain_path, ruleset_path, key, kind, chunk_size_text, invalid_path, counts_path) {
+    let chunk_size = int(chunk_size_text || 5000);
+    let records = candidate_path(ruleset_path);
+    let stats = scan_plain(plain_path, records, kind, chunk_size > 0 ? chunk_size : 5000, invalid_path, counts_path);
+    let ok = stats.ok;
+    if (ok && stats.accepted) {
+        let candidate = candidate_path(ruleset_path);
+        ok = merge_records([ records ], candidate, false).ok;
+        if (ok && (fs.stat(ruleset_path) || key != (kind == "domains" ? "domain_suffix" : "ip_cidr"))) {
+            // Compatibility with patching pre-existing scoped or logical
+            // rules. Merge once, independent of the number of input chunks.
+            let value = read_json_file(candidate);
+            fs.unlink(candidate);
+            fs.unlink(records);
+            if (!value)
+                exit(1);
+            patch_source_values(ruleset_path, key, value.rules[0][kind == "domains" ? "domain_suffix" : "ip_cidr"], true);
+            return;
+        }
+        ok = ok && fs.rename(candidate, ruleset_path);
+        if (!ok)
+            fs.unlink(candidate);
+    }
+    fs.unlink(records);
+    if (!ok)
+        exit(1);
 }
 
 function extract_ip_cidr(json_path, output_path) {
@@ -478,17 +597,21 @@ function write_lines(path, lines_object) {
         exit(1);
 }
 
+function collect_ruleset_subnets(ruleset, ports, ranges, unscoped, scoped) {
+    if (type(ruleset) != "object" || type(ruleset.rules) != "array")
+        return false;
+    let filter = direct_port_filter({ port: ports, port_range: ranges });
+    for (let rule in ruleset.rules)
+        collect_ip_cidr_nft_outputs(rule, filter, unscoped, scoped);
+    return true;
+}
+
 function extract_ip_cidr_nft_elements(json_path, unscoped_output_path, scoped_output_path, ports_text, port_ranges_text) {
     let ruleset = object_or_empty(read_json_file(json_path));
     let unscoped_lines = {};
     let scoped_lines = {};
-    let outer_filter = direct_port_filter({
-        port: array_or_empty(json_decode_text(ports_text)),
-        port_range: array_or_empty(json_decode_text(port_ranges_text))
-    });
-
-    for (let rule in array_or_empty(ruleset.rules))
-        collect_ip_cidr_nft_outputs(rule, outer_filter, unscoped_lines, scoped_lines);
+    collect_ruleset_subnets(ruleset, array_or_empty(json_decode_text(ports_text)),
+        array_or_empty(json_decode_text(port_ranges_text)), unscoped_lines, scoped_lines);
 
     write_lines(unscoped_output_path, unscoped_lines);
     write_lines(scoped_output_path, scoped_lines);
@@ -530,13 +653,169 @@ function has_rules(path) {
     return length(array_or_empty(ruleset.rules)) > 0;
 }
 
+function source_label(reference) {
+    reference = as_string(reference);
+    if (substr(reference, 0, 1) == "/")
+        return replace(reference, /[[:cntrl:]]/g, "");
+    if (!match(reference, /^https?:\/\//i))
+        return "remote source";
+    let host = require("core.url").host(reference);
+    return match(host, /^[A-Za-z0-9.:-]+$/) ? host : "remote source";
+}
+
+function mask_urls(message) {
+    return replace(as_string(message), /[A-Za-z][A-Za-z0-9+.-]*:\/\/[^[:space:]]+/g, source_label);
+}
+
+function list_error(reference, target, reason) {
+    let stat = fs.stat(target);
+    return source_label(reference) + ": " + reason + (stat && has_rules(target)
+        ? ", keeping previous list, last_applied=" + stat.mtime
+        : ", inactive (no usable cache)");
+}
+
+function new_batch() {
+    return { files: [], temporary: [], obsolete: [] };
+}
+
+function stage_file(batch, target) {
+    let candidate = candidate_path(target);
+    push(batch.files, { target, candidate });
+    push(batch.temporary, candidate);
+    return candidate;
+}
+
+function discard_batch(batch) {
+    for (let path in batch.temporary)
+        fs.unlink(path);
+}
+
+// Prepare rollback links before replacing any file. A rejected nft transaction
+// leaves the kernel untouched, and all published files must revert together.
+function publish_batch(batch, apply) {
+    let ok = true;
+    for (let file in batch.files) {
+        if (!fs.stat(file.target))
+            continue;
+        let backup = file.candidate + ".previous";
+        if (system([ "ln", file.target, backup ]) != 0) {
+            ok = false;
+            break;
+        }
+        file.backup = backup;
+    }
+    for (let file in batch.files) {
+        if (!ok)
+            break;
+        ok = file.published = !!fs.rename(file.candidate, file.target);
+    }
+    if (ok && apply) {
+        try {
+            ok = apply();
+        }
+        catch (e) {
+            ok = false;
+        }
+    }
+    for (let file in batch.files) {
+        if (!ok && file.published) {
+            if (file.backup) {
+                if (!fs.rename(file.backup, file.target))
+                    warn("Failed to restore list ", file.target, "; backup retained at ", file.backup, "\n");
+            }
+            else
+                fs.unlink(file.target);
+        }
+        else if (file.backup)
+            fs.unlink(file.backup);
+    }
+    if (ok)
+        for (let path in batch.obsolete)
+            fs.unlink(path);
+    discard_batch(batch);
+    return ok;
+}
+
+// Only remote parts have to survive between generations. Local files are
+// always read fresh. Never seed the new result from an old combined rule.
+function stage_lists(batch, target, references, domains_only, download, report, kind) {
+    let paths = [];
+    let seen = {};
+    let cache_prefix = target + ".source.";
+    let available = {};
+    let ok = true;
+    for (let reference in references) {
+        if (seen[reference])
+            continue;
+        seen[reference] = true;
+        let remote = match(reference, /^https?:\/\//i);
+        let source = reference;
+        let cache;
+        if (remote) {
+            cache = cache_prefix + require("singbox.rulesets").hash12(reference);
+            available[cache] = true;
+            if (!download) {
+                if (fs.stat(cache))
+                    push(paths, cache);
+                else
+                    report(source_label(reference) + ": inactive (waiting for first download)");
+                continue;
+            }
+            source = candidate_path(target);
+            push(batch.temporary, source);
+            if (!download(reference, source)) {
+                report(list_error(reference, target, "download failed"));
+                ok = false;
+                continue;
+            }
+        }
+
+        let records = remote ? stage_file(batch, cache) : candidate_path(target);
+        if (!remote)
+            push(batch.temporary, records);
+        let stats = scan_plain(source, records, kind || "", 5000);
+        if (remote)
+            fs.unlink(source);
+        if (!stats.ok || stats.rejected || !stats.accepted) {
+            report(list_error(reference, target, !stats.ok ? "not found or unreadable" :
+                "invalid or empty list, rejected=" + stats.rejected));
+            ok = false;
+            continue;
+        }
+        push(paths, records);
+    }
+    if (!ok)
+        return null;
+
+    let candidate = stage_file(batch, target);
+    let addresses = download && !domains_only ? [] : null;
+    let merged = merge_records(paths, candidate, domains_only, addresses);
+    merged.addresses = addresses;
+    if (!merged.ok || (length(paths) && !merged.domains && !merged.ips)) {
+        report("Failed to build a usable domain/IP list for " + target);
+        return null;
+    }
+    for (let path in fs.glob(cache_prefix + "*"))
+        if (!available[path] && match(substr(path, length(cache_prefix)), /^[0-9a-f]{12}$/))
+            push(batch.obsolete, path);
+    return merged;
+}
+
 function module_exports() {
     return {
+        new_batch,
+        stage_file,
+        stage_lists,
+        publish_batch,
+        discard_batch,
+        source_label,
+        mask_urls,
         create_source,
         patch_source,
         patch_source_values,
         import_plain_list,
         extract_ip_cidr,
+        collect_ruleset_subnets,
         extract_ip_cidr_nft_elements,
         has_domain_matchers,
         has_rules,

@@ -26,7 +26,17 @@ on:
 
 jobs:
   backend-checks:
-    name: Backend Runtime Checks
+    name: Backend / sing-box ${{ matrix.version }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: 1.13.18-extended-2.6.5
+            sha256: 9cb62b5e83bd5d6a1f534b57a0f5bcb8de6044a524d193f9c389aeb3a60a2875
+            runtime: true
+          - version: 1.14.0-extended-2.7.1
+            sha256: 6bae7a6f43f55e229741737b31ea7490757ae20e7b2fddc93674b4d8694951f
+            runtime: false
     runs-on: ubuntu-24.04
 
     steps:
@@ -39,7 +49,7 @@ jobs:
         shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential cmake git libjson-c-dev lua5.1 lua-cjson pkg-config
+          sudo apt-get install -y build-essential cmake git libjson-c-dev lua5.1 lua-cjson pkg-config python3 ripgrep busybox jq openssl
           git clone --depth 1 --branch v0.0.20250529 https://github.com/jow-/ucode.git /tmp/ucode
           cmake -S /tmp/ucode -B /tmp/ucode/build \
             -DUBUS_SUPPORT=OFF \
@@ -51,21 +61,41 @@ jobs:
           command -v ucode
           ucode -e 'print("ucode ready\n")'
 
+      - name: Check generated routes, DNS, list recovery and 1.14 migration gate
+        shell: bash
+        env:
+          VERSION: ${{ matrix.version }}
+          SHA256: ${{ matrix.sha256 }}
+        run: |
+          set -euo pipefail
+          name="sing-box-$VERSION-linux-amd64"
+          archive="$RUNNER_TEMP/$name.tar.gz"
+          curl --fail --silent --show-error --location --proto '=https' --retry 3 --max-time 180 \
+            "https://github.com/shtorm-7/sing-box-extended/releases/download/v$VERSION/$name.tar.gz" -o "$archive"
+          echo "$SHA256  $archive" | sha256sum -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP" "$name/sing-box"
+          python3 tests/helpers/sing_box_compat.py "$RUNNER_TEMP/$name/sing-box" "$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Check ucode syntax
+        if: matrix.runtime
         shell: bash
         run: |
           ucode -c -o /dev/null loghorizon/files/usr/bin/loghorizon
           ucode -S -c -o /dev/null loghorizon/files/usr/bin/loghorizon
+          ucode -c -o /dev/null loghorizon/files/usr/bin/loghorizon-safe
+          ucode -S -c -o /dev/null loghorizon/files/usr/bin/loghorizon-safe
           find loghorizon/files/usr/lib -name '*.uc' -print0 | xargs -0 -n1 ucode -c -o /dev/null
           find loghorizon/files/usr/lib -name '*.uc' -print0 | xargs -0 -n1 ucode -S -c -o /dev/null
 
       - name: Run Lua tests
+        if: matrix.runtime
         shell: bash
         run: |
           lua5.1 tests/dpi_autotune.lua
           lua5.1 tests/dpi_switch.lua
 
       - name: Run backend tests
+        if: matrix.runtime
         shell: bash
         run: |
           printf '%s\0' tests/*.sh | xargs -0 -n1 -P4 bash -c '

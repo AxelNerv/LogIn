@@ -1,5 +1,4 @@
 import {
-  getClashWsUrl,
   isCopyableProxyLink,
   onMount,
   preserveScrollForPage,
@@ -15,7 +14,6 @@ import {
   setLocalLatencyAction,
   setLocalSubscriptionAction,
   shouldNotifyOwnedUiAction,
-  socket,
   store,
   StoreType,
 } from '../../services';
@@ -26,7 +24,11 @@ import {
   renderWidget,
 } from './partials';
 import { fetchServicesInfo } from '../../fetchers/fetchServicesInfo';
-import { getClashApiSecret } from '../../methods/custom/getClashApiSecret';
+import {
+  watchConnections,
+  whileVisible,
+} from '../../services/connections.service';
+import { DashboardTrends, renderTrends } from './trends';
 import { logIn } from '../../types';
 import {
   getCachedRuntimeUiState,
@@ -42,14 +44,14 @@ const SECTIONS_REFRESH_INTERVAL_MS = 10000;
 const LATENCY_TEST_BUTTON_CLASS = 'dashboard-sections-grid-item-test-latency';
 const LATENCY_TEST_BUTTON_LABEL_CLASS =
   'dashboard-sections-grid-item-test-latency__label';
-let sectionsRefreshTimer: ReturnType<typeof setInterval> | null = null;
+let stopWatchingVisibility: (() => void) | undefined;
+let trends = new DashboardTrends();
 let sectionsRefreshPromise: Promise<boolean> | null = null;
 let sectionsRefreshQueued = false;
 let actionStateUnsubscribe: (() => void) | null = null;
 let dashboardMounted = false;
 let dashboardMountId = 0;
-let dashboardDataUpdatesStarted = false;
-let dashboardDataUpdatesId = 0;
+let refreshGeneration = 0;
 let pageUnloading = false;
 const followedSubscriptionJobs = new Set<string>();
 const followedLatencyJobs = new Set<string>();
@@ -68,7 +70,12 @@ if (typeof window !== 'undefined') {
 // Fetchers
 
 async function fetchDashboardSectionsOnce(mountId: number) {
-  if (getDashboardServiceAvailability() === 'stopped') {
+  const generation = refreshGeneration;
+  if (
+    !dashboardMounted ||
+    document.hidden ||
+    getDashboardServiceAvailability() === 'stopped'
+  ) {
     return false;
   }
 
@@ -90,6 +97,7 @@ async function fetchDashboardSectionsOnce(mountId: number) {
     if (
       !dashboardMounted ||
       mountId !== dashboardMountId ||
+      generation !== refreshGeneration ||
       getDashboardServiceAvailability() === 'stopped'
     ) {
       return false;
@@ -99,6 +107,12 @@ async function fetchDashboardSectionsOnce(mountId: number) {
       throw new Error('failed to fetch dashboard sections');
     }
 
+    trends.latency(
+      data.flatMap((section) =>
+        section.outbounds.map((outbound) => outbound.latency),
+      ),
+    );
+    renderTrends(trends);
     const current = store.get().sectionsWidget;
 
     store.set({
@@ -117,11 +131,14 @@ async function fetchDashboardSectionsOnce(mountId: number) {
     if (
       !dashboardMounted ||
       mountId !== dashboardMountId ||
+      generation !== refreshGeneration ||
       getDashboardServiceAvailability() === 'stopped'
     ) {
       return false;
     }
 
+    trends.latency([]);
+    renderTrends(trends);
     const current = store.get().sectionsWidget;
 
     store.set({
@@ -452,107 +469,49 @@ function stopActionStateWatcher() {
   actionStateUnsubscribe = null;
 }
 
-async function connectToClashSockets(dataUpdatesId: number) {
-  const mountId = dashboardMountId;
-  const clashApiSecret = await getClashApiSecret();
-
-  if (
-    !dashboardMounted ||
-    mountId !== dashboardMountId ||
-    dataUpdatesId !== dashboardDataUpdatesId ||
-    getDashboardServiceAvailability() === 'stopped'
-  ) {
-    return;
+function watchDashboardTraffic() {
+  function recordFailure() {
+    trends.failure();
+    renderTrends(trends);
   }
-
-  socket.subscribe(
-    `${getClashWsUrl()}/traffic?token=${clashApiSecret}`,
-    (msg) => {
-      if (
-        dataUpdatesId !== dashboardDataUpdatesId ||
-        getDashboardServiceAvailability() === 'stopped'
-      ) {
-        return;
-      }
-
-      const parsedMsg = JSON.parse(msg);
-
+  return watchConnections({
+    poll: LogHorizonShellMethods.getClashApiConnections,
+    onData(snapshot) {
+      const { downloadTotal, uploadTotal, memory, connections } = snapshot;
+      const rate = trends.record(snapshot);
+      const totalsAvailable =
+        Number.isFinite(downloadTotal) && Number.isFinite(uploadTotal);
       store.set({
         bandwidthWidget: {
+          loading: totalsAvailable && !rate,
+          failed: !totalsAvailable,
+          data: rate ?? { up: 0, down: 0 },
+        },
+        trafficTotalWidget: {
+          loading: false,
+          failed: !totalsAvailable,
+          data: {
+            downloadTotal: downloadTotal ?? 0,
+            uploadTotal: uploadTotal ?? 0,
+          },
+        },
+        systemInfoWidget: {
           loading: false,
           failed: false,
-          data: { up: parsedMsg.up, down: parsedMsg.down },
+          data: { connections: connections.length, memory: memory ?? -1 },
         },
       });
+      renderTrends(trends);
     },
-    (_err) => {
-      if (
-        dataUpdatesId !== dashboardDataUpdatesId ||
-        getDashboardServiceAvailability() === 'stopped'
-      ) {
-        return;
-      }
-
-      logger.error(
-        '[DASHBOARD]',
-        'connectToClashSockets - traffic: failed to connect to',
-        getClashWsUrl(),
-      );
+    onInterruption: recordFailure,
+    onFailure() {
+      recordFailure();
       store.set({
         bandwidthWidget: {
           loading: false,
           failed: true,
           data: { up: 0, down: 0 },
         },
-      });
-    },
-  );
-
-  socket.subscribe(
-    `${getClashWsUrl()}/connections?token=${clashApiSecret}`,
-    (msg) => {
-      if (
-        dataUpdatesId !== dashboardDataUpdatesId ||
-        getDashboardServiceAvailability() === 'stopped'
-      ) {
-        return;
-      }
-
-      const parsedMsg = JSON.parse(msg);
-
-      store.set({
-        trafficTotalWidget: {
-          loading: false,
-          failed: false,
-          data: {
-            downloadTotal: parsedMsg.downloadTotal,
-            uploadTotal: parsedMsg.uploadTotal,
-          },
-        },
-        systemInfoWidget: {
-          loading: false,
-          failed: false,
-          data: {
-            connections: parsedMsg.connections?.length,
-            memory: parsedMsg.memory,
-          },
-        },
-      });
-    },
-    (_err) => {
-      if (
-        dataUpdatesId !== dashboardDataUpdatesId ||
-        getDashboardServiceAvailability() === 'stopped'
-      ) {
-        return;
-      }
-
-      logger.error(
-        '[DASHBOARD]',
-        'connectToClashSockets - connections: failed to connect to',
-        getClashWsUrl(),
-      );
-      store.set({
         trafficTotalWidget: {
           loading: false,
           failed: true,
@@ -561,14 +520,11 @@ async function connectToClashSockets(dataUpdatesId: number) {
         systemInfoWidget: {
           loading: false,
           failed: true,
-          data: {
-            connections: 0,
-            memory: 0,
-          },
+          data: { connections: 0, memory: 0 },
         },
       });
     },
-  );
+  });
 }
 
 function getDashboardServiceAvailability() {
@@ -582,34 +538,34 @@ function getDashboardServiceAvailability() {
 }
 
 function stopDashboardDataUpdates() {
-  dashboardDataUpdatesStarted = false;
-  dashboardDataUpdatesId += 1;
-
-  if (sectionsRefreshTimer) {
-    clearInterval(sectionsRefreshTimer);
-    sectionsRefreshTimer = null;
-  }
-
-  sectionsRefreshQueued = false;
-  socket.resetAll();
+  stopWatchingVisibility?.();
+  stopWatchingVisibility = undefined;
 }
 
 function startDashboardDataUpdates() {
   if (
-    dashboardDataUpdatesStarted ||
+    stopWatchingVisibility ||
     !dashboardMounted ||
     getDashboardServiceAvailability() === 'stopped'
-  ) {
+  )
     return;
-  }
-
-  dashboardDataUpdatesStarted = true;
-  const dataUpdatesId = ++dashboardDataUpdatesId;
-  void fetchDashboardSections({ force: true });
-  void connectToClashSockets(dataUpdatesId);
-  sectionsRefreshTimer = setInterval(() => {
-    void fetchDashboardSections();
-  }, SECTIONS_REFRESH_INTERVAL_MS);
+  trends = new DashboardTrends();
+  stopWatchingVisibility = whileVisible(() => {
+    renderTrends(trends);
+    void fetchDashboardSections({ force: true });
+    const stopTraffic = watchDashboardTraffic();
+    const timer = setInterval(
+      () => void fetchDashboardSections(),
+      SECTIONS_REFRESH_INTERVAL_MS,
+    );
+    return () => {
+      trends.pause();
+      refreshGeneration++;
+      sectionsRefreshQueued = false;
+      clearInterval(timer);
+      stopTraffic();
+    };
+  });
 }
 
 function syncDashboardServiceAvailability() {
@@ -1651,7 +1607,10 @@ async function renderSystemInfoWidget() {
       },
       {
         key: _('Memory Usage'),
-        value: String(prettyBytes(systemInfoWidget.data.memory)),
+        value:
+          systemInfoWidget.data.memory >= 0
+            ? String(prettyBytes(systemInfoWidget.data.memory))
+            : '—',
       },
     ],
   });
@@ -1764,7 +1723,7 @@ async function onPageMount() {
       return;
     }
 
-    if (!uiState) {
+    if (!uiState && !document.hidden) {
       void fetchServicesInfo();
     }
   }

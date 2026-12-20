@@ -471,6 +471,10 @@ msgstr ""
 msgid "Check rule path"
 msgstr ""
 
+#: src/loghorizon/tabs/diagnostic/partials/renderRunAction.ts:42
+msgid "Check selected (%s)"
+msgstr ""
+
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3451
 msgid "Check timeout after which the server is considered dead"
 msgstr ""
@@ -987,6 +991,10 @@ msgstr ""
 
 #: src/partials/modal/renderModal.ts:253
 msgid "Download"
+msgstr ""
+
+#: src/loghorizon/tabs/diagnostic/partials/renderRunAction.ts:50
+msgid "Download anonymized report"
 msgstr ""
 
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/settings.js:713
@@ -1926,6 +1934,10 @@ msgstr ""
 msgid "Keyword must not contain spaces or commas"
 msgstr ""
 
+#: src/loghorizon/tabs/dashboard/trends.ts:124
+msgid "Last %s updates · latency uses cached test results"
+msgstr ""
+
 #: src/loghorizon/tabs/diagnostic/partials/renderCheckSection.ts:84
 msgid "Last checked"
 msgstr ""
@@ -2102,6 +2114,10 @@ msgstr ""
 
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/settings.js:242
 msgid "Maximum time to wait for example.com to resolve during a DNS health check."
+msgstr ""
+
+#: src/loghorizon/tabs/dashboard/trends.ts:133
+msgid "Median latency"
 msgstr ""
 
 #: src/loghorizon/tabs/dashboard/initController.ts:1653
@@ -2496,6 +2512,14 @@ msgstr ""
 msgid "Pause updates"
 msgstr ""
 
+#: src/loghorizon/tabs/dashboard/trends.ts:130
+msgid "Peak download"
+msgstr ""
+
+#: src/loghorizon/tabs/dashboard/trends.ts:131
+msgid "Peak upload"
+msgstr ""
+
 #: src/loghorizon/tabs/diagnostic/diagnostic.store.ts:67
 #: src/loghorizon/tabs/diagnostic/diagnosticRun.ts:115
 msgid "Pending"
@@ -2841,6 +2865,14 @@ msgstr ""
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2440
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/server.js:2593
 msgid "Security"
+msgstr ""
+
+#: src/loghorizon/tabs/diagnostic/partials/renderCheckSection.ts:122
+msgid "Select"
+msgstr ""
+
+#: src/loghorizon/tabs/diagnostic/partials/renderCheckSection.ts:116
+msgid "Select %s"
 msgstr ""
 
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2816
@@ -3646,6 +3678,10 @@ msgstr ""
 
 #: src/loghorizon/tabs/updates/initController.ts:757
 msgid "Update"
+msgstr ""
+
+#: src/loghorizon/tabs/dashboard/trends.ts:139
+msgid "Update failures"
 msgstr ""
 
 #: src/loghorizon/tabs/updates/initController.ts:290

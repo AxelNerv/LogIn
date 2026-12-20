@@ -9,10 +9,10 @@ let netstat = require("core.netstat");
 
 const CONFIG_NAME = getenv("LOGHORIZON_CONFIG_NAME") || constants.LOGHORIZON_CONFIG_NAME || "loghorizon";
 const LIB_DIR = getenv("LOGHORIZON_LIB") || "/usr/lib/loghorizon";
-const LOGHORIZON_VERSION = getenv("LOGHORIZON_VERSION") || constants.LOGHORIZON_VERSION || "";
+const LOGHORIZON_VERSION = constants.LOGHORIZON_VERSION;
 const LOGHORIZON_CONFIG = getenv("LOGHORIZON_CONFIG") || constants.LOGHORIZON_CONFIG || "/etc/config/" + CONFIG_NAME;
 const LOGHORIZON_SERVICE_NAME = getenv("LOGHORIZON_SERVICE_NAME") || constants.LOGHORIZON_SERVICE_NAME || "loghorizon";
-const LOGHORIZON_RELEASE_REPO = getenv("LOGHORIZON_RELEASE_REPO") || constants.LOGHORIZON_RELEASE_REPO || "AxelNerv/LogIn";
+const LOGHORIZON_RELEASE_REPO = constants.LOGHORIZON_RELEASE_REPO;
 const LOGHORIZON_LUCI_VIEW_DIR = getenv("LOGHORIZON_LUCI_VIEW_DIR") || constants.LOGHORIZON_LUCI_VIEW_DIR || "/www/luci-static/resources/view/loghorizon";
 const RUNTIME_STATE_DIR = getenv("LOGHORIZON_RUNTIME_STATE_DIR") || "/var/run/loghorizon";
 const SYSTEM_INFO_CACHE_FILE = getenv("LOGHORIZON_SYSTEM_INFO_CACHE_FILE") || RUNTIME_STATE_DIR + "/system-info.json";
@@ -952,7 +952,9 @@ function system_info_cache_is_valid() {
     let generated_at = arg_number(cache.generated_at || 0);
     if (now > 0 && generated_at > 0 && SYSTEM_INFO_CACHE_TTL > 0 && now - generated_at >= SYSTEM_INFO_CACHE_TTL)
         return false;
-    return cache.loghorizon_version == LOGHORIZON_VERSION && cache.luci_app_version == get_luci_app_version();
+    return cache.loghorizon_version == LOGHORIZON_VERSION && cache.luci_app_version == get_luci_app_version() &&
+        cache.loghorizon_release_repo == LOGHORIZON_RELEASE_REPO &&
+        cache.loghorizon_build_commit == constants.LOGHORIZON_BUILD_COMMIT;
 }
 
 function ensure_subscription_runtime_dirs() {
@@ -1046,7 +1048,10 @@ function openwrt_release() {
 }
 
 function build_system_info() {
-    let loghorizon_latest_version = first_line_value("/tmp/loghorizon.latest-version.cache", "unknown");
+    let preview = read_json_file(constants.LOGHORIZON_RELEASE_CACHE);
+    if (type(preview) != "object" || preview.release_repo != LOGHORIZON_RELEASE_REPO ||
+        preview.current_version != LOGHORIZON_VERSION)
+        preview = {};
     let luci_app_version = get_luci_app_version();
     let sing_box_version = "";
     let sing_box_version_output = "";
@@ -1081,7 +1086,13 @@ function build_system_info() {
 
     return {
         loghorizon_version: LOGHORIZON_VERSION,
-        loghorizon_latest_version: loghorizon_latest_version || "unknown",
+        loghorizon_release_repo: LOGHORIZON_RELEASE_REPO,
+        loghorizon_build_commit: constants.LOGHORIZON_BUILD_COMMIT,
+        loghorizon_latest_version: preview.tag || "unknown",
+        loghorizon_latest_commit: preview.release_commit || "unknown",
+        loghorizon_update_bytes: preview.release_size_bytes,
+        sing_box_max_supported_minor: constants.LOGHORIZON_SING_BOX_MAX_SUPPORTED_MINOR,
+        sing_box_migration_gate: "1.14: device DNS tested on Extended, automatic updates capped at 1.13",
         luci_app_version,
         sing_box_version,
         sing_box_extended: flags.extended,

@@ -94,3 +94,33 @@ describe('diagnostic masking', () => {
     expect(masked).toContain("option private_key 'MASKED'");
   });
 });
+it('fails closed on malformed config and masks links beyond known UCI fields', () => {
+  expect(
+    formatMaskedSingBoxConfig('{"password":"PRIVATE_MARKER"'),
+  ).not.toContain('PRIVATE_MARKER');
+  expect(
+    formatMaskedSingBoxConfig({
+      url: 'https://test/PRIVATE_MARKER',
+      headers: { Authorization: 'Bearer PRIVATE_MARKER' },
+      token: 'PRIVATE_MARKER',
+    }),
+  ).not.toContain('PRIVATE_MARKER');
+  expect(
+    maskGlobalCheckText(
+      "failed https://user:PRIVATE_MARKER@test/PRIVATE_MARKER?key=PRIVATE_MARKER\noption access_token 'PRIVATE_MARKER'",
+    ),
+  ).not.toContain('PRIVATE_MARKER');
+});
+it('does not trust an existing mask or custom credential fields', () => {
+  const text = maskGlobalCheckText(
+    "source 'MASKED' https://example.net/sub/PRIVATE_MARKER\noption api_key 'PRIVATE_MARKER'",
+  );
+  expect(text).not.toContain('PRIVATE_MARKER');
+  expect(
+    formatMaskedSingBoxConfig({
+      accessToken: 'PRIVATE_MARKER',
+      client_secret: 'PRIVATE_MARKER',
+      nested: { 'X-Api-Key': 'PRIVATE_MARKER' },
+    }),
+  ).not.toContain('PRIVATE_MARKER');
+});

@@ -362,3 +362,24 @@ describe('shared diagnostic runs', () => {
     expect(mergeDiagnosticsChecks(next, {})).toEqual(old);
   });
 });
+it('runs only the chosen checks once, without expanding to all on capability refresh', async () => {
+  expect(
+    await runDiagnosticChecks({ ...options(), codes: [C.DNS, C.NFT, C.DNS] }),
+  ).toBe(true);
+  expect(runtime.runners[0].run).toHaveBeenCalledOnce();
+  expect(runtime.runners[1].run).not.toHaveBeenCalled();
+  expect(runtime.runners[2].run).toHaveBeenCalledOnce();
+  expect(
+    runtime.state.diagnosticsChecks.find((c) => c.code === C.CONNECTIVITY)
+      ?.checkedAt,
+  ).toBe(1000);
+  expect(runtime.saved[0]).toMatchObject({ checkCodes: [C.DNS, C.NFT] });
+});
+
+it('does not turn a cleared or invalid selection into a full run', async () => {
+  for (const codes of [[], ['invalid' as C]]) {
+    expect(await runDiagnosticChecks({ ...options(), codes })).toBe(false);
+  }
+  for (const runner of runtime.runners)
+    expect(runner.run).not.toHaveBeenCalled();
+});

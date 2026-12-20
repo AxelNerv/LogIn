@@ -13,6 +13,7 @@ endif
 
 PKG_VERSION:=$(or $(LOGHORIZON_HAS_RELEASE_VERSION),0.0.0)
 PKG_RELEASE:=
+LOGHORIZON_BUILD_COMMIT?=unknown
 
 PKG_MAINTAINER:=AxelNerv <AxelNerv@users.noreply.github.com>
 PKG_LICENSE:=GPL-2.0-or-later
@@ -71,11 +72,13 @@ define Package/loghorizon/install
 
 	$(INSTALL_DIR) $(1)/usr/bin
 	$(INSTALL_BIN) ./files/usr/bin/loghorizon $(1)/usr/bin/loghorizon
+	$(INSTALL_BIN) ./files/usr/bin/loghorizon-safe $(1)/usr/bin/loghorizon-safe
 
 	$(INSTALL_DIR) $(1)/usr/lib/loghorizon
 	$(CP) ./files/usr/lib/. $(1)/usr/lib/loghorizon/
 
-	sed -i -e 's/__COMPILED_VERSION_VARIABLE__/$(LOGHORIZON_COMPILED_VERSION)/g' $(1)/usr/lib/loghorizon/core/constants.uc
+	printf '%s\n' '$(LOGHORIZON_BUILD_COMMIT)' | grep -Eq '^(unknown|[0-9a-f]{40})$$'
+	sed -i -e 's/__COMPILED_VERSION_VARIABLE__/$(LOGHORIZON_COMPILED_VERSION)/g' -e 's/__COMPILED_COMMIT_VARIABLE__/$(LOGHORIZON_BUILD_COMMIT)/g' $(1)/usr/lib/loghorizon/core/constants.uc
 endef
 
 $(eval $(call BuildPackage,loghorizon))

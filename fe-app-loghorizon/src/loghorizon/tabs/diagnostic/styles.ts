@@ -210,7 +210,20 @@ export const styles = `
 
 .lgh_diagnostic_alert--skipped {}
 
-.lgh_diagnostic_alert__icon {}
+.lgh_diagnostic_alert__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+.lgh-check-select {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    color: var(--text-color-high, inherit);
+    cursor: pointer;
+}
 
 .lgh_diagnostic_alert__content {}
 
