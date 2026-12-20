@@ -269,7 +269,7 @@ for how in armed direct; do
     child=$(cat "$W/descendant")
     jump_to_deadline
     for ((i=0;i<75;i++)); do
-        [[ ! -d "$W/run/safety/active" ]] && break
+        [[ ! -d "$W/run/safety/active" && ! -d "$W/reload.lock" ]] && break
         sleep 0.05
     done
     kill -0 "$unrelated" || fail "unrelated process killed"
@@ -301,7 +301,7 @@ id=$(safe arm | field id)
 candidate new
 jump_to_deadline
 for ((i=0;i<50;i++)); do
-    [[ ! -d "$W/run/safety/active" ]] && break
+    [[ ! -d "$W/run/safety/active" && ! -d "$W/reload.lock" ]] && break
     sleep 0.1
 done
 [[ ! -d "$W/run/safety/active" ]] || fail "orphaned prepare"
@@ -423,7 +423,7 @@ fi
 limit=50
 if [[ "${REAL_TIMER:-0}" == 1 ]]; then limit=1300; fi
 for ((i=0;i<limit;i++)); do
-    [[ -d "$W/run/safety/active" ]] || break
+    [[ -d "$W/run/safety/active" || -d "$W/reload.lock" ]] || break
     sleep 0.1
 done
 [[ ! -d "$W/run/safety/active" ]] || fail "watchdog didn't roll back"

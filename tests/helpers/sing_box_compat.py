@@ -146,6 +146,7 @@ def probe_device_dns(config):
         receiver.close()
         config["inbounds"] = [dict(type="direct", tag="source-dns-in", listen=LOOPBACK,
                                    listen_port=dest[1], network="udp")]
+        config["log"] = {"level": "debug"}
         config.pop("experimental", None)
         Path("device.json").write_text(json.dumps(config))
         log = stack.enter_context(open("device.log", "w"))
@@ -173,7 +174,7 @@ def probe_device_dns(config):
                         assert message[3] & 15 == 0 and message[6:8] == b"\0\1", (seen, message)
                         length = 4 if qtype == 1 else 16
                         value = ipaddress.ip_address(message[-length:])
-                        assert value in ipaddress.ip_network(expected), (name, source, value, seen)
+                        assert value in ipaddress.ip_network(expected), (name, source, value, seen, Path("device.log").read_text()[-600:])
                         assert seen == path, (name, seen, path)
                         return
                     tag = upstreams[sock]
