@@ -61,21 +61,6 @@ jobs:
           command -v ucode
           ucode -e 'print("ucode ready\n")'
 
-      - name: Check generated routes, DNS, list recovery and 1.14 migration gate
-        shell: bash
-        env:
-          VERSION: ${{ matrix.version }}
-          SHA256: ${{ matrix.sha256 }}
-        run: |
-          set -euo pipefail
-          name="sing-box-$VERSION-linux-amd64"
-          archive="$RUNNER_TEMP/$name.tar.gz"
-          curl --fail --silent --show-error --location --proto '=https' --retry 3 --max-time 180 \
-            "https://github.com/shtorm-7/sing-box-extended/releases/download/v$VERSION/$name.tar.gz" -o "$archive"
-          echo "$SHA256  $archive" | sha256sum -c -
-          tar -xzf "$archive" -C "$RUNNER_TEMP" "$name/sing-box"
-          python3 tests/helpers/sing_box_compat.py "$RUNNER_TEMP/$name/sing-box" "$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
-
       - name: Check ucode syntax
         if: matrix.runtime
         shell: bash
@@ -108,3 +93,25 @@ jobs:
               exit "$rc"
             fi
           ' _
+
+      - name: Check generated routes, DNS, list recovery and 1.14 migration gate
+        shell: bash
+        env:
+          VERSION: ${{ matrix.version }}
+          SHA256: ${{ matrix.sha256 }}
+        run: |
+          set -euo pipefail
+          name="sing-box-$VERSION-linux-amd64"
+          archive="$RUNNER_TEMP/$name.tar.gz"
+          curl --fail --silent --show-error --location --proto '=https' --retry 3 --max-time 180 \
+            "https://github.com/shtorm-7/sing-box-extended/releases/download/v$VERSION/$name.tar.gz" -o "$archive"
+          echo "$SHA256  $archive" | sha256sum -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP" "$name/sing-box"
+          out="$(python3 tests/helpers/sing_box_compat.py "$RUNNER_TEMP/$name/sing-box" "$VERSION" 2>&1)" || {
+            rc=$?
+            summary="$(printf '%s\n' "$out" | tail -n 12 | tr '\n' ' ')"
+            echo "::error file=tests/helpers/sing_box_compat.py::sing_box_compat ($VERSION) failed (exit $rc): $summary"
+            printf '%s\n' "$out" >&2
+            exit "$rc"
+          }
+          printf '%s\n' "$out" | tee -a "$GITHUB_STEP_SUMMARY"
