@@ -1653,7 +1653,7 @@ function start_timer(tx, guard) {
         unshift(args, "setsid");
     let cmd = command_from_args(args);
     // Ignore session hangup and close the HTTP/SSH pipes and procd descriptor.
-    if (command_status("(trap '' HUP; exec " + cmd + ") </dev/null >/dev/null 2>&1 1000>&- &") != 0)
+    if (command_status("(trap '' HUP; [ -e /proc/$$/fd/1000 ] && eval 'exec 1000>&-' 2>/dev/null; exec " + cmd + ") </dev/null >/dev/null 2>&1 &") != 0)
         return false;
     for (let i = 0; i < 50; i++) {
         let pid = fs.readfile(transaction.dir + (guard ? "/guard" : "/watcher"));

@@ -24,7 +24,8 @@ function expire_tick() {
     if (type(config) != "object" || type(config.route) != "object")
         return 0;
 
-    let folder = constants.TMP_RULESET_FOLDER;
+    let folder = getenv("TMP_RULESET_FOLDER") ||
+        (fs.stat(config_path + ".rulesets") ? config_path + ".rulesets" : constants.TMP_RULESET_FOLDER);
     let now = time();
     for (let set in common.array_or_empty(config.route.rule_set)) {
         if (type(set) != "object" || set.type != "local")
