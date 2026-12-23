@@ -146,7 +146,8 @@ def probe_device_dns(config):
         receiver.close()
         config["inbounds"] = [dict(type="direct", tag="source-dns-in", listen=LOOPBACK,
                                    listen_port=dest[1], network="udp")]
-        config["log"] = {"level": "debug"}
+        config["route"].pop("default_mark", None)
+        config["route"].pop("auto_detect_interface", None)
         config.pop("experimental", None)
         Path("device.json").write_text(json.dumps(config))
         log = stack.enter_context(open("device.log", "w"))
