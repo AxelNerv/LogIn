@@ -100,9 +100,9 @@ export const styles = `
 }
 
 .lgh_dashboard-page__widgets-section__item {
-    border: 2px var(--background-color-low, lightgray) solid;
-    border-radius: 4px;
-    padding: 10px;
+    border: 1px solid var(--lh-border, var(--background-color-low, rgba(255, 255, 255, 0.09)));
+    border-radius: var(--lh-radius-lg, 12px);
+    padding: 16px;
     min-width: 0;
 }
 
@@ -165,10 +165,10 @@ export const styles = `
 }
 
 .lgh_dashboard-page__outbound-section {
-    margin-top: 10px;
-    border: 2px var(--background-color-low, lightgray) solid;
-    border-radius: 4px;
-    padding: 10px;
+    margin-top: 12px;
+    border: 1px solid var(--lh-border, var(--background-color-low, rgba(255, 255, 255, 0.09)));
+    border-radius: var(--lh-radius-lg, 12px);
+    padding: 16px;
 }
 
 .lgh_dashboard-page__outbound-section__title-section {
@@ -247,9 +247,9 @@ export const styles = `
     --subscription-meta-action-size: 28px;
     --subscription-meta-action-gap: 6px;
     grid-column: 1 / -1;
-    border: 2px var(--background-color-low, lightgray) solid;
-    border-radius: 4px;
-    padding: 8px 10px;
+    border: 1px solid var(--lh-border, var(--background-color-low, rgba(255, 255, 255, 0.09)));
+    border-radius: var(--lh-radius-md, 8px);
+    padding: 10px 12px;
     background: var(--background-color-high, transparent);
 }
 
@@ -339,13 +339,13 @@ export const styles = `
 }
 
 .lgh_dashboard-page__subscription-meta__announce {
-    margin: 6px 0 0;
-    border-left: 3px solid var(--primary-color-medium, dodgerblue);
-    padding: 4px 8px;
-    background: var(--background-color-low, rgba(0, 0, 0, 0.04));
+    margin: 8px 0 0;
+    border: 1px solid var(--lh-border, rgba(255, 255, 255, 0.09));
+    border-radius: var(--lh-radius-sm, 6px);
+    padding: 6px 10px;
+    background: rgba(10, 132, 255, 0.08);
     color: var(--text-color-medium);
-    font-style: italic;
-    line-height: 1.25;
+    line-height: 1.35;
     overflow-wrap: anywhere;
 }
 
@@ -375,10 +375,10 @@ export const styles = `
 }
 
 .lgh_dashboard-page__outbound-grid__item {
-    border: 2px var(--background-color-low, lightgray) solid;
-    border-radius: 4px;
-    padding: 10px;
-    transition: border 0.2s ease;
+    border: 1px solid var(--lh-border, var(--background-color-low, rgba(255, 255, 255, 0.09)));
+    border-radius: var(--lh-radius-lg, 12px);
+    padding: 12px;
+    transition: border-color 140ms ease, background-color 140ms ease;
     min-width: 0;
     position: relative;
 }

@@ -1366,8 +1366,8 @@ function component_action_status_error_exit(message) {
     exit(1);
 }
 
-function component_running_job_state_value(component, action, started_at) {
-    return {
+function component_running_job_state_value(component, action, started_at, target_version) {
+    let state = {
         success: true,
         running: true,
         kind: "component",
@@ -1383,6 +1383,9 @@ function component_running_job_state_value(component, action, started_at) {
         status: "",
         exit_code: null
     };
+    if (as_string(target_version || "") != "")
+        state.target_version = as_string(target_version);
+    return state;
 }
 
 function normalize_component_name(component) {
@@ -1479,15 +1482,20 @@ function update_component_check_cache_from_action(value) {
         let latest_version = as_string(value.latest_version);
         if (latest_version == "")
             latest_version = as_string(value.current_version);
+        let status = as_string(value.status || "");
+        if (status != "latest" && status != "outdated" && status != "dev")
+            status = "latest";
+        let message = status == "outdated" ? "Update is available" :
+            (status == "dev" ? "Installed version is newer than release" : "Latest version is installed");
         cache_component_update_check_result({
             success: true,
             component,
             action: "check_update",
-            message: "Latest version is installed",
+            message,
             current_version: as_string(value.current_version),
             latest_version,
             release_url: as_string(value.release_url),
-            status: "latest"
+            status
         }, false);
     }
 }
@@ -1769,24 +1777,28 @@ function launch_component_worker(args) {
     return trim(command_output("sh -c " + shell_quote(command)));
 }
 
-function component_action_worker(state_file, output_file, component, action) {
+function component_action_worker(state_file, output_file, component, action, target_version) {
     component = normalize_component_name(component);
+    let args = [
+        "ucode",
+        "-L", LIB_DIR,
+        LIB_DIR + "/components/action.uc",
+        "component-action",
+        as_string(component),
+        as_string(action)
+    ];
+    if (as_string(target_version || "") != "")
+        push(args, as_string(target_version));
     let command = command_env(component_worker_env()) + " " +
-        command_from_args([
-            "ucode",
-            "-L", LIB_DIR,
-            LIB_DIR + "/components/action.uc",
-            "component-action",
-            as_string(component),
-            as_string(action)
-        ]) + " >" + shell_quote(output_file) + " 2>&1";
+        command_from_args(args) + " >" + shell_quote(output_file) + " 2>&1";
     let status = command_status(command);
 
     finish_component_job(state_file, component, action, status, output_file);
 }
 
-function component_action_async(component, action) {
+function component_action_async(component, action, target_version) {
     component = normalize_component_name(component);
+    target_version = trim(as_string(target_version || ""));
     if (!ensure_component_runtime_dirs()) {
         component_job_json_response(false, "", "Failed to create component action state directory");
         exit(1);
@@ -1801,19 +1813,22 @@ function component_action_async(component, action) {
         exit(1);
     }
 
-    if (!write_state_file(state_file, component_running_job_state_value(component, action, now_seconds()))) {
+    if (!write_state_file(state_file, component_running_job_state_value(component, action, now_seconds(), target_version))) {
         component_job_json_response(false, "", "Failed to write component action state");
         exit(1);
     }
 
     let output_file = component_job_output_path(job_id);
-    let pid = launch_component_worker([
+    let worker_args = [
         "component-action-worker",
         state_file,
         output_file,
         as_string(component),
         as_string(action)
-    ]);
+    ];
+    if (target_version != "")
+        push(worker_args, target_version);
+    let pid = launch_component_worker(worker_args);
 
     if (pid == "" || !set_component_running_job_pid(state_file, pid)) {
         if (pid != "")
@@ -2908,9 +2923,11 @@ else if (mode == "subscription-update-async")
 else if (mode == "subscription-update-status")
     subscription_update_status(ARGV[1]);
 else if (mode == "component-action-worker")
-    component_action_worker(ARGV[1], ARGV[2], ARGV[3], ARGV[4]);
+    component_action_worker(ARGV[1], ARGV[2], ARGV[3], ARGV[4], ARGV[5]);
 else if (mode == "component-action-async")
-    component_action_async(ARGV[1], ARGV[2]);
+    component_action_async(ARGV[1], ARGV[2], "");
+else if (mode == "component-install-version-async")
+    component_action_async(ARGV[1], ARGV[2], ARGV[3]);
 else if (mode == "component-action-status")
     component_action_status(ARGV[1]);
 else if (mode == "component-updates-if-due")

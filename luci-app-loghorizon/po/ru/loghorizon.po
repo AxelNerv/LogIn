@@ -7,8 +7,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: LOGHORIZON\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 17:27+0300\n"
-"PO-Revision-Date: 2026-12-19 17:27+0300\n"
+"POT-Creation-Date: 2026-12-26 14:02+0300\n"
+"PO-Revision-Date: 2026-12-26 14:02+0300\n"
 "Last-Translator: logIn\n"
 "Language-Team: none\n"
 "Language: ru\n"
@@ -278,6 +278,9 @@ msgstr "Стратегия ByeDPI"
 msgid "ByeDPI strategy cannot be empty"
 msgstr "Стратегия ByeDPI не может быть пустой"
 
+msgid "Bypass P2P / BitTorrent ports"
+msgstr "Обход TProxy для P2P / BitTorrent портов"
+
 msgid "Cache File Path"
 msgstr "Путь к файлу кэша"
 
@@ -391,6 +394,12 @@ msgstr "Закрывать существующие соединения при 
 
 msgid "Closed"
 msgstr "Закрытые"
+
+msgid "Comma or space-separated ports and ranges (e.g. 6881-6889, 51413, tcp:51413, udp:6881-6889)"
+msgstr "Порты и диапазоны через запятую или пробел (например: 6881-6889, 51413, tcp:51413, udp:6881-6889)"
+
+msgid "Compatible sing-box-extended releases (<= 1.13)"
+msgstr "Совместимые релизы sing-box-extended (<= 1.13)"
 
 msgid "Component update available"
 msgstr "Доступно обновление компонента"
@@ -523,6 +532,15 @@ msgstr "Прямое подключение"
 
 msgid "Direct route: no additional encryption"
 msgstr "Прямой маршрут: без дополнительного шифрования"
+
+msgid "Direct WAN P2P traffic bypasses TProxy"
+msgstr "Прямой P2P-трафик идёт в обход TProxy"
+
+msgid "Direct WAN uses flowtable; logIn flows skip offloading"
+msgstr "Прямой WAN использует flowtable; трафик logIn исключён из разгрузки"
+
+msgid "Direct WAN uses HW offload; TProxy & NFQUEUE run outside forward"
+msgstr "Прямой WAN использует аппаратную разгрузку; TProxy и NFQUEUE защищены"
 
 msgid "Disable autostart"
 msgstr "Отключить автостарт"
@@ -794,17 +812,11 @@ msgstr "Введите полный объект outbound sing-box"
 msgid "Enter a display name"
 msgstr "Введите отображаемое имя"
 
-msgid "Enter a domain to verify its list, route, DNS answer, outbound, and API response."
-msgstr "Введите домен для проверки списка, маршрута, DNS, outbound и ответа API."
-
 msgid "Enter a level name"
 msgstr "Введите название уровня"
 
 msgid "Enter a valid DNS server address"
 msgstr "Укажите корректный адрес DNS-сервера"
-
-msgid "Enter a valid domain"
-msgstr "Введите корректный домен"
 
 msgid "Enter HWID"
 msgstr "Укажите HWID"
@@ -890,6 +902,9 @@ msgstr "Не удалось загрузить логи"
 msgid "Failed to load sing-box config"
 msgstr "Не удалось загрузить конфигурацию sing-box"
 
+msgid "Failed to load versions"
+msgstr "Не удалось загрузить список версий"
+
 msgid "Failed to run global check"
 msgstr "Не удалось выполнить общую проверку"
 
@@ -962,6 +977,12 @@ msgstr "Сгенерированный конфиг sing-box недоступе�
 msgid "Get global check"
 msgstr "Получить глобальную проверку"
 
+msgid "GitHub API rate limit reached; installation is temporarily unavailable"
+msgstr "Лимит запросов GitHub API исчерпан; установка временно недоступна"
+
+msgid "GitHub API rate limit reached; using cached releases"
+msgstr "Лимит запросов GitHub API исчерпан; показан кэш релизов"
+
 msgid "Global check"
 msgstr "Глобальная проверка"
 
@@ -976,6 +997,9 @@ msgstr "Аппаратный Flow Offloading выключен"
 
 msgid "Hardware flow offloading is enabled"
 msgstr "Аппаратный Flow Offloading включён"
+
+msgid "Hardware flow offloading is enabled (protected)"
+msgstr "Аппаратный Flow Offloading включён (защищён)"
 
 msgid "Hide cascade connection nodes"
 msgstr "Скрывать узлы каскадных подключений"
@@ -1102,6 +1126,9 @@ msgstr "Установить"
 
 msgid "Install another build:"
 msgstr "Установить другую сборку:"
+
+msgid "installed"
+msgstr "установлена"
 
 msgid "Installed"
 msgstr "Установлен"
@@ -1322,6 +1349,9 @@ msgstr "JSON outbound должен содержать непустое поле 
 msgid "JSON outbound settings"
 msgstr "Настройки JSON outbound"
 
+msgid "Keep OpenWrt Software and Hardware Flow Offloading enabled for direct WAN traffic by excluding logIn TProxy, FakeIP and DNS flows from fw4 flowtable"
+msgstr "Сохранять программный и аппаратный Flow Offloading OpenWrt для прямого WAN-трафика, исключая потоки logIn (TProxy, FakeIP и DNS) из fw4 flowtable"
+
 msgid "Keep Priority before latency-sorted servers"
 msgstr "Показывать Priority перед серверами, отсортированными по задержке"
 
@@ -1355,6 +1385,9 @@ msgstr "Проверка задержки не удалась"
 msgid "Latency test URL"
 msgstr "URL для проверки задержки"
 
+msgid "latest"
+msgstr "последняя"
+
 msgid "Latest version is installed"
 msgstr "Установлена последняя версия"
 
@@ -1384,6 +1417,12 @@ msgstr "Слушающий порт"
 
 msgid "load average"
 msgstr "средняя нагрузка"
+
+msgid "Loaded from router cache"
+msgstr "Загружено из кэша роутера"
+
+msgid "Loading available versions..."
+msgstr "Загрузка доступных версий..."
 
 msgid "Loading client link..."
 msgstr "Загрузка клиентской ссылки..."
@@ -1577,6 +1616,9 @@ msgstr "Текущие маршруты не используют активны
 msgid "No closed connections"
 msgstr "Нет закрытых подключений"
 
+msgid "No compatible releases found"
+msgstr "Совместимые релизы не найдены"
+
 msgid "No conflict detected"
 msgstr "Конфликт не обнаружен"
 
@@ -1709,6 +1751,12 @@ msgstr "outbounds должен быть непустым массивом стр
 msgid "Output Network Interface"
 msgstr "Выходной сетевой интерфейс"
 
+msgid "P2P / BitTorrent port bypass is enabled"
+msgstr "Обход P2P / BitTorrent портов включён"
+
+msgid "P2P bypass ports"
+msgstr "Порты обхода P2P"
+
 msgid "Packet queues during check"
 msgstr "Очереди пакетов во время проверки"
 
@@ -1769,6 +1817,9 @@ msgstr "Порт локального смешанного прокси для �
 msgid "Port must be between 1 and 65535"
 msgstr "Порт должен быть от 1 до 65535"
 
+msgid "Port numbers must be between 1 and 65535"
+msgstr "Номера портов должны быть от 1 до 65535"
+
 msgid "Port range start must be less than or equal to end"
 msgstr "Начало диапазона портов должно быть меньше или равно концу"
 
@@ -1786,6 +1837,9 @@ msgstr "Предпочитаемый IP"
 
 msgid "Prefix text"
 msgstr "Текст префикса"
+
+msgid "Preserve Flow Offloading (fw4)"
+msgstr "Сохранять Flow Offloading (fw4)"
 
 msgid "Priority"
 msgstr "Приоритет"
@@ -1853,8 +1907,17 @@ msgstr "Reality short ID должен содержать 1-8 hex-символо�
 msgid "Refill"
 msgstr "Сброс"
 
+msgid "Refresh versions"
+msgstr "Обновить список версий"
+
 msgid "Regular expression must not contain spaces or commas"
 msgstr "Регулярное выражение не должно содержать пробелы или запятые"
+
+msgid "Reinstall"
+msgstr "Переустановить"
+
+msgid "Release notes"
+msgstr "Описание релиза"
 
 msgid "Remove"
 msgstr "Удалить"
@@ -1895,11 +1958,20 @@ msgstr "Перезапустить logIn"
 msgid "Resume updates"
 msgstr "Продолжить обновление"
 
+msgid "Retry"
+msgstr "Повторить"
+
 msgid "Return to a higher-priority DNS server only after this many consecutive successful checks."
 msgstr "Возвращаться на DNS-сервер с более высоким приоритетом только после указанного числа успешных проверок подряд."
 
 msgid "Return to a preferred route only after this many consecutive successful checks."
 msgstr "Возвращаться на предпочтительный маршрут только после указанного числа успешных проверок подряд."
+
+msgid "rollback"
+msgstr "откат"
+
+msgid "Rollback"
+msgstr "Откатить"
 
 msgid "Route"
 msgstr "Маршрут"
@@ -1921,9 +1993,6 @@ msgstr "Секция маршрутизации"
 
 msgid "Routing, subscriptions and DPI control for OpenWrt"
 msgstr "Маршрутизация, подписки и управление DPI для OpenWrt"
-
-msgid "Rule path result"
-msgstr "Результат проверки маршрута"
 
 msgid "Rule set must be an HTTP(S) URL or a local .srs / .json path"
 msgstr "Набор правил должен быть HTTP(S) URL или локальным путём .srs / .json"
@@ -2054,6 +2123,9 @@ msgstr "Выберите сетевой интерфейс, на который 
 msgid "Select the WAN interfaces to be monitored"
 msgstr "Выберите WAN интерфейсы для мониторинга"
 
+msgid "Select version"
+msgstr "Выберите версию"
+
 msgid "Selected"
 msgstr "Выбран"
 
@@ -2065,6 +2137,9 @@ msgstr "Выбор пресета копирует его в редактиру�
 
 msgid "Selector and URLTest outbounds must contain a non-empty outbounds array"
 msgstr "Selector и URLTest outbound должны содержать непустой массив outbounds"
+
+msgid "Send direct WAN traffic on P2P ports straight past TProxy (even for fully routed devices) so torrents keep full speed via Flow Offloading without loading the tunnel"
+msgstr "Отправлять прямой P2P-трафик мимо TProxy напрямую в WAN (даже для устройств с полным туннелем), чтобы торренты сохраняли полную скорость через Flow Offloading"
 
 msgid "Sends DNS requests through the selected connection instead of straight out. The provider then sees neither the requests nor the resolver name, so there is nothing left for it to block."
 msgstr "Отправляет DNS-запросы через выбранное подключение, а не напрямую. Провайдер не видит ни запросов, ни имени резолвера — блокировать ему нечего."
@@ -2188,6 +2263,9 @@ msgstr "Программный Flow Offloading выключен"
 
 msgid "Software flow offloading is enabled"
 msgstr "Программный Flow Offloading включён"
+
+msgid "Software flow offloading is enabled (protected)"
+msgstr "Программный Flow Offloading включён (защищён)"
 
 msgid "Sort by latency"
 msgstr "Сортировать по задержке"
@@ -2342,9 +2420,6 @@ msgstr "Тестировать серверы, имена которых сов�
 msgid "Testing URL"
 msgstr "URL проверки"
 
-msgid "The complete rule path works."
-msgstr "Вся цепочка правила работает."
-
 msgid "The current request will finish before the remaining checks are cancelled."
 msgstr "После завершения текущего запроса остальные проверки будут отменены."
 
@@ -2368,9 +2443,6 @@ msgstr "Провайдер видит IP сервера прокси или VPN,
 
 msgid "The rule applies to the domain and all its subdomains. Use full:, keyword:, or regex: prefixes for exact match, keyword match, or regular expression. exitlag.com also includes the ExitLag client domain exitlag.net; game relay IPs may still require IP rules."
 msgstr "Правило применяется к домену и всем его поддоменам. Префиксы full:, keyword: и regex: задают точное совпадение, совпадение по слову и регулярное выражение. exitlag.com также включает домен клиента ExitLag exitlag.net; для игровых ретрансляторов могут потребоваться правила по IP."
-
-msgid "The rule path is broken. The failed stage is shown below."
-msgstr "Цепочка правила разорвана. Проблемный этап указан ниже."
 
 msgid "The service restarts, so pick an hour when nobody is using the router."
 msgstr "Служба перезапустится, поэтому выбери час, когда роутером никто не пользуется."
@@ -2492,9 +2564,6 @@ msgstr "UDP (Незащищённый DNS)"
 msgid "Unable to apply the selected DPI preset"
 msgstr "Не удалось применить выбранный DPI-пресет"
 
-msgid "Unable to read the rule path diagnostic result"
-msgstr "Не удалось прочитать результат проверки маршрута"
-
 msgid "Unable to start BlockCheck"
 msgstr "Не удалось запустить BlockCheck"
 
@@ -2557,6 +2626,9 @@ msgstr "Неуказанный IP-адрес не разрешён"
 
 msgid "Unsupported security mode for this protocol"
 msgstr "Этот протокол не поддерживает выбранный режим защиты"
+
+msgid "update"
+msgstr "обновление"
 
 msgid "Update"
 msgstr "Обновить"
@@ -2642,6 +2714,9 @@ msgstr "Используйте CIDR-префиксы или IP-адреса, н�
 msgid "Use letters, digits, dots, underscores, or hyphens"
 msgstr "Используйте буквы, цифры, точки, подчёркивания или дефисы"
 
+msgid "Use ports or ranges like 6881-6889, 51413, tcp:51413, udp:6881-6889"
+msgstr "Укажите порты или диапазоны, например 6881-6889, 51413, tcp:51413, udp:6881-6889"
+
 msgid "Use sing-box duration format like 10s, 1m or 2m30s"
 msgstr "Используйте формат длительности sing-box, например 10s, 1m или 2m30s"
 
@@ -2672,8 +2747,8 @@ msgstr "Значение не может быть пустым"
 msgid "Value must not contain control characters"
 msgstr "Значение не должно содержать управляющие символы"
 
-msgid "Verify that a domain reaches this section through the complete generated routing chain."
-msgstr "Проверить, что домен попадает в эту секцию через всю сгенерированную цепочку маршрутизации."
+msgid "Versions"
+msgstr "Версии"
 
 msgid "Via country.is"
 msgstr "Через сервис country.is"

@@ -6,6 +6,7 @@ import {
   renderDownloadIcon24,
   renderRotateCcwIcon24,
   renderSearchIcon24,
+  renderSquareChartGanttIcon24,
   renderXIcon24,
 } from '../../../icons';
 import { renderButton } from '../../../partials';
@@ -54,7 +55,46 @@ interface ComponentActionButton {
   icon: () => SVGSVGElement;
   component: logIn.ComponentName;
   action: logIn.ComponentAction;
+  targetVersion?: string;
 }
+
+interface VersionPickerState {
+  open: boolean;
+  loading: boolean;
+  loaded: boolean;
+  variant: string;
+  versions: logIn.ComponentVersionItem[];
+  selectedTag: string;
+  cached: boolean;
+  rateLimited: boolean;
+  source: string;
+  message: string;
+  error: string;
+}
+
+function createEmptyVersionPickerState(): VersionPickerState {
+  return {
+    open: false,
+    loading: false,
+    loaded: false,
+    variant: '',
+    versions: [],
+    selectedTag: '',
+    cached: false,
+    rateLimited: false,
+    source: '',
+    message: '',
+    error: '',
+  };
+}
+
+const versionPickers: Record<logIn.ComponentName, VersionPickerState> = {
+  loghorizon: createEmptyVersionPickerState(),
+  sing_box: createEmptyVersionPickerState(),
+  zapret: createEmptyVersionPickerState(),
+  zapret2: createEmptyVersionPickerState(),
+  byedpi: createEmptyVersionPickerState(),
+};
 
 interface ComponentCard {
   component: logIn.ComponentName;
@@ -281,8 +321,193 @@ function getExpectedLatestVersionForAction(button: ComponentActionButton) {
   }
 
   return (
-    store.get().updatesChecks[button.component].latest_version || undefined
+    button.targetVersion ||
+    store.get().updatesChecks[button.component].latest_version ||
+    undefined
   );
+}
+
+function getDefaultSingBoxVersionVariant() {
+  const systemInfo = normalizeSingBoxVariantFields(
+    store.get().diagnosticsSystemInfo,
+  );
+  return Boolean(systemInfo.sing_box_extended) &&
+    Boolean(systemInfo.sing_box_compressed)
+    ? 'extended-compressed'
+    : 'extended';
+}
+
+function pickDefaultSelectedVersion(
+  versions: logIn.ComponentVersionItem[],
+  previousTag: string,
+) {
+  if (previousTag && versions.some((item) => item.tag === previousTag)) {
+    return previousTag;
+  }
+
+  const firstInstallable = versions.find(
+    (item) => item.installable !== false && !item.is_current,
+  );
+  if (firstInstallable) {
+    return firstInstallable.tag;
+  }
+
+  return versions[0]?.tag || '';
+}
+
+async function loadComponentVersions(
+  component: logIn.ComponentName,
+  forceRefresh = false,
+  explicitVariant?: string,
+) {
+  const state = versionPickers[component];
+  const variant =
+    component === 'sing_box'
+      ? explicitVariant || state.variant || getDefaultSingBoxVersionVariant()
+      : '';
+  const optionParts: string[] = [];
+
+  if (variant) {
+    optionParts.push(variant);
+  }
+  if (forceRefresh) {
+    optionParts.push('refresh');
+  }
+
+  state.variant = variant;
+  state.loading = true;
+  state.error = '';
+  renderUpdatesComponents();
+
+  try {
+    const response = await LogHorizonShellMethods.componentVersions(
+      component,
+      optionParts.join(':') || undefined,
+    );
+
+    if (!response.success) {
+      state.loading = false;
+      state.loaded = true;
+      state.error = response.error || _('Failed to load versions');
+      renderUpdatesComponents();
+      return;
+    }
+
+    const data = response.data;
+    state.loading = false;
+    state.loaded = true;
+    state.versions = Array.isArray(data.versions) ? data.versions : [];
+    state.selectedTag = pickDefaultSelectedVersion(
+      state.versions,
+      state.selectedTag,
+    );
+    state.cached = Boolean(data.cached);
+    state.rateLimited = Boolean(data.rate_limited);
+    state.source = data.source || '';
+    state.message = data.message || '';
+    state.error = data.success
+      ? ''
+      : data.message || _('No compatible releases found');
+  } catch (error) {
+    state.loading = false;
+    state.loaded = true;
+    state.error = getErrorMessage(error, _('Failed to load versions'));
+  }
+
+  renderUpdatesComponents();
+}
+
+function toggleVersionPicker(component: logIn.ComponentName) {
+  const state = versionPickers[component];
+  state.open = !state.open;
+  renderUpdatesComponents();
+
+  if (state.open && !state.loaded && !state.loading) {
+    void loadComponentVersions(component, false);
+  }
+}
+
+function formatVersionOptionLabel(item: logIn.ComponentVersionItem) {
+  const tags: string[] = [];
+  if (item.is_latest) {
+    tags.push(_('latest'));
+  }
+  if (item.is_current || item.relation === 'current') {
+    tags.push(_('installed'));
+  } else if (item.relation === 'older') {
+    tags.push(_('rollback'));
+  } else if (item.relation === 'newer') {
+    tags.push(_('update'));
+  }
+
+  const datePart =
+    item.published_at && item.published_at.length >= 10
+      ? item.published_at.slice(0, 10)
+      : '';
+  const suffixParts: string[] = [];
+  if (tags.length > 0) {
+    suffixParts.push(tags.join(', '));
+  }
+  if (datePart) {
+    suffixParts.push(datePart);
+  }
+
+  return suffixParts.length > 0
+    ? `${item.version} (${suffixParts.join(' · ')})`
+    : item.version;
+}
+
+function getVersionActionButton(
+  component: logIn.ComponentName,
+  variant: string,
+  item: logIn.ComponentVersionItem,
+): ComponentActionButton {
+  let action: logIn.ComponentAction = 'install';
+  let key: UpdatesActionKey = 'loghorizonInstall';
+
+  if (component === 'loghorizon') {
+    action = 'install';
+    key = 'loghorizonInstall';
+  } else if (component === 'sing_box') {
+    if (variant === 'extended-compressed') {
+      action = 'install_extended_compressed';
+      key = 'singBoxInstallExtendedCompressed';
+    } else {
+      action = 'install_extended';
+      key = 'singBoxInstallExtended';
+    }
+  } else if (component === 'zapret') {
+    action = 'install';
+    key = 'zapretInstall';
+  } else if (component === 'zapret2') {
+    action = 'install';
+    key = 'zapret2Install';
+  } else {
+    action = 'install';
+    key = 'byedpiInstall';
+  }
+
+  let text = _('Install');
+  let icon = renderDownloadIcon24;
+  if (item.relation === 'older') {
+    text = _('Rollback');
+    icon = renderRotateCcwIcon24;
+  } else if (item.relation === 'newer') {
+    text = _('Update');
+    icon = renderRotateCcwIcon24;
+  } else if (item.relation === 'current' || item.is_current) {
+    text = _('Reinstall');
+    icon = renderRotateCcwIcon24;
+  }
+
+  return {
+    key,
+    text,
+    icon,
+    component,
+    action,
+    targetVersion: item.tag || item.version,
+  };
 }
 
 function getCheckToastMessage(status: UpdateStatus) {
@@ -461,13 +686,28 @@ async function applyCompletedComponentAction({
   }
 
   if (result.action === 'install' || result.action.startsWith('install_')) {
-    setCheckResult(result.component, 'latest', result.latest_version || '');
+    const nextStatus =
+      result.status === 'outdated' ||
+      result.status === 'dev' ||
+      result.status === 'latest'
+        ? result.status
+        : 'latest';
+    setCheckResult(
+      result.component,
+      nextStatus,
+      result.latest_version || '',
+      result.release_url || '',
+    );
   } else {
     resetCheckResult(result.component);
   }
 
   patchSystemInfoAfterMutation(result);
   setActionLoading(key, false);
+
+  if (versionPickers[result.component]?.loaded) {
+    void loadComponentVersions(result.component, false);
+  }
 
   if (result.component === 'loghorizon' && result.action === 'install') {
     if (notify && result.message) {
@@ -677,6 +917,7 @@ async function handleComponentAction(button: ComponentActionButton) {
     const startResponse = await LogHorizonShellMethods.componentActionStart(
       button.component,
       button.action,
+      button.targetVersion,
     );
 
     if (!startResponse.success) {
@@ -1129,12 +1370,259 @@ function renderComponentCard(card: ComponentCard) {
     });
   });
 
-  if (primaryButtons.length > 0 || dangerButtons.length > 0) {
+  const versionPicker = versionPickers[card.component];
+  const versionsToggleButton = renderButton({
+    classNames: [
+      'lgh_updates-page__component__versions-toggle',
+      ...(versionPicker.open
+        ? ['lgh_updates-page__component__versions-toggle--open']
+        : []),
+    ],
+    text: _('Versions'),
+    icon: renderSquareChartGanttIcon24,
+    disabled: systemInfoLoading,
+    onClick: () => toggleVersionPicker(card.component),
+  });
+
+  if (
+    primaryButtons.length > 0 ||
+    dangerButtons.length > 0 ||
+    versionsToggleButton
+  ) {
     actionElements.push(
       E('div', { class: 'lgh_updates-page__component__actions-main' }, [
         ...primaryButtons,
+        versionsToggleButton,
         ...dangerButtons,
       ]),
+    );
+  }
+
+  if (versionPicker.open) {
+    const pickerChildren: Node[] = [];
+
+    if (card.component === 'sing_box') {
+      const currentVariant =
+        versionPicker.variant || getDefaultSingBoxVersionVariant();
+      pickerChildren.push(
+        E('div', { class: 'lgh_updates-page__component__version-variants' }, [
+          E(
+            'button',
+            {
+              type: 'button',
+              class: [
+                'lgh_updates-page__component__version-pill',
+                currentVariant === 'extended'
+                  ? 'lgh_updates-page__component__version-pill--active'
+                  : '',
+              ]
+                .filter(Boolean)
+                .join(' '),
+              disabled: versionPicker.loading,
+              click: () => {
+                if (currentVariant !== 'extended') {
+                  void loadComponentVersions('sing_box', false, 'extended');
+                }
+              },
+            },
+            'Extended',
+          ),
+          E(
+            'button',
+            {
+              type: 'button',
+              class: [
+                'lgh_updates-page__component__version-pill',
+                currentVariant === 'extended-compressed'
+                  ? 'lgh_updates-page__component__version-pill--active'
+                  : '',
+              ]
+                .filter(Boolean)
+                .join(' '),
+              disabled: versionPicker.loading,
+              click: () => {
+                if (currentVariant !== 'extended-compressed') {
+                  void loadComponentVersions(
+                    'sing_box',
+                    false,
+                    'extended-compressed',
+                  );
+                }
+              },
+            },
+            'Extended compressed',
+          ),
+        ]),
+      );
+    }
+
+    if (versionPicker.loading) {
+      pickerChildren.push(
+        E(
+          'div',
+          { class: 'lgh_updates-page__component__version-note' },
+          _('Loading available versions...'),
+        ),
+      );
+    } else if (versionPicker.error && versionPicker.versions.length === 0) {
+      pickerChildren.push(
+        E('div', { class: 'lgh_updates-page__component__version-error' }, [
+          E('span', {}, versionPicker.error),
+          renderButton({
+            text: _('Retry'),
+            icon: renderRotateCcwIcon24,
+            onClick: () => void loadComponentVersions(card.component, true),
+          }),
+        ]),
+      );
+    } else if (versionPicker.versions.length > 0) {
+      const selectedItem =
+        versionPicker.versions.find(
+          (item) => item.tag === versionPicker.selectedTag,
+        ) || versionPicker.versions[0];
+      const versionAction = getVersionActionButton(
+        card.component,
+        versionPicker.variant || getDefaultSingBoxVersionVariant(),
+        selectedItem,
+      );
+      const versionActionLoading = updatesActions[versionAction.key].loading;
+
+      const selectEl = E(
+        'select',
+        {
+          class: 'lgh_updates-page__component__version-select',
+          'aria-label': _('Select version'),
+          disabled:
+            systemInfoLoading ||
+            serviceRuntimeActionLoading ||
+            anyActionLoading,
+        },
+        versionPicker.versions.map((item) =>
+          E(
+            'option',
+            {
+              value: item.tag,
+              selected: item.tag === selectedItem.tag,
+            },
+            formatVersionOptionLabel(item),
+          ),
+        ),
+      ) as HTMLSelectElement;
+      selectEl.value = selectedItem.tag;
+      selectEl.onchange = () => {
+        versionPicker.selectedTag = selectEl.value;
+        renderUpdatesComponents();
+      };
+
+      const installSelectedButton = renderButton({
+        classNames:
+          selectedItem.relation === 'older'
+            ? ['lgh_updates-page__component__version-rollback']
+            : ['cbi-button-save'],
+        text: versionAction.text,
+        icon: versionAction.icon,
+        loading: versionActionLoading,
+        disabled:
+          selectedItem.installable === false ||
+          systemInfoLoading ||
+          serviceRuntimeActionLoading ||
+          (anyActionLoading && !versionActionLoading),
+        onClick: () => {
+          if (
+            selectedItem.relation === 'older' &&
+            typeof window !== 'undefined' &&
+            typeof window.confirm === 'function' &&
+            !window.confirm(
+              `${_('Rollback')} ${card.title} -> ${selectedItem.version}?`,
+            )
+          ) {
+            return;
+          }
+          void handleComponentAction(versionAction);
+        },
+      });
+
+      const refreshVersionsButton = renderButton({
+        classNames: ['lgh_updates-page__component__version-refresh'],
+        text: '',
+        icon: renderRotateCcwIcon24,
+        disabled: versionPicker.loading || anyActionLoading,
+        onClick: () => void loadComponentVersions(card.component, true),
+      });
+      refreshVersionsButton.setAttribute('title', _('Refresh versions'));
+      refreshVersionsButton.setAttribute('aria-label', _('Refresh versions'));
+
+      pickerChildren.push(
+        E('div', { class: 'lgh_updates-page__component__version-controls' }, [
+          selectEl,
+          installSelectedButton,
+          refreshVersionsButton,
+        ]),
+      );
+
+      const metaNodes: Node[] = [];
+      if (selectedItem.release_url) {
+        metaNodes.push(
+          E(
+            'a',
+            {
+              class: 'lgh_updates-page__component__release-version-link',
+              href: selectedItem.release_url,
+              target: '_blank',
+              rel: 'noopener noreferrer',
+            },
+            _('Release notes'),
+          ),
+        );
+      }
+
+      if (versionPicker.rateLimited) {
+        metaNodes.push(
+          E(
+            'span',
+            { class: 'lgh_updates-page__component__version-warn' },
+            selectedItem.installable === false
+              ? _(
+                  'GitHub API rate limit reached; installation is temporarily unavailable',
+                )
+              : _('GitHub API rate limit reached; using cached releases'),
+          ),
+        );
+      } else if (versionPicker.cached) {
+        metaNodes.push(
+          E(
+            'span',
+            { class: 'lgh_updates-page__component__version-note' },
+            _('Loaded from router cache'),
+          ),
+        );
+      } else if (card.component === 'sing_box') {
+        metaNodes.push(
+          E(
+            'span',
+            { class: 'lgh_updates-page__component__version-note' },
+            _('Compatible sing-box-extended releases (<= 1.13)'),
+          ),
+        );
+      }
+
+      if (metaNodes.length > 0) {
+        pickerChildren.push(
+          E(
+            'div',
+            { class: 'lgh_updates-page__component__version-meta' },
+            metaNodes,
+          ),
+        );
+      }
+    }
+
+    actionElements.push(
+      E(
+        'div',
+        { class: 'lgh_updates-page__component__versions' },
+        pickerChildren,
+      ),
     );
   }
 

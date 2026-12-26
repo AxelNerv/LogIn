@@ -13,6 +13,8 @@ let release_preview = null;
 const RUNTIME_STATE_DIR = getenv("LOGHORIZON_RUNTIME_STATE_DIR") || "/var/run/loghorizon";
 const SYSTEM_INFO_CACHE_FILE = getenv("LOGHORIZON_SYSTEM_INFO_CACHE_FILE") || RUNTIME_STATE_DIR + "/system-info.json";
 const COMPONENT_LOCK_DIR = getenv("UPDATES_LOCK_DIR") || RUNTIME_STATE_DIR + "/component-action.lock";
+const COMPONENT_VERSIONS_CACHE_DIR = getenv("LOGHORIZON_COMPONENT_VERSIONS_CACHE_DIR") || RUNTIME_STATE_DIR + "/component-versions";
+const COMPONENT_VERSIONS_CACHE_TTL = int(getenv("LOGHORIZON_COMPONENT_VERSIONS_CACHE_TTL") || "1800");
 const TMP_STALE_TTL_MINUTES = getenv("UPDATES_TMP_STALE_TTL_MINUTES") || "30";
 const TMP_FILE_STALE_TTL_MINUTES = getenv("UPDATES_TMP_FILE_STALE_TTL_MINUTES") || "10";
 const SB_MANAGED_SERVICE_MARKER = getenv("SB_MANAGED_SERVICE_MARKER") || constants.SB_MANAGED_SERVICE_MARKER || "logIn managed sing-box service for binary variants";
@@ -401,6 +403,13 @@ function pkg_install_files_command(files) {
     return command_from_args(args) + " </dev/null";
 }
 
+function pkg_install_files_version_command(files) {
+    let args = is_apk() ? [ "apk", "add", "--allow-untrusted" ] : [ "opkg", "install", "--force-overwrite", "--force-reinstall", "--force-downgrade" ];
+    for (let file in files)
+        push(args, file);
+    return command_from_args(args) + " </dev/null";
+}
+
 function pkg_install_files(files) {
     return command_success(pkg_install_files_command(files));
 }
@@ -580,8 +589,97 @@ function download_with_retry(url, output_path, label) {
     return false;
 }
 
+function http_get_raw_once(url, output_path, proxy_address, timeout) {
+    url = as_string(url);
+    output_path = as_string(output_path);
+    proxy_address = as_string(proxy_address);
+    timeout = as_string(timeout || "30");
+
+    if (command_exists("curl")) {
+        let args = [ "curl", "--connect-timeout", "5", "-m", timeout, "-sSL", "--proto-redir", "=https", "-w", "%{http_code}" ];
+        if (proxy_address != "") {
+            push(args, "-x");
+            push(args, "http://" + proxy_address);
+        }
+        push(args, "-o");
+        push(args, output_path);
+        push(args, url);
+        let code = trim(command_output_from_args(args));
+        return {
+            ok: code == "200",
+            http_code: int(code || "0"),
+            body: read_file(output_path)
+        };
+    }
+
+    if (http_get_once(url, output_path, proxy_address, timeout)) {
+        return {
+            ok: true,
+            http_code: 200,
+            body: read_file(output_path)
+        };
+    }
+
+    return { ok: false, http_code: 0, body: "" };
+}
+
+function http_get_github_api(url) {
+    init_tmp_dir();
+    let output_path = make_tmp_file("ghapi");
+    if (output_path == "")
+        return { ok: false, rate_limited: false, data: null, raw: "" };
+
+    let proxy_address = service_proxy_address();
+    let res = null;
+    if (proxy_address != "") {
+        res = http_get_raw_once(url, output_path, proxy_address, "30");
+        if (!res.ok && res.http_code != 403 && res.http_code != 429) {
+            remove_file(output_path);
+            updates_log("GitHub API request via service proxy failed, retrying directly", "warn");
+            res = http_get_raw_once(url, output_path, "", "30");
+        }
+    }
+    else {
+        res = http_get_raw_once(url, output_path, "", "30");
+    }
+    remove_file(output_path);
+
+    let parsed = null;
+    if (res.body != "") {
+        try {
+            parsed = json(res.body);
+        }
+        catch (e) {
+            parsed = null;
+        }
+    }
+
+    let rate_limited = res.http_code == 403 || res.http_code == 429;
+    if (type(parsed) == "object") {
+        let msg = as_string(parsed.message || "");
+        if (match(msg, /API rate limit/) != null || match(msg, /rate limit exceeded/) != null)
+            rate_limited = true;
+        if (msg == "Not Found")
+            return { ok: false, rate_limited: false, data: null, raw: "" };
+    }
+
+    if (rate_limited)
+        return { ok: false, rate_limited: true, data: null, raw: "" };
+    if (!res.ok || parsed == null)
+        return { ok: false, rate_limited: false, data: null, raw: "" };
+
+    return { ok: true, rate_limited: false, data: parsed, raw: res.body };
+}
+
 function fetch_github_release_json(owner, repo) {
     let response = http_get("https://api.github.com/repos/" + as_string(owner) + "/" + as_string(repo) + "/releases/latest");
+    if (response == "" || !helper_success_input(response, "github-response-ok", []))
+        return "";
+    return response;
+}
+
+function fetch_github_release_by_tag_json(owner, repo, tag) {
+    let response = http_get("https://api.github.com/repos/" + as_string(owner) + "/" + as_string(repo) + "/releases/tags/" + as_string(tag));
     if (response == "" || !helper_success_input(response, "github-response-ok", []))
         return "";
     return response;
@@ -592,6 +690,165 @@ function fetch_github_releases_json(owner, repo, per_page) {
     if (response == "" || !helper_success_input(response, "github-response-ok", []))
         return "";
     return response;
+}
+
+function fetch_github_atom_releases(owner, repo) {
+    let xml = http_get("https://github.com/" + as_string(owner) + "/" + as_string(repo) + "/releases.atom");
+    if (xml == "")
+        return [];
+    let entries = split(xml, "<entry>");
+    let out = [];
+    for (let i = 1; i < length(entries); i++) {
+        let chunk = as_string(entries[i]);
+        let tag_m = match(chunk, /\/releases\/tag\/([^"<'[:space:]]+)/);
+        if (!tag_m || !tag_m[1])
+            continue;
+        let tag = as_string(tag_m[1]);
+        let upd_m = match(chunk, /<updated>([^<]+)<\/updated>/);
+        let ttl_m = match(chunk, /<title>([^<]+)<\/title>/);
+        push(out, {
+            tag,
+            title: ttl_m ? as_string(ttl_m[1]) : tag,
+            published_at: upd_m ? as_string(upd_m[1]) : "",
+            release_url: "https://github.com/" + as_string(owner) + "/" + as_string(repo) + "/releases/tag/" + tag
+        });
+    }
+    return out;
+}
+
+function versions_cache_path(cache_key) {
+    cache_key = replace(as_string(cache_key), /[^A-Za-z0-9._-]/g, "_");
+    return COMPONENT_VERSIONS_CACHE_DIR + "/" + cache_key + ".json";
+}
+
+function read_versions_cache(cache_key) {
+    let data = read_file(versions_cache_path(cache_key));
+    if (data == "")
+        return null;
+    try {
+        let parsed = json(data);
+        return type(parsed) == "object" ? parsed : null;
+    }
+    catch (e) {
+        return null;
+    }
+}
+
+function write_versions_cache(cache_key, payload) {
+    if (!ensure_dir(COMPONENT_VERSIONS_CACHE_DIR))
+        return false;
+    let path = versions_cache_path(cache_key);
+    let tmp = path + ".tmp." + owner_pid();
+    if (!write_file(tmp, sprintf("%J\n", payload))) {
+        remove_file(tmp);
+        return false;
+    }
+    if (!fs.rename(tmp, path)) {
+        remove_file(tmp);
+        return false;
+    }
+    return true;
+}
+
+function find_cached_version_entry(cache_key, target_version) {
+    target_version = trim(as_string(target_version || ""));
+    if (target_version == "")
+        return null;
+    let cache = read_versions_cache(cache_key);
+    if (!cache || type(cache.items) != "array")
+        return null;
+    for (let item in cache.items) {
+        if (type(item) != "object")
+            continue;
+        if (as_string(item.tag || "") == target_version || as_string(item.version || "") == target_version)
+            return item;
+    }
+    return null;
+}
+
+function str_starts_with(value, prefix) {
+    value = as_string(value);
+    prefix = as_string(prefix);
+    return substr(value, 0, length(prefix)) == prefix;
+}
+
+function str_ends_with(value, suffix) {
+    value = as_string(value);
+    suffix = as_string(suffix);
+    return length(value) >= length(suffix) && substr(value, length(value) - length(suffix)) == suffix;
+}
+
+function strip_prefix_and_ext_version(name, arch, ext) {
+    let ver = as_string(name);
+    if (str_ends_with(ver, "." + ext))
+        ver = substr(ver, 0, length(ver) - length(ext) - 1);
+    for (let prefix in [ "zapret2_", "zapret2-", "zapret_", "zapret-", "byedpi_", "byedpi-" ]) {
+        if (str_starts_with(ver, prefix)) {
+            ver = substr(ver, length(prefix));
+            break;
+        }
+    }
+    if (as_string(arch) != "") {
+        if (str_ends_with(ver, "_" + arch))
+            ver = substr(ver, 0, length(ver) - length(arch) - 1);
+        else if (str_ends_with(ver, "-" + arch))
+            ver = substr(ver, 0, length(ver) - length(arch) - 1);
+    }
+    return ver;
+}
+
+function extract_bundle_ver_local(bundle_name, prefixes) {
+    let name = path_basename(bundle_name);
+    for (let prefix in prefixes) {
+        if (!str_starts_with(name, prefix))
+            continue;
+        let rest = substr(name, length(prefix));
+        let sep = index(rest, "_");
+        if (sep <= 0)
+            continue;
+        let ver = substr(rest, 0, sep);
+        if (str_starts_with(ver, "v"))
+            ver = substr(ver, 1);
+        return ver;
+    }
+    return "";
+}
+
+function normalize_sing_box_ver_local(value) {
+    value = as_string(value);
+    if (str_starts_with(value, "v"))
+        value = substr(value, 1);
+    let plus = index(value, "+");
+    if (plus >= 0)
+        value = substr(value, 0, plus);
+    let sp = match(value, /^([^ \t\r\n]+)/);
+    return sp ? sp[1] : value;
+}
+
+function normalize_zapret_ver_local(value) {
+    value = as_string(value);
+    if (str_starts_with(value, "v"))
+        value = substr(value, 1);
+    let rev = match(value, /^(.*)-r[0-9]+$/);
+    if (rev)
+        value = rev[1];
+    let plus = index(value, "+");
+    if (plus >= 0)
+        value = substr(value, 0, plus);
+    let sp = match(value, /^([^ \t\r\n]+)/);
+    return sp ? sp[1] : value;
+}
+
+function sing_box_tag_within_minor_local(tag, max_minor) {
+    if (as_string(max_minor) == "")
+        return true;
+    let have = match(as_string(tag), /^v?([0-9]+)\.([0-9]+)\.[0-9]+([-+~_][a-zA-Z0-9.+~_-]+)?$/);
+    let limit = match(as_string(max_minor), /^([0-9]+)\.([0-9]+)$/);
+    if (have == null || limit == null)
+        return false;
+    let major = int(have[1], 10), minor = int(have[2], 10);
+    let max_major = int(limit[1], 10), max_minor_num = int(limit[2], 10);
+    return major < max_major || (major == max_major && minor <= max_minor_num);
 }
 
 function latest_loghorizon_release_json() {
@@ -914,7 +1171,58 @@ function normalize_sing_box_version(value) {
     return trim(helper_output("updates-normalize-sing-box-version", [ value ]));
 }
 
-function resolve_zapret_release(arch) {
+function resolve_zapret_release(arch, target_version) {
+    target_version = trim(as_string(target_version || ""));
+    if (target_version != "") {
+        let releases_api = http_get_github_api("https://api.github.com/repos/remittor/zapret-openwrt/releases?per_page=30");
+        if (releases_api.ok && type(releases_api.data) == "array") {
+            for (let rel in releases_api.data) {
+                if (type(rel) != "object" || rel.draft === true)
+                    continue;
+                if (str_starts_with(as_string(rel.name || ""), "zapret2 "))
+                    continue;
+                let tag = as_string(rel.tag_name || "");
+                for (let cand in split(as_string(arch.candidates), " ")) {
+                    if (cand == "")
+                        continue;
+                    let suffix = "_" + cand + ".zip";
+                    for (let asset in (type(rel.assets) == "array" ? rel.assets : [])) {
+                        if (type(asset) != "object")
+                            continue;
+                        let name = as_string(asset.name || "");
+                        let url = as_string(asset.browser_download_url || "");
+                        if (url == "" || !str_ends_with(name, suffix))
+                            continue;
+                        let ver = extract_bundle_ver_local(name, [ "zapret_v", "zapret_" ]);
+                        if (ver == "")
+                            ver = substr(name, 0, length(name) - 4);
+                        if (tag == target_version || ver == target_version ||
+                            normalize_zapret_ver_local(ver) == normalize_zapret_ver_local(target_version)) {
+                            return {
+                                arch: cand,
+                                bundle_name: name,
+                                bundle_url: url,
+                                release_url: as_string(rel.html_url || ""),
+                                version: ver
+                            };
+                        }
+                    }
+                }
+            }
+        }
+        let cached = find_cached_version_entry("zapret", target_version);
+        if (cached && as_string(cached.asset_url || "") != "") {
+            return {
+                arch: as_string(cached.arch || arch.target),
+                bundle_name: as_string(cached.asset_name || path_basename(cached.asset_url)),
+                bundle_url: as_string(cached.asset_url),
+                release_url: as_string(cached.release_url || ""),
+                version: as_string(cached.version || target_version)
+            };
+        }
+        return null;
+    }
+
     let release_json = fetch_github_release_json("remittor", "zapret-openwrt");
     if (release_json == "")
         return null;
@@ -934,7 +1242,60 @@ function resolve_zapret_release(arch) {
     };
 }
 
-function resolve_zapret2_release(arch) {
+function resolve_zapret2_release(arch, target_version) {
+    target_version = trim(as_string(target_version || ""));
+    if (target_version != "") {
+        let releases_api = http_get_github_api("https://api.github.com/repos/remittor/zapret-openwrt/releases?per_page=30");
+        if (releases_api.ok && type(releases_api.data) == "array") {
+            for (let rel in releases_api.data) {
+                if (type(rel) != "object" || rel.draft === true)
+                    continue;
+                if (!str_starts_with(as_string(rel.name || ""), "zapret2 "))
+                    continue;
+                let tag = as_string(rel.tag_name || "");
+                for (let cand in split(as_string(arch.candidates), " ")) {
+                    if (cand == "")
+                        continue;
+                    for (let asset in (type(rel.assets) == "array" ? rel.assets : [])) {
+                        if (type(asset) != "object")
+                            continue;
+                        let name = as_string(asset.name || "");
+                        let url = as_string(asset.browser_download_url || "");
+                        if (url == "" ||
+                            !(str_starts_with(name, "zapret2_") || str_starts_with(name, "zapret2-")) ||
+                            !str_ends_with(name, ".zip") ||
+                            (index(name, "_" + cand + ".zip") < 0 && index(name, "-" + cand + ".zip") < 0))
+                            continue;
+                        let ver = extract_bundle_ver_local(name, [ "zapret2_v", "zapret2_", "zapret_v", "zapret_" ]);
+                        if (ver == "")
+                            ver = substr(name, 0, length(name) - 4);
+                        if (tag == target_version || ver == target_version ||
+                            normalize_zapret_ver_local(ver) == normalize_zapret_ver_local(target_version)) {
+                            return {
+                                arch: cand,
+                                bundle_name: name,
+                                bundle_url: url,
+                                release_url: as_string(rel.html_url || ""),
+                                version: ver
+                            };
+                        }
+                    }
+                }
+            }
+        }
+        let cached = find_cached_version_entry("zapret2", target_version);
+        if (cached && as_string(cached.asset_url || "") != "") {
+            return {
+                arch: as_string(cached.arch || arch.target),
+                bundle_name: as_string(cached.asset_name || path_basename(cached.asset_url)),
+                bundle_url: as_string(cached.asset_url),
+                release_url: as_string(cached.release_url || ""),
+                version: as_string(cached.version || target_version)
+            };
+        }
+        return null;
+    }
+
     let releases_json = fetch_github_releases_json("remittor", "zapret-openwrt", "30");
     if (releases_json == "")
         return null;
@@ -984,8 +1345,56 @@ function download_and_extract_zip_package(release, component) {
     };
 }
 
-function resolve_byedpi_release(arch) {
+function resolve_byedpi_release(arch, target_version) {
     let asset_ext = is_apk() ? "apk" : "ipk";
+    target_version = trim(as_string(target_version || ""));
+    if (target_version != "") {
+        let releases_api = http_get_github_api("https://api.github.com/repos/DPITrickster/ByeDPI-OpenWrt/releases?per_page=30");
+        if (releases_api.ok && type(releases_api.data) == "array") {
+            for (let rel in releases_api.data) {
+                if (type(rel) != "object" || rel.draft === true || rel.prerelease === true)
+                    continue;
+                let tag = as_string(rel.tag_name || "");
+                for (let cand in split(as_string(arch.candidates), " ")) {
+                    if (cand == "")
+                        continue;
+                    for (let asset in (type(rel.assets) == "array" ? rel.assets : [])) {
+                        if (type(asset) != "object")
+                            continue;
+                        let name = as_string(asset.name || "");
+                        let url = as_string(asset.browser_download_url || "");
+                        if (url == "" ||
+                            !(str_starts_with(name, "byedpi_") || str_starts_with(name, "byedpi-")) ||
+                            !str_ends_with(name, "." + asset_ext) ||
+                            (index(name, "_" + cand + "." + asset_ext) < 0 && index(name, "-" + cand + "." + asset_ext) < 0))
+                            continue;
+                        let ver = strip_prefix_and_ext_version(name, cand, asset_ext);
+                        if (tag == target_version || ver == target_version) {
+                            return {
+                                arch: cand,
+                                package_name: name,
+                                package_url: url,
+                                release_url: as_string(rel.html_url || ""),
+                                version: ver
+                            };
+                        }
+                    }
+                }
+            }
+        }
+        let cached = find_cached_version_entry("byedpi", target_version);
+        if (cached && as_string(cached.asset_url || "") != "") {
+            return {
+                arch: as_string(cached.arch || arch.target),
+                package_name: as_string(cached.asset_name || path_basename(cached.asset_url)),
+                package_url: as_string(cached.asset_url),
+                release_url: as_string(cached.release_url || ""),
+                version: as_string(cached.version || target_version)
+            };
+        }
+        return null;
+    }
+
     let release_series = trim(helper_output("openwrt-release-series", [ "/etc/openwrt_release" ]));
     let releases_json = fetch_github_releases_json("DPITrickster", "ByeDPI-OpenWrt", "30");
     if (releases_json == "")
@@ -1033,14 +1442,15 @@ function provider_package_version(runtime_module) {
     return trim(module_output([ runtime_module, "package-version" ]));
 }
 
-function install_zapret_like(component, action, runtime_module, resolve_fn, label) {
+function install_zapret_like(component, action, runtime_module, resolve_fn, label, target_version) {
+    target_version = trim(as_string(target_version || ""));
     init_tmp_dir() || action_fail(component, action, "Failed to create temporary directory");
     let arch = resolve_arch_candidates();
     if (arch == null)
         action_fail(component, action, "Failed to detect package architecture");
     let release = null;
     retry_resolve("Resolving " + label + " package", function() {
-        release = resolve_fn(arch);
+        release = resolve_fn(arch, target_version);
         return release != null;
     });
     if (release == null)
@@ -1060,7 +1470,8 @@ function install_zapret_like(component, action, runtime_module, resolve_fn, labe
     if (pkg == null)
         action_fail(component, action, "Failed to download " + label + " package", current_version, release.version, "", release.release_url || "");
 
-    if (!run_logged("Installing " + label + " package " + pkg.name, pkg_install_files_command([ pkg.file ])))
+    let install_cmd = target_version != "" ? pkg_install_files_version_command([ pkg.file ]) : pkg_install_files_command([ pkg.file ]);
+    if (!run_logged("Installing " + label + " package " + pkg.name, install_cmd))
         action_fail(component, action, "Failed to install " + label + " package", current_version, pkg.version, "", release.release_url || "");
 
     disable_standalone_service(component);
@@ -1069,25 +1480,44 @@ function install_zapret_like(component, action, runtime_module, resolve_fn, labe
     current_version = provider_package_version(runtime_module);
     if (current_version == "")
         current_version = "unknown";
-    action_success(component, action, label + " package has been installed", current_version, pkg.version, 1, "latest", release.release_url || "");
+    let result_status = "latest";
+    let reported_latest = pkg.version;
+    let reported_release_url = release.release_url || "";
+    let cache = target_version != "" ? read_versions_cache(component) : null;
+    if (cache && type(cache.items) == "array" && length(cache.items) > 0) {
+        let newest = as_string(cache.items[0].version || "");
+        if (newest != "") {
+            let cmp = compare_versions(normalize_zapret_ver_local(current_version), normalize_zapret_ver_local(newest));
+            if (cmp != null) {
+                result_status = status_from_compare(cmp) || "latest";
+                if (result_status == "outdated") {
+                    reported_latest = newest;
+                    if (as_string(cache.items[0].release_url || "") != "")
+                        reported_release_url = as_string(cache.items[0].release_url);
+                }
+            }
+        }
+    }
+    action_success(component, action, label + " package has been installed", current_version, reported_latest, 1, result_status, reported_release_url);
 }
 
-function install_zapret(action) {
-    install_zapret_like("zapret", action, LIB_DIR + "/providers/zapret/runtime.uc", resolve_zapret_release, "zapret");
+function install_zapret(action, target_version) {
+    install_zapret_like("zapret", action, LIB_DIR + "/providers/zapret/runtime.uc", resolve_zapret_release, "zapret", target_version);
 }
 
-function install_zapret2(action) {
-    install_zapret_like("zapret2", action, LIB_DIR + "/providers/zapret2/runtime.uc", resolve_zapret2_release, "zapret2");
+function install_zapret2(action, target_version) {
+    install_zapret_like("zapret2", action, LIB_DIR + "/providers/zapret2/runtime.uc", resolve_zapret2_release, "zapret2", target_version);
 }
 
-function install_byedpi(action) {
+function install_byedpi(action, target_version) {
+    target_version = trim(as_string(target_version || ""));
     init_tmp_dir() || action_fail("byedpi", action, "Failed to create temporary directory");
     let arch = resolve_arch_candidates();
     if (arch == null)
         action_fail("byedpi", action, "Failed to detect package architecture");
     let release = null;
     retry_resolve("Resolving ByeDPI package", function() {
-        release = resolve_byedpi_release(arch);
+        release = resolve_byedpi_release(arch, target_version);
         return release != null;
     });
     if (release == null)
@@ -1105,7 +1535,8 @@ function install_byedpi(action) {
     let pkg = download_byedpi_package(release);
     if (pkg == null)
         action_fail("byedpi", action, "Failed to download ByeDPI package");
-    if (!run_logged("Installing ByeDPI package " + pkg.name, pkg_install_files_command([ pkg.file ])))
+    let install_cmd = target_version != "" ? pkg_install_files_version_command([ pkg.file ]) : pkg_install_files_command([ pkg.file ]);
+    if (!run_logged("Installing ByeDPI package " + pkg.name, install_cmd))
         action_fail("byedpi", action, "Failed to install ByeDPI package", current_version, pkg.version);
 
     disable_standalone_service("byedpi");
@@ -1114,7 +1545,25 @@ function install_byedpi(action) {
     current_version = provider_package_version(runtime_module);
     if (current_version == "")
         current_version = "unknown";
-    action_success("byedpi", action, "ByeDPI package has been installed", current_version, pkg.version, 1, "latest", release.release_url || "");
+    let result_status = "latest";
+    let reported_latest = pkg.version;
+    let reported_release_url = release.release_url || "";
+    let cache = target_version != "" ? read_versions_cache("byedpi") : null;
+    if (cache && type(cache.items) == "array" && length(cache.items) > 0) {
+        let newest = as_string(cache.items[0].version || "");
+        if (newest != "") {
+            let cmp = compare_versions(current_version, newest);
+            if (cmp != null) {
+                result_status = status_from_compare(cmp) || "latest";
+                if (result_status == "outdated") {
+                    reported_latest = newest;
+                    if (as_string(cache.items[0].release_url || "") != "")
+                        reported_release_url = as_string(cache.items[0].release_url);
+                }
+            }
+        }
+    }
+    action_success("byedpi", action, "ByeDPI package has been installed", current_version, reported_latest, 1, result_status, reported_release_url);
 }
 
 function remove_optional_component(component, package_name, label, runtime_module) {
@@ -1341,7 +1790,35 @@ function set_sing_box_extended_release_from_json(release_json, compressed) {
     };
 }
 
-function resolve_sing_box_extended_release(compressed) {
+function resolve_sing_box_extended_release(compressed, target_version) {
+    target_version = trim(as_string(target_version || ""));
+    if (target_version != "") {
+        let tag_candidates = [ target_version ];
+        if (!str_starts_with(target_version, "v"))
+            push(tag_candidates, "v" + target_version);
+        for (let tag in tag_candidates) {
+            if (!sing_box_extended_tag_is_stable(tag) || !sing_box_version_supported(tag))
+                continue;
+            let rel_json = fetch_github_release_by_tag_json("shtorm-7", "sing-box-extended", tag);
+            let resolved = set_sing_box_extended_release_from_json(rel_json, compressed);
+            if (resolved != null)
+                return resolved;
+        }
+        let cache_key = compressed ? "sing_box_extended-compressed" : "sing_box_extended";
+        let cached = find_cached_version_entry(cache_key, target_version);
+        if (cached && as_string(cached.asset_url || "") != "" &&
+            sing_box_extended_tag_is_stable(cached.tag) &&
+            sing_box_version_supported(cached.tag)) {
+            return {
+                tag: as_string(cached.tag),
+                release_url: as_string(cached.release_url || ""),
+                asset_url: as_string(cached.asset_url),
+                asset_name: as_string(cached.asset_name || path_basename(cached.asset_url))
+            };
+        }
+        return null;
+    }
+
     let release_json = fetch_github_release_json("shtorm-7", "sing-box-extended");
     let resolved = set_sing_box_extended_release_from_json(release_json, compressed);
     if (resolved != null)
@@ -1513,13 +1990,17 @@ function fail_package_sing_box_install(action, tiny, reason, current_version, la
     action_fail("sing_box", action, prefix + " " + reason + " and previous sing-box variant could not be restored", current_version, latest_version);
 }
 
-function install_sing_box_extended_package(action) {
+function install_sing_box_extended_package(action, target_version) {
+    target_version = trim(as_string(target_version || ""));
     init_tmp_dir() || action_fail("sing_box", action, "Failed to create temporary directory");
     let current_version = sing_box_runtime_output("version", []);
     let current_variant = sing_box_runtime_output("variant", []);
     let previous_marker = sing_box_runtime_output("read-variant-marker", []);
     let previous_version_state = sing_box_runtime_output("read-version-state", []);
-    let release = resolve_sing_box_extended_release(false);
+    if (target_version != "" && !sing_box_version_supported(target_version))
+        action_fail("sing_box", action, "Unsupported sing-box-extended version. Maximum supported branch is " +
+            SING_BOX_MAX_SUPPORTED_MINOR, current_version);
+    let release = resolve_sing_box_extended_release(false, target_version);
     if (release == null)
         action_fail("sing_box", action, "Failed to resolve sing-box-extended package release", current_version);
     let latest_version = normalize_sing_box_version(release.tag);
@@ -1575,7 +2056,8 @@ function install_sing_box_extended_package(action) {
         action_fail("sing_box", action, "Failed to remove sing-box before sing-box-extended package installation", current_version, latest_version);
     }
 
-    if (!run_logged("Installing sing-box-extended package " + release.asset_name, pkg_install_files_command([ package_file ]))) {
+    let install_cmd = target_version != "" ? pkg_install_files_version_command([ package_file ]) : pkg_install_files_command([ package_file ]);
+    if (!run_logged("Installing sing-box-extended package " + release.asset_name, install_cmd)) {
         restore_sing_box_after_failed_extended_package_install(current_variant, backup_binary, backup_cronet, previous_marker, previous_version_state, package_file, cronet_touched);
         action_fail("sing_box", action, "Failed to install sing-box-extended package", current_version, latest_version);
     }
@@ -1605,13 +2087,32 @@ function install_sing_box_extended_package(action) {
     remove_file(backup_binary);
     remove_file(backup_cronet);
     clear_version_caches();
+    let result_status = "latest";
+    let reported_latest = latest_version;
+    let reported_release_url = release.release_url;
+    let sb_cache = target_version != "" ? read_versions_cache("sing_box_extended") : null;
+    if (sb_cache && type(sb_cache.items) == "array" && length(sb_cache.items) > 0) {
+        let newest = as_string(sb_cache.items[0].version || "");
+        if (newest != "") {
+            let cmp = compare_versions(normalize_sing_box_ver_local(new_version), normalize_sing_box_ver_local(newest));
+            if (cmp != null) {
+                result_status = status_from_compare(cmp) || "latest";
+                if (result_status == "outdated") {
+                    reported_latest = newest;
+                    if (as_string(sb_cache.items[0].release_url || "") != "")
+                        reported_release_url = as_string(sb_cache.items[0].release_url);
+                }
+            }
+        }
+    }
     updates_log("Installed sing-box-extended " + (new_version != "" ? new_version : "unknown") + " from package");
-    action_success("sing_box", action, "sing-box-extended has been installed", new_version, latest_version, new_version == current_version ? 0 : 1, "latest", release.release_url);
+    action_success("sing_box", action, "sing-box-extended has been installed", new_version, reported_latest, new_version == current_version ? 0 : 1, result_status, reported_release_url);
 }
 
-function install_sing_box_extended(action, compressed) {
+function install_sing_box_extended(action, compressed, target_version) {
+    target_version = trim(as_string(target_version || ""));
     if (!compressed) {
-        install_sing_box_extended_package(action);
+        install_sing_box_extended_package(action, target_version);
         return;
     }
 
@@ -1621,7 +2122,10 @@ function install_sing_box_extended(action, compressed) {
     let current_variant = sing_box_runtime_output("variant", []);
     let previous_marker = sing_box_runtime_output("read-variant-marker", []);
     let previous_version_state = sing_box_runtime_output("read-version-state", []);
-    let release = resolve_sing_box_extended_release(true);
+    if (target_version != "" && !sing_box_version_supported(target_version))
+        action_fail("sing_box", action, "Unsupported " + label + " version. Maximum supported branch is " +
+            SING_BOX_MAX_SUPPORTED_MINOR, current_version);
+    let release = resolve_sing_box_extended_release(true, target_version);
     if (release == null)
         action_fail("sing_box", action, "Failed to resolve " + label + " release", current_version);
     let latest_version = normalize_sing_box_version(release.tag);
@@ -1770,8 +2274,26 @@ function install_sing_box_extended(action, compressed) {
     remove_file(backup_binary);
     remove_file(backup_cronet);
     clear_version_caches();
+    let result_status = "latest";
+    let reported_latest = latest_version;
+    let reported_release_url = release.release_url;
+    let sbc_cache = target_version != "" ? read_versions_cache("sing_box_extended-compressed") : null;
+    if (sbc_cache && type(sbc_cache.items) == "array" && length(sbc_cache.items) > 0) {
+        let newest = as_string(sbc_cache.items[0].version || "");
+        if (newest != "") {
+            let cmp = compare_versions(normalize_sing_box_ver_local(new_version), normalize_sing_box_ver_local(newest));
+            if (cmp != null) {
+                result_status = status_from_compare(cmp) || "latest";
+                if (result_status == "outdated") {
+                    reported_latest = newest;
+                    if (as_string(sbc_cache.items[0].release_url || "") != "")
+                        reported_release_url = as_string(sbc_cache.items[0].release_url);
+                }
+            }
+        }
+    }
     updates_log("Installed " + label + " " + (new_version != "" ? new_version : "unknown"));
-    action_success("sing_box", action, label + " has been installed", new_version, latest_version, 1, "latest", release.release_url);
+    action_success("sing_box", action, label + " has been installed", new_version, reported_latest, 1, result_status, reported_release_url);
 }
 
 function require_supported_package_version(action, package_name, version, current_version) {
@@ -1882,23 +2404,56 @@ function check_loghorizon() {
     action_success("loghorizon", "check_update", message, LOGHORIZON_VERSION, latest, 0, status, release_preview.release_url);
 }
 
-function install_loghorizon() {
-    let cache = constants.LOGHORIZON_RELEASE_CACHE;
-    let saved = read_file(cache);
-    let stat = fs.stat(cache);
-    clear_release_preview();
-    if (!stat || saved == "" || time() < stat.mtime || time() - stat.mtime > 3600)
-        action_fail("loghorizon", "install", "Check the release before installation", LOGHORIZON_VERSION);
+function install_loghorizon(target_version) {
+    target_version = trim(as_string(target_version || ""));
+    let release = null;
+    let latest_version = "";
+    let is_pinned_target = target_version != "";
 
-    // Re-fetch once under the component lock. A different digest, tag, repository,
-    // language selection or commit requires a new preview.
-    let release = resolve_loghorizon_release(latest_loghorizon_release_json());
-    if (!release || saved != sprintf("%J", release))
-        action_fail("loghorizon", "install", "Release changed or unavailable. Check again", LOGHORIZON_VERSION);
-    release_preview = release;
-    let latest_version = release.tag;
-    if (trim(helper_output("loghorizon-release-version-compare", [ LOGHORIZON_VERSION, latest_version ])) != "-1")
-        action_fail("loghorizon", "install", "Only a newer stable release can be installed", LOGHORIZON_VERSION, latest_version);
+    if (is_pinned_target) {
+        if (!match(target_version, /^[0-9]+[.][0-9]+[.][0-9]+$/))
+            action_fail("loghorizon", "install", "Invalid logIn target version", LOGHORIZON_VERSION);
+        let parts = split(LOGHORIZON_RELEASE_REPO, "/");
+        if (length(parts) != 2)
+            action_fail("loghorizon", "install", "Invalid logIn release repository", LOGHORIZON_VERSION);
+        let rel_json = fetch_github_release_by_tag_json(parts[0], parts[1], target_version);
+        if (rel_json != "")
+            release = resolve_loghorizon_release(rel_json);
+        if (!release) {
+            let cached = find_cached_version_entry("loghorizon", target_version);
+            let want_ext = is_apk() ? "apk" : "ipk";
+            let want_ru = pkg_is_installed("luci-i18n-loghorizon-ru");
+            if (cached && type(cached.plan) == "object" &&
+                cached.plan.tag == target_version &&
+                cached.plan.release_repo == LOGHORIZON_RELEASE_REPO &&
+                cached.ext == want_ext &&
+                !!cached.russian == !!want_ru) {
+                release = cached.plan;
+            }
+        }
+        if (!release)
+            action_fail("loghorizon", "install", "Verifiable release " + target_version + " is unavailable for " + LOGHORIZON_RELEASE_REPO, LOGHORIZON_VERSION, target_version);
+        release_preview = release;
+        latest_version = release.tag;
+    }
+    else {
+        let cache = constants.LOGHORIZON_RELEASE_CACHE;
+        let saved = read_file(cache);
+        let stat = fs.stat(cache);
+        clear_release_preview();
+        if (!stat || saved == "" || time() < stat.mtime || time() - stat.mtime > 3600)
+            action_fail("loghorizon", "install", "Check the release before installation", LOGHORIZON_VERSION);
+
+        // Re-fetch once under the component lock. A different digest, tag, repository,
+        // language selection or commit requires a new preview.
+        release = resolve_loghorizon_release(latest_loghorizon_release_json());
+        if (!release || saved != sprintf("%J", release))
+            action_fail("loghorizon", "install", "Release changed or unavailable. Check again", LOGHORIZON_VERSION);
+        release_preview = release;
+        latest_version = release.tag;
+        if (trim(helper_output("loghorizon-release-version-compare", [ LOGHORIZON_VERSION, latest_version ])) != "-1")
+            action_fail("loghorizon", "install", "Only a newer stable release can be installed", LOGHORIZON_VERSION, latest_version);
+    }
 
     if (command_exists("sing-box")) {
         let version = sing_box_runtime_output("version", []);
@@ -1917,7 +2472,8 @@ function install_loghorizon() {
                 LOGHORIZON_VERSION, latest_version);
         push(files, path);
     }
-    if (!run_logged("Installing verified logIn release " + latest_version, pkg_install_files_command(files)))
+    let install_cmd = is_pinned_target ? pkg_install_files_version_command(files) : pkg_install_files_command(files);
+    if (!run_logged("Installing verified logIn release " + latest_version, install_cmd))
         action_fail("loghorizon", "install", "Failed to install logIn packages", LOGHORIZON_VERSION, latest_version);
 
     remove_file("/var/luci-indexcache");
@@ -1932,17 +2488,38 @@ function install_loghorizon() {
     let new_version = installed_package_version("loghorizon");
     if (new_version == "")
         new_version = latest_version;
-    updates_log("logIn updated to " + new_version);
-    action_success("loghorizon", "install", "logIn has been installed", new_version, latest_version, 1, "latest", release.release_url);
+    let result_status = "latest";
+    let reported_latest = latest_version;
+    let reported_release_url = release.release_url;
+    if (is_pinned_target) {
+        let vcache = read_versions_cache("loghorizon");
+        if (vcache && type(vcache.items) == "array" && length(vcache.items) > 0) {
+            let newest = as_string(vcache.items[0].version || "");
+            if (newest != "") {
+                let cmp = trim(helper_output("loghorizon-release-version-compare", [ new_version, newest ]));
+                if (cmp == "-1" || cmp == "0" || cmp == "1") {
+                    result_status = status_from_compare(int(cmp)) || "latest";
+                    if (result_status == "outdated") {
+                        reported_latest = newest;
+                        if (as_string(vcache.items[0].release_url || "") != "")
+                            reported_release_url = as_string(vcache.items[0].release_url);
+                    }
+                }
+            }
+        }
+    }
+    updates_log("logIn installed version " + new_version);
+    action_success("loghorizon", "install", "logIn has been installed", new_version, reported_latest, 1, result_status, reported_release_url);
 }
 
-function dispatch_sing_box(action) {
+function dispatch_sing_box(action, target_version) {
+    target_version = trim(as_string(target_version || ""));
     if (action == "install_extended") {
-        install_sing_box_extended(action, false);
+        install_sing_box_extended(action, false, target_version);
         return;
     }
     if (action == "install_extended_compressed") {
-        install_sing_box_extended(action, true);
+        install_sing_box_extended(action, true, target_version);
         return;
     }
     if (action == "install_tiny") {
@@ -1956,9 +2533,11 @@ function dispatch_sing_box(action) {
 
     let variant = sing_box_runtime_output("variant", []);
     if (variant == "extended-compressed")
-        install_sing_box_extended(action, true);
+        install_sing_box_extended(action, true, target_version);
     else if (variant == "extended")
-        install_sing_box_extended(action, false);
+        install_sing_box_extended(action, false, target_version);
+    else if (target_version != "")
+        install_sing_box_extended(action, false, target_version);
     else if (variant == "tiny")
         install_package_sing_box(action, true);
     else
@@ -1974,9 +2553,551 @@ function normalize_component_name(component) {
     return component;
 }
 
-function component_action(component, action) {
+function annotate_version_items(component, items, current_version) {
+    let out = [];
+    let idx = 0;
+    let cur = trim(as_string(current_version || ""));
+    let installed = cur != "" && cur != "not installed" && cur != "unknown";
+
+    for (let item in (type(items) == "array" ? items : [])) {
+        if (type(item) != "object")
+            continue;
+        let ver = as_string(item.version || item.tag || "");
+        let tag = as_string(item.tag || ver);
+        let relation = "install";
+        let is_current = false;
+
+        if (installed) {
+            let cmp = null;
+            if (component == "loghorizon") {
+                if (helper_success("loghorizon-release-version-valid", [ cur ]) &&
+                    helper_success("loghorizon-release-version-valid", [ ver ])) {
+                    let c = trim(helper_output("loghorizon-release-version-compare", [ cur, ver ]));
+                    if (c == "-1" || c == "0" || c == "1")
+                        cmp = int(c);
+                }
+            }
+            else if (component == "sing_box") {
+                cmp = compare_versions(normalize_sing_box_ver_local(cur), normalize_sing_box_ver_local(ver));
+            }
+            else if (component == "zapret" || component == "zapret2") {
+                cmp = compare_versions(normalize_zapret_ver_local(cur), normalize_zapret_ver_local(ver));
+            }
+            else {
+                cmp = compare_versions(cur, ver);
+            }
+
+            if (cmp == 0) {
+                relation = "current";
+                is_current = true;
+            }
+            else if (cmp == -1) {
+                relation = "newer";
+            }
+            else if (cmp == 1) {
+                relation = "older";
+            }
+            else if (cur == ver || cur == tag) {
+                relation = "current";
+                is_current = true;
+            }
+            else {
+                relation = idx == 0 ? "newer" : "older";
+            }
+        }
+
+        push(out, {
+            version: ver,
+            tag,
+            release_url: as_string(item.release_url || ""),
+            published_at: as_string(item.published_at || ""),
+            installable: item.installable !== false,
+            is_latest: idx == 0,
+            is_current,
+            relation
+        });
+        idx++;
+    }
+    return out;
+}
+
+function collect_loghorizon_versions() {
+    let parts = split(LOGHORIZON_RELEASE_REPO, "/");
+    if (!match(LOGHORIZON_RELEASE_REPO, /^[a-zA-Z0-9][a-zA-Z0-9-]*\/[a-zA-Z0-9][a-zA-Z0-9._-]*$/))
+        return { ok: false, rate_limited: false, items: [], source: "none", message: "Invalid release repository" };
+
+    let ext = is_apk() ? "apk" : "ipk";
+    let russian = pkg_is_installed("luci-i18n-loghorizon-ru");
+    let api = http_get_github_api("https://api.github.com/repos/" + parts[0] + "/" + parts[1] + "/releases?per_page=20");
+    if (api.ok && type(api.data) == "array") {
+        let items = [];
+        for (let rel in api.data) {
+            let plan = release_plan(rel, LOGHORIZON_RELEASE_REPO, ext, russian);
+            if (!plan)
+                continue;
+            push(items, {
+                version: plan.tag,
+                tag: plan.tag,
+                release_url: plan.release_url,
+                published_at: as_string(rel.published_at || rel.created_at || ""),
+                installable: true,
+                ext,
+                russian,
+                plan
+            });
+            if (length(items) >= 15)
+                break;
+        }
+        return { ok: true, rate_limited: false, items, source: "github_api", message: "" };
+    }
+
+    if (api.rate_limited) {
+        let atom = fetch_github_atom_releases(parts[0], parts[1]);
+        let items = [];
+        for (let entry in atom) {
+            if (!match(entry.tag, /^[0-9]+[.][0-9]+[.][0-9]+$/))
+                continue;
+            push(items, {
+                version: entry.tag,
+                tag: entry.tag,
+                release_url: entry.release_url,
+                published_at: entry.published_at,
+                installable: false
+            });
+            if (length(items) >= 15)
+                break;
+        }
+        return { ok: length(items) > 0, rate_limited: true, items, source: "github_atom", message: "GitHub API rate limit reached" };
+    }
+
+    return { ok: false, rate_limited: false, items: [], source: "none", message: "Failed to fetch releases from GitHub" };
+}
+
+function collect_sing_box_versions(compressed) {
+    let arch_suffix = compressed ? resolve_sing_box_extended_arch_suffix() : "";
+    let distrib_arch = compressed ? "" : read_openwrt_release_value("DISTRIB_ARCH");
+    let asset_ext = is_apk() ? "apk" : "ipk";
+    if ((compressed && arch_suffix == "") || (!compressed && distrib_arch == ""))
+        return { ok: false, rate_limited: false, items: [], source: "none", message: "Failed to detect router architecture" };
+
+    let api = http_get_github_api("https://api.github.com/repos/shtorm-7/sing-box-extended/releases?per_page=40");
+    if (api.ok && type(api.data) == "array") {
+        let items = [];
+        let want_suffix = compressed ? ("linux-" + arch_suffix + "-compressed.tar.gz") : ("_openwrt_" + distrib_arch + "." + asset_ext);
+        for (let rel in api.data) {
+            if (type(rel) != "object" || rel.draft === true || rel.prerelease === true)
+                continue;
+            let tag = as_string(rel.tag_name || "");
+            if (!sing_box_extended_tag_is_stable(tag) || !sing_box_tag_within_minor_local(tag, SING_BOX_MAX_SUPPORTED_MINOR))
+                continue;
+            let asset_name = "";
+            let asset_url = "";
+            for (let asset in (type(rel.assets) == "array" ? rel.assets : [])) {
+                if (type(asset) != "object")
+                    continue;
+                let name = as_string(asset.name || "");
+                let url = as_string(asset.browser_download_url || "");
+                if (url == "")
+                    continue;
+                if (compressed) {
+                    if (str_ends_with(name, want_suffix)) {
+                        asset_name = name;
+                        asset_url = url;
+                        break;
+                    }
+                }
+                else {
+                    if (str_starts_with(name, "sing-box-extended_") && str_ends_with(name, want_suffix)) {
+                        asset_name = name;
+                        asset_url = url;
+                        break;
+                    }
+                }
+            }
+            if (asset_url == "")
+                continue;
+            push(items, {
+                version: normalize_sing_box_ver_local(tag),
+                tag,
+                release_url: as_string(rel.html_url || ""),
+                published_at: as_string(rel.published_at || rel.created_at || ""),
+                installable: true,
+                asset_name,
+                asset_url
+            });
+            if (length(items) >= 15)
+                break;
+        }
+        return { ok: true, rate_limited: false, items, source: "github_api", message: "" };
+    }
+
+    if (api.rate_limited) {
+        let atom = fetch_github_atom_releases("shtorm-7", "sing-box-extended");
+        let items = [];
+        for (let entry in atom) {
+            if (!sing_box_extended_tag_is_stable(entry.tag) || !sing_box_tag_within_minor_local(entry.tag, SING_BOX_MAX_SUPPORTED_MINOR))
+                continue;
+            push(items, {
+                version: normalize_sing_box_ver_local(entry.tag),
+                tag: entry.tag,
+                release_url: entry.release_url,
+                published_at: entry.published_at,
+                installable: false
+            });
+            if (length(items) >= 15)
+                break;
+        }
+        return { ok: length(items) > 0, rate_limited: true, items, source: "github_atom", message: "GitHub API rate limit reached" };
+    }
+
+    return { ok: false, rate_limited: false, items: [], source: "none", message: "Failed to fetch sing-box-extended releases" };
+}
+
+function collect_zapret_versions(is_v2) {
+    let arch = resolve_arch_candidates();
+    if (arch == null)
+        return { ok: false, rate_limited: false, items: [], source: "none", message: "Failed to detect package architecture" };
+
+    let api = http_get_github_api("https://api.github.com/repos/remittor/zapret-openwrt/releases?per_page=30");
+    if (api.ok && type(api.data) == "array") {
+        let items = [];
+        let cands = split(as_string(arch.candidates), " ");
+        for (let rel in api.data) {
+            if (type(rel) != "object" || rel.draft === true)
+                continue;
+            let rel_name = as_string(rel.name || "");
+            let rel_is_v2 = str_starts_with(rel_name, "zapret2 ");
+            if (is_v2 && !rel_is_v2)
+                continue;
+            if (!is_v2 && rel_is_v2)
+                continue;
+            let found = null;
+            for (let cand in cands) {
+                if (cand == "" || found != null)
+                    continue;
+                for (let asset in (type(rel.assets) == "array" ? rel.assets : [])) {
+                    if (type(asset) != "object")
+                        continue;
+                    let name = as_string(asset.name || "");
+                    let url = as_string(asset.browser_download_url || "");
+                    if (url == "" || !str_ends_with(name, ".zip"))
+                        continue;
+                    if (is_v2) {
+                        if ((str_starts_with(name, "zapret2_") || str_starts_with(name, "zapret2-")) &&
+                            (index(name, "_" + cand + ".zip") >= 0 || index(name, "-" + cand + ".zip") >= 0)) {
+                            found = { arch: cand, name, url };
+                            break;
+                        }
+                    }
+                    else {
+                        if (str_ends_with(name, "_" + cand + ".zip")) {
+                            found = { arch: cand, name, url };
+                            break;
+                        }
+                    }
+                }
+            }
+            if (!found)
+                continue;
+            let ver = is_v2
+                ? extract_bundle_ver_local(found.name, [ "zapret2_v", "zapret2_", "zapret_v", "zapret_" ])
+                : extract_bundle_ver_local(found.name, [ "zapret_v", "zapret_" ]);
+            if (ver == "")
+                ver = substr(found.name, 0, length(found.name) - 4);
+            push(items, {
+                version: ver,
+                tag: as_string(rel.tag_name || ver),
+                release_url: as_string(rel.html_url || ""),
+                published_at: as_string(rel.published_at || rel.created_at || ""),
+                installable: true,
+                arch: found.arch,
+                asset_name: found.name,
+                asset_url: found.url
+            });
+            if (length(items) >= 15)
+                break;
+        }
+        return { ok: true, rate_limited: false, items, source: "github_api", message: "" };
+    }
+
+    if (api.rate_limited) {
+        let atom = fetch_github_atom_releases("remittor", "zapret-openwrt");
+        let items = [];
+        for (let entry in atom) {
+            let entry_is_v2 = str_starts_with(entry.title, "zapret2 ") || str_starts_with(entry.tag, "zapret2");
+            if (is_v2 && !entry_is_v2)
+                continue;
+            if (!is_v2 && entry_is_v2)
+                continue;
+            push(items, {
+                version: entry.tag,
+                tag: entry.tag,
+                release_url: entry.release_url,
+                published_at: entry.published_at,
+                installable: false
+            });
+            if (length(items) >= 15)
+                break;
+        }
+        return { ok: length(items) > 0, rate_limited: true, items, source: "github_atom", message: "GitHub API rate limit reached" };
+    }
+
+    return { ok: false, rate_limited: false, items: [], source: "none", message: "Failed to fetch zapret releases" };
+}
+
+function collect_byedpi_versions() {
+    let arch = resolve_arch_candidates();
+    if (arch == null)
+        return { ok: false, rate_limited: false, items: [], source: "none", message: "Failed to detect package architecture" };
+
+    let asset_ext = is_apk() ? "apk" : "ipk";
+    let series = trim(helper_output("openwrt-release-series", [ "/etc/openwrt_release" ]));
+    let api = http_get_github_api("https://api.github.com/repos/DPITrickster/ByeDPI-OpenWrt/releases?per_page=30");
+    if (api.ok && type(api.data) == "array") {
+        let cands = split(as_string(arch.candidates), " ");
+        let primary = [];
+        let secondary = [];
+        for (let rel in api.data) {
+            if (type(rel) != "object" || rel.draft === true || rel.prerelease === true)
+                continue;
+            let found = null;
+            for (let cand in cands) {
+                if (cand == "" || found != null)
+                    continue;
+                for (let asset in (type(rel.assets) == "array" ? rel.assets : [])) {
+                    if (type(asset) != "object")
+                        continue;
+                    let name = as_string(asset.name || "");
+                    let url = as_string(asset.browser_download_url || "");
+                    if (url == "" ||
+                        !(str_starts_with(name, "byedpi_") || str_starts_with(name, "byedpi-")) ||
+                        !str_ends_with(name, "." + asset_ext) ||
+                        (index(name, "_" + cand + "." + asset_ext) < 0 && index(name, "-" + cand + "." + asset_ext) < 0))
+                        continue;
+                    found = { arch: cand, name, url };
+                    break;
+                }
+            }
+            if (!found)
+                continue;
+            let ver = strip_prefix_and_ext_version(found.name, found.arch, asset_ext);
+            let tag = as_string(rel.tag_name || ver);
+            let name_str = as_string(rel.name || "");
+            let item = {
+                version: ver,
+                tag,
+                release_url: as_string(rel.html_url || ""),
+                published_at: as_string(rel.published_at || rel.created_at || ""),
+                installable: true,
+                arch: found.arch,
+                asset_name: found.name,
+                asset_url: found.url
+            };
+            if (series != "" && (index(tag, series) >= 0 || index(name_str, series) >= 0))
+                push(primary, item);
+            else
+                push(secondary, item);
+        }
+        let items = [];
+        for (let item in primary) {
+            push(items, item);
+            if (length(items) >= 15)
+                break;
+        }
+        if (length(items) < 15) {
+            for (let item in secondary) {
+                push(items, item);
+                if (length(items) >= 15)
+                    break;
+            }
+        }
+        return { ok: true, rate_limited: false, items, source: "github_api", message: "" };
+    }
+
+    if (api.rate_limited) {
+        let atom = fetch_github_atom_releases("DPITrickster", "ByeDPI-OpenWrt");
+        let items = [];
+        for (let entry in atom) {
+            push(items, {
+                version: entry.tag,
+                tag: entry.tag,
+                release_url: entry.release_url,
+                published_at: entry.published_at,
+                installable: false
+            });
+            if (length(items) >= 15)
+                break;
+        }
+        return { ok: length(items) > 0, rate_limited: true, items, source: "github_atom", message: "GitHub API rate limit reached" };
+    }
+
+    return { ok: false, rate_limited: false, items: [], source: "none", message: "Failed to fetch ByeDPI releases" };
+}
+
+function component_versions(component, option_arg) {
+    component = normalize_component_name(component);
+    option_arg = trim(as_string(option_arg || ""));
+    let force_refresh = false;
+    let variant = "";
+
+    for (let tok in split(option_arg, ":")) {
+        tok = trim(as_string(tok));
+        if (tok == "refresh" || tok == "force")
+            force_refresh = true;
+        else if (tok != "")
+            variant = tok;
+    }
+
+    let current_version = "";
+    let cache_key = component;
+    let compressed = false;
+
+    if (component == "loghorizon") {
+        current_version = LOGHORIZON_VERSION;
+    }
+    else if (component == "sing_box") {
+        current_version = sing_box_runtime_output("version", []);
+        let current_variant = sing_box_runtime_output("variant", []);
+        if (variant == "")
+            variant = current_variant == "extended-compressed" ? "extended-compressed" : "extended";
+        compressed = variant == "extended-compressed";
+        cache_key = compressed ? "sing_box_extended-compressed" : "sing_box_extended";
+    }
+    else if (component == "zapret") {
+        current_version = provider_installed(LIB_DIR + "/providers/zapret/runtime.uc")
+            ? provider_package_version(LIB_DIR + "/providers/zapret/runtime.uc") : "";
+    }
+    else if (component == "zapret2") {
+        current_version = provider_installed(LIB_DIR + "/providers/zapret2/runtime.uc")
+            ? provider_package_version(LIB_DIR + "/providers/zapret2/runtime.uc") : "";
+    }
+    else if (component == "byedpi") {
+        current_version = provider_installed(LIB_DIR + "/providers/byedpi/runtime.uc")
+            ? provider_package_version(LIB_DIR + "/providers/byedpi/runtime.uc") : "";
+    }
+    else {
+        write_json({
+            success: false,
+            component,
+            current_version: "",
+            variant: "",
+            cached: false,
+            rate_limited: false,
+            source: "none",
+            message: "Unknown component",
+            versions: []
+        });
+        cleanup_tmp_dir();
+        exit(1);
+    }
+
+    let cached = read_versions_cache(cache_key);
+    let now = now_seconds();
+    if (!force_refresh && cached && type(cached.items) == "array" && length(cached.items) > 0 &&
+        int(cached.fetched_at || 0) > 0 && now - int(cached.fetched_at || 0) < COMPONENT_VERSIONS_CACHE_TTL) {
+        write_json({
+            success: true,
+            component,
+            current_version,
+            variant,
+            cached: true,
+            rate_limited: false,
+            source: as_string(cached.source || "cache"),
+            message: "",
+            versions: annotate_version_items(component, cached.items, current_version)
+        });
+        cleanup_tmp_dir();
+        exit(0);
+    }
+
+    let res = null;
+    if (component == "loghorizon")
+        res = collect_loghorizon_versions();
+    else if (component == "sing_box")
+        res = collect_sing_box_versions(compressed);
+    else if (component == "zapret")
+        res = collect_zapret_versions(false);
+    else if (component == "zapret2")
+        res = collect_zapret_versions(true);
+    else if (component == "byedpi")
+        res = collect_byedpi_versions();
+
+    if (res && res.ok && !res.rate_limited && length(res.items) > 0) {
+        write_versions_cache(cache_key, {
+            fetched_at: now,
+            component,
+            variant,
+            source: res.source,
+            items: res.items
+        });
+        write_json({
+            success: true,
+            component,
+            current_version,
+            variant,
+            cached: false,
+            rate_limited: false,
+            source: res.source,
+            message: "",
+            versions: annotate_version_items(component, res.items, current_version)
+        });
+        cleanup_tmp_dir();
+        exit(0);
+    }
+
+    if (cached && type(cached.items) == "array" && length(cached.items) > 0) {
+        write_json({
+            success: true,
+            component,
+            current_version,
+            variant,
+            cached: true,
+            rate_limited: !!(res && res.rate_limited),
+            source: "stale_cache",
+            message: (res && res.rate_limited)
+                ? "GitHub API rate limit reached; showing cached versions"
+                : "Using cached versions",
+            versions: annotate_version_items(component, cached.items, current_version)
+        });
+        cleanup_tmp_dir();
+        exit(0);
+    }
+
+    if (res && res.ok && length(res.items) > 0) {
+        write_json({
+            success: true,
+            component,
+            current_version,
+            variant,
+            cached: false,
+            rate_limited: !!res.rate_limited,
+            source: res.source,
+            message: as_string(res.message || ""),
+            versions: annotate_version_items(component, res.items, current_version)
+        });
+        cleanup_tmp_dir();
+        exit(0);
+    }
+
+    write_json({
+        success: false,
+        component,
+        current_version,
+        variant,
+        cached: false,
+        rate_limited: !!(res && res.rate_limited),
+        source: res ? as_string(res.source || "none") : "none",
+        message: res && as_string(res.message || "") != "" ? as_string(res.message) : "No compatible releases found",
+        versions: []
+    });
+    cleanup_tmp_dir();
+    exit(1);
+}
+
+function component_action(component, action, target_version) {
     component = normalize_component_name(component);
     action = as_string(action);
+    target_version = trim(as_string(target_version || ""));
     if (!acquire_component_lock())
         action_fail(component != "" ? component : "unknown", action != "" ? action : "unknown", "Another component action is already running");
     if (!init_tmp_dir())
@@ -1986,21 +3107,21 @@ function component_action(component, action) {
     if (component == "loghorizon" && action == "check_update")
         check_loghorizon();
     else if (component == "loghorizon" && action == "install")
-        install_loghorizon();
+        install_loghorizon(target_version);
     else if (component == "sing_box" && (action == "check_update" || action == "install" ||
         action == "install_extended" || action == "install_extended_compressed" ||
         action == "install_tiny" || action == "install_stable"))
-        dispatch_sing_box(action);
+        dispatch_sing_box(action, target_version);
     else if (component == "zapret" && (action == "check_update" || action == "install"))
-        install_zapret(action);
+        install_zapret(action, target_version);
     else if (component == "zapret" && action == "remove")
         remove_optional_component("zapret", "zapret", "zapret", LIB_DIR + "/providers/zapret/runtime.uc");
     else if (component == "zapret2" && (action == "check_update" || action == "install"))
-        install_zapret2(action);
+        install_zapret2(action, target_version);
     else if (component == "zapret2" && action == "remove")
         remove_optional_component("zapret2", "zapret2", "zapret2", LIB_DIR + "/providers/zapret2/runtime.uc");
     else if (component == "byedpi" && (action == "check_update" || action == "install"))
-        install_byedpi(action);
+        install_byedpi(action, target_version);
     else if (component == "byedpi" && action == "remove")
         remove_optional_component("byedpi", "byedpi", "ByeDPI", LIB_DIR + "/providers/byedpi/runtime.uc");
     else
@@ -2010,7 +3131,9 @@ function component_action(component, action) {
 let mode = ARGV[0] || "";
 
 if (mode == "component-action")
-    component_action(ARGV[1], ARGV[2]);
+    component_action(ARGV[1], ARGV[2], ARGV[3]);
+else if (mode == "component-versions")
+    component_versions(ARGV[1], ARGV[2]);
 else if (mode == "latest-loghorizon-release-json" || mode == "latest-loghorizon-version" ||
          mode == "loghorizon-release-metadata") {
     let response = latest_loghorizon_release_json();

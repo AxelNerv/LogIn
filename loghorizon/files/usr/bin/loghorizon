@@ -137,6 +137,9 @@ function show_help() {
     print("    component_action        Manage logIn, sing-box, zapret, zapret2, and ByeDPI components\n");
     print("    component_action_async  Start a component action in the background\n");
     print("    component_action_status Get background component action status\n");
+    print("    component_versions      List available versions for a component (with cache/fallback)\n");
+    print("    component_install_version_async\n");
+    print("                            Install or rollback a component to a specific version in background\n");
     print("    component_updates_if_due Check installed components for updates when due\n");
     print("    component_update_check_cache Get cached component update check results\n");
     print("    check_dns_available     Check DNS server availability\n");
@@ -235,6 +238,9 @@ function command_spec(command) {
         component_action: [ "components/action.uc", "component-action", 2 ],
         component_action_async: [ "components/updates.uc", "component-action-async", 2 ],
         component_action_status: [ "components/updates.uc", "component-action-status", 1 ],
+        component_versions: [ "components/action.uc", "component-versions", 2 ],
+        component_install_version: [ "components/action.uc", "component-action", 3 ],
+        component_install_version_async: [ "components/updates.uc", "component-install-version-async", 3 ],
         component_updates_if_due: [ "components/updates.uc", "component-updates-if-due", 0 ],
         component_update_check_cache: [ "components/updates.uc", "component-update-check-cache", 0 ],
         check_dns_available: [ "diagnostics/runtime.uc", "check-dns-available", 0 ],

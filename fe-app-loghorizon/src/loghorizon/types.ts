@@ -87,6 +87,8 @@ export namespace logIn {
     UI_ACTION_ACK = 'ui_action_ack',
     COMPONENT_ACTION_ASYNC = 'component_action_async',
     COMPONENT_ACTION_STATUS = 'component_action_status',
+    COMPONENT_VERSIONS = 'component_versions',
+    COMPONENT_INSTALL_VERSION_ASYNC = 'component_install_version_async',
     COMPONENT_UPDATE_CHECK_CACHE = 'component_update_check_cache',
     SUBSCRIPTION_UPDATE_ASYNC = 'subscription_update_async',
     SUBSCRIPTION_UPDATE_STATUS = 'subscription_update_status',
@@ -667,6 +669,29 @@ export namespace logIn {
     | 'install_tiny'
     | 'install_stable';
 
+  export interface ComponentVersionItem {
+    version: string;
+    tag: string;
+    release_url?: string;
+    published_at?: string;
+    installable?: boolean;
+    is_latest?: boolean;
+    is_current?: boolean;
+    relation?: 'newer' | 'current' | 'older' | 'install';
+  }
+
+  export interface ComponentVersionsResult {
+    success: boolean;
+    component: ComponentName;
+    current_version: string;
+    variant?: string;
+    cached?: boolean;
+    rate_limited?: boolean;
+    source?: string;
+    message?: string;
+    versions: ComponentVersionItem[];
+  }
+
   export interface ComponentActionResult {
     success: boolean;
     running?: boolean;
@@ -674,6 +699,7 @@ export namespace logIn {
     job_id?: string;
     component: ComponentName;
     action: ComponentAction;
+    target_version?: string;
     message: string;
     current_version: string;
     latest_version: string;

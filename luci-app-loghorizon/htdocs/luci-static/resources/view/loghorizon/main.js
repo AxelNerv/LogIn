@@ -1049,6 +1049,8 @@ var logIn;
     AvailableMethods2["UI_ACTION_ACK"] = "ui_action_ack";
     AvailableMethods2["COMPONENT_ACTION_ASYNC"] = "component_action_async";
     AvailableMethods2["COMPONENT_ACTION_STATUS"] = "component_action_status";
+    AvailableMethods2["COMPONENT_VERSIONS"] = "component_versions";
+    AvailableMethods2["COMPONENT_INSTALL_VERSION_ASYNC"] = "component_install_version_async";
     AvailableMethods2["COMPONENT_UPDATE_CHECK_CACHE"] = "component_update_check_cache";
     AvailableMethods2["SUBSCRIPTION_UPDATE_ASYNC"] = "subscription_update_async";
     AvailableMethods2["SUBSCRIPTION_UPDATE_STATUS"] = "subscription_update_status";
@@ -3151,15 +3153,49 @@ var LogHorizonShellMethods = {
       data: parsedResponse
     };
   },
-  componentActionStart: async (component, action) => {
+  componentActionStart: async (component, action, targetVersion) => {
+    const trimmedTarget = (targetVersion || "").trim();
+    const args = trimmedTarget ? [
+      logIn.AvailableMethods.COMPONENT_INSTALL_VERSION_ASYNC,
+      component,
+      action,
+      trimmedTarget
+    ] : [logIn.AvailableMethods.COMPONENT_ACTION_ASYNC, component, action];
     const response = await executeShellCommand({
       command: "/usr/bin/loghorizon",
-      args: [logIn.AvailableMethods.COMPONENT_ACTION_ASYNC, component, action],
+      args,
       timeout: COMPONENT_ACTION_RPC_TIMEOUT_MS
     });
     const parsedResponse = parseComponentActionStartResult(response);
     if ((response.code ?? 0) !== 0 || !parsedResponse?.success || !parsedResponse.job_id) {
       return componentActionFailure(response, parsedResponse);
+    }
+    return {
+      success: true,
+      data: parsedResponse
+    };
+  },
+  componentVersions: async (component, option) => {
+    const args = option ? [logIn.AvailableMethods.COMPONENT_VERSIONS, component, option] : [logIn.AvailableMethods.COMPONENT_VERSIONS, component];
+    const response = await executeShellCommand({
+      command: "/usr/bin/loghorizon",
+      args,
+      timeout: 25e3
+    });
+    const parsedResponse = parseJsonObjectOutput(
+      response.stdout
+    );
+    if (!parsedResponse) {
+      return {
+        success: false,
+        error: response.stderr || _("Failed to load versions")
+      };
+    }
+    if ((response.code ?? 0) !== 0 && !parsedResponse.success) {
+      return {
+        success: false,
+        error: parsedResponse.message || response.stderr || _("Failed to load versions")
+      };
     }
     return {
       success: true,
@@ -7494,9 +7530,9 @@ var styles = `
 }
 
 .lgh_dashboard-page__widgets-section__item {
-    border: 2px var(--background-color-low, lightgray) solid;
-    border-radius: 4px;
-    padding: 10px;
+    border: 1px solid var(--lh-border, var(--background-color-low, rgba(255, 255, 255, 0.09)));
+    border-radius: var(--lh-radius-lg, 12px);
+    padding: 16px;
     min-width: 0;
 }
 
@@ -7559,10 +7595,10 @@ var styles = `
 }
 
 .lgh_dashboard-page__outbound-section {
-    margin-top: 10px;
-    border: 2px var(--background-color-low, lightgray) solid;
-    border-radius: 4px;
-    padding: 10px;
+    margin-top: 12px;
+    border: 1px solid var(--lh-border, var(--background-color-low, rgba(255, 255, 255, 0.09)));
+    border-radius: var(--lh-radius-lg, 12px);
+    padding: 16px;
 }
 
 .lgh_dashboard-page__outbound-section__title-section {
@@ -7641,9 +7677,9 @@ var styles = `
     --subscription-meta-action-size: 28px;
     --subscription-meta-action-gap: 6px;
     grid-column: 1 / -1;
-    border: 2px var(--background-color-low, lightgray) solid;
-    border-radius: 4px;
-    padding: 8px 10px;
+    border: 1px solid var(--lh-border, var(--background-color-low, rgba(255, 255, 255, 0.09)));
+    border-radius: var(--lh-radius-md, 8px);
+    padding: 10px 12px;
     background: var(--background-color-high, transparent);
 }
 
@@ -7733,13 +7769,13 @@ var styles = `
 }
 
 .lgh_dashboard-page__subscription-meta__announce {
-    margin: 6px 0 0;
-    border-left: 3px solid var(--primary-color-medium, dodgerblue);
-    padding: 4px 8px;
-    background: var(--background-color-low, rgba(0, 0, 0, 0.04));
+    margin: 8px 0 0;
+    border: 1px solid var(--lh-border, rgba(255, 255, 255, 0.09));
+    border-radius: var(--lh-radius-sm, 6px);
+    padding: 6px 10px;
+    background: rgba(10, 132, 255, 0.08);
     color: var(--text-color-medium);
-    font-style: italic;
-    line-height: 1.25;
+    line-height: 1.35;
     overflow-wrap: anywhere;
 }
 
@@ -7769,10 +7805,10 @@ var styles = `
 }
 
 .lgh_dashboard-page__outbound-grid__item {
-    border: 2px var(--background-color-low, lightgray) solid;
-    border-radius: 4px;
-    padding: 10px;
-    transition: border 0.2s ease;
+    border: 1px solid var(--lh-border, var(--background-color-low, rgba(255, 255, 255, 0.09)));
+    border-radius: var(--lh-radius-lg, 12px);
+    padding: 12px;
+    transition: border-color 140ms ease, background-color 140ms ease;
     min-width: 0;
     position: relative;
 }
@@ -11811,9 +11847,9 @@ var styles4 = `
 }
 
 .lgh_diagnostic-page__right-bar__wiki {
-    border: 2px var(--background-color-low, var(--lh-border, rgba(135, 154, 158, 0.45))) solid;
-    border-radius: 4px;
-    padding: 10px;
+    border: 1px solid var(--lh-border, var(--background-color-low, rgba(255, 255, 255, 0.09)));
+    border-radius: var(--lh-radius-lg, 12px);
+    padding: 14px;
 
     display: grid;
     grid-template-columns: auto;
@@ -11821,10 +11857,10 @@ var styles4 = `
 }
 
 .lgh_diagnostic-page__right-bar__wiki--warning {
-    border: 2px var(--warn-color-medium, orange) solid;
+    border: 1px solid var(--warn-color-medium, #ff9f0a);
 }
 .lgh_diagnostic-page__right-bar__wiki--error {
-    border: 2px var(--error-color-medium, red) solid;
+    border: 1px solid var(--error-color-medium, #ff453a);
 }
 
 .lgh_diagnostic-page__right-bar__wiki__content {
@@ -11836,9 +11872,9 @@ var styles4 = `
 .lgh_diagnostic-page__right-bar__wiki__texts {}
 
 .lgh_diagnostic-page__right-bar__actions {
-    border: 2px var(--background-color-low, var(--lh-border, rgba(135, 154, 158, 0.45))) solid;
-    border-radius: 4px;
-    padding: 10px;
+    border: 1px solid var(--lh-border, var(--background-color-low, rgba(255, 255, 255, 0.09)));
+    border-radius: var(--lh-radius-lg, 12px);
+    padding: 14px;
 
     display: grid;
     grid-template-columns: auto;
@@ -11853,9 +11889,9 @@ var styles4 = `
 }
 
 .lgh_diagnostic-page__right-bar__system-info {
-    border: 2px var(--background-color-low, var(--lh-border, rgba(135, 154, 158, 0.45))) solid;
-    border-radius: 4px;
-    padding: 10px;
+    border: 1px solid var(--lh-border, var(--background-color-low, rgba(255, 255, 255, 0.09)));
+    border-radius: var(--lh-radius-lg, 12px);
+    padding: 14px;
 
     display: grid;
     grid-template-columns: auto;
@@ -11955,36 +11991,36 @@ var styles4 = `
 }
 
 .lgh_diagnostic_alert {
-    border: 2px var(--background-color-low, var(--lh-border, rgba(135, 154, 158, 0.45))) solid;
-    border-radius: 4px;
+    border: 1px solid var(--lh-border, var(--background-color-low, rgba(255, 255, 255, 0.09)));
+    border-radius: var(--lh-radius-lg, 12px);
 
     display: grid;
     grid-template-columns: 24px minmax(0, 1fr) auto;
-    grid-column-gap: 10px;
+    grid-column-gap: 12px;
     grid-row-gap: 10px;
     align-items: start;
-    padding: 10px;
+    padding: 14px;
     min-width: 0;
     box-sizing: border-box;
 }
 
 .lgh_diagnostic_alert--loading {
-    border: 2px var(--primary-color-high, dodgerblue) solid;
+    border: 1px solid var(--primary-color-high, #0a84ff);
 }
 
 .lgh_diagnostic_alert--warning {
-    border: 2px var(--warn-color-medium, orange) solid;
-    color: var(--warn-color-medium, orange);
+    border: 1px solid var(--warn-color-medium, #ff9f0a);
+    color: var(--warn-color-medium, #ff9f0a);
 }
 
 .lgh_diagnostic_alert--error {
-    border: 2px var(--error-color-medium, red) solid;
-    color: var(--error-color-medium, red);
+    border: 1px solid var(--error-color-medium, #ff453a);
+    color: var(--error-color-medium, #ff453a);
 }
 
 .lgh_diagnostic_alert--success {
-    border: 2px var(--success-color-medium, green) solid;
-    color: var(--success-color-medium, green);
+    border: 1px solid var(--success-color-medium, #30d158);
+    color: var(--success-color-medium, #30d158);
 }
 
 .lgh_diagnostic_alert--skipped {}
@@ -13335,12 +13371,12 @@ var styles5 = `
 .lgh_monitoring-page {
     --lgh-monitoring-control-height: 34px;
     --lgh-monitoring-row-action-size: 24px;
-    --lgh-monitoring-divider-color: rgba(127, 127, 127, 0.22);
-    --lgh-monitoring-soft-bg: rgba(127, 127, 127, 0.08);
-    --lgh-monitoring-soft-bg-hover: rgba(127, 127, 127, 0.14);
-    --lgh-monitoring-danger-color: var(--error-color-medium, #d32f2f);
-    --lgh-monitoring-success-color: var(--success-color-medium, #2e7d32);
-    --lgh-monitoring-paused-color: var(--primary-color-high, #1976d2);
+    --lgh-monitoring-divider-color: var(--lh-border, rgba(255, 255, 255, 0.09));
+    --lgh-monitoring-soft-bg: var(--lh-surface-raised, rgba(255, 255, 255, 0.04));
+    --lgh-monitoring-soft-bg-hover: var(--lh-elevated, rgba(255, 255, 255, 0.08));
+    --lgh-monitoring-danger-color: var(--lh-danger, var(--error-color-medium, #ff453a));
+    --lgh-monitoring-success-color: var(--lh-ok, var(--success-color-medium, #30d158));
+    --lgh-monitoring-paused-color: var(--lh-primary, var(--primary-color-high, #0a84ff));
 
     width: 100%;
     min-width: 0;
@@ -13383,8 +13419,8 @@ var styles5 = `
 }
 
 .lgh_monitoring-page .btn.lgh_monitoring-page__icon-button--active {
-    background: rgba(25, 118, 210, 0.16) !important;
-    color: var(--primary-color-high, #1976d2) !important;
+    background: rgba(10, 132, 255, 0.16) !important;
+    color: var(--lh-primary-hover, #409cff) !important;
 }
 
 .lgh_monitoring-page .btn.lgh_monitoring-page__icon-button:disabled {
@@ -13483,9 +13519,9 @@ var styles5 = `
 }
 
 .lgh_monitoring-page .btn.lgh_monitoring-page__tab--active {
-    background: rgba(25, 118, 210, 0.16) !important;
-    color: var(--primary-color-high, #1976d2) !important;
-    font-weight: 700;
+    background: var(--lh-elevated, rgba(10, 132, 255, 0.16)) !important;
+    color: var(--lh-ink, #f5f5f7) !important;
+    font-weight: 600;
 }
 
 .lgh_monitoring-page__tab-label {
@@ -13497,20 +13533,21 @@ var styles5 = `
     height: 18px;
     padding: 0 6px;
     border-radius: 999px;
-    background: rgba(127, 127, 127, 0.22);
+    background: rgba(255, 255, 255, 0.08);
     color: var(--text-color-medium);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    font-size: 12px;
-    font-weight: 700;
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
     line-height: 1;
 }
 
 .lgh_monitoring-page__tab--active .lgh_monitoring-page__tab-badge {
-    background: rgba(25, 118, 210, 0.22);
-    color: var(--primary-color-high, #1976d2);
+    background: rgba(10, 132, 255, 0.22);
+    color: var(--lh-primary-hover, #409cff);
 }
 
 .lgh_monitoring-page__filters {
@@ -13990,6 +14027,28 @@ function shouldExposeCheckResults({
 }
 
 // src/loghorizon/tabs/updates/initController.ts
+function createEmptyVersionPickerState() {
+  return {
+    open: false,
+    loading: false,
+    loaded: false,
+    variant: "",
+    versions: [],
+    selectedTag: "",
+    cached: false,
+    rateLimited: false,
+    source: "",
+    message: "",
+    error: ""
+  };
+}
+var versionPickers = {
+  loghorizon: createEmptyVersionPickerState(),
+  sing_box: createEmptyVersionPickerState(),
+  zapret: createEmptyVersionPickerState(),
+  zapret2: createEmptyVersionPickerState(),
+  byedpi: createEmptyVersionPickerState()
+};
 var updatesLifecycleRegistered = false;
 var updatesControllerInitialized = false;
 var updatesMounted = false;
@@ -14143,7 +14202,146 @@ function getExpectedLatestVersionForAction(button) {
   if (button.component !== "loghorizon" || button.action !== "install") {
     return void 0;
   }
-  return store.get().updatesChecks[button.component].latest_version || void 0;
+  return button.targetVersion || store.get().updatesChecks[button.component].latest_version || void 0;
+}
+function getDefaultSingBoxVersionVariant() {
+  const systemInfo = normalizeSingBoxVariantFields(
+    store.get().diagnosticsSystemInfo
+  );
+  return Boolean(systemInfo.sing_box_extended) && Boolean(systemInfo.sing_box_compressed) ? "extended-compressed" : "extended";
+}
+function pickDefaultSelectedVersion(versions, previousTag) {
+  if (previousTag && versions.some((item) => item.tag === previousTag)) {
+    return previousTag;
+  }
+  const firstInstallable = versions.find(
+    (item) => item.installable !== false && !item.is_current
+  );
+  if (firstInstallable) {
+    return firstInstallable.tag;
+  }
+  return versions[0]?.tag || "";
+}
+async function loadComponentVersions(component, forceRefresh = false, explicitVariant) {
+  const state = versionPickers[component];
+  const variant = component === "sing_box" ? explicitVariant || state.variant || getDefaultSingBoxVersionVariant() : "";
+  const optionParts = [];
+  if (variant) {
+    optionParts.push(variant);
+  }
+  if (forceRefresh) {
+    optionParts.push("refresh");
+  }
+  state.variant = variant;
+  state.loading = true;
+  state.error = "";
+  renderUpdatesComponents();
+  try {
+    const response = await LogHorizonShellMethods.componentVersions(
+      component,
+      optionParts.join(":") || void 0
+    );
+    if (!response.success) {
+      state.loading = false;
+      state.loaded = true;
+      state.error = response.error || _("Failed to load versions");
+      renderUpdatesComponents();
+      return;
+    }
+    const data = response.data;
+    state.loading = false;
+    state.loaded = true;
+    state.versions = Array.isArray(data.versions) ? data.versions : [];
+    state.selectedTag = pickDefaultSelectedVersion(
+      state.versions,
+      state.selectedTag
+    );
+    state.cached = Boolean(data.cached);
+    state.rateLimited = Boolean(data.rate_limited);
+    state.source = data.source || "";
+    state.message = data.message || "";
+    state.error = data.success ? "" : data.message || _("No compatible releases found");
+  } catch (error) {
+    state.loading = false;
+    state.loaded = true;
+    state.error = getErrorMessage(error, _("Failed to load versions"));
+  }
+  renderUpdatesComponents();
+}
+function toggleVersionPicker(component) {
+  const state = versionPickers[component];
+  state.open = !state.open;
+  renderUpdatesComponents();
+  if (state.open && !state.loaded && !state.loading) {
+    void loadComponentVersions(component, false);
+  }
+}
+function formatVersionOptionLabel(item) {
+  const tags = [];
+  if (item.is_latest) {
+    tags.push(_("latest"));
+  }
+  if (item.is_current || item.relation === "current") {
+    tags.push(_("installed"));
+  } else if (item.relation === "older") {
+    tags.push(_("rollback"));
+  } else if (item.relation === "newer") {
+    tags.push(_("update"));
+  }
+  const datePart = item.published_at && item.published_at.length >= 10 ? item.published_at.slice(0, 10) : "";
+  const suffixParts = [];
+  if (tags.length > 0) {
+    suffixParts.push(tags.join(", "));
+  }
+  if (datePart) {
+    suffixParts.push(datePart);
+  }
+  return suffixParts.length > 0 ? `${item.version} (${suffixParts.join(" \xB7 ")})` : item.version;
+}
+function getVersionActionButton(component, variant, item) {
+  let action = "install";
+  let key = "loghorizonInstall";
+  if (component === "loghorizon") {
+    action = "install";
+    key = "loghorizonInstall";
+  } else if (component === "sing_box") {
+    if (variant === "extended-compressed") {
+      action = "install_extended_compressed";
+      key = "singBoxInstallExtendedCompressed";
+    } else {
+      action = "install_extended";
+      key = "singBoxInstallExtended";
+    }
+  } else if (component === "zapret") {
+    action = "install";
+    key = "zapretInstall";
+  } else if (component === "zapret2") {
+    action = "install";
+    key = "zapret2Install";
+  } else {
+    action = "install";
+    key = "byedpiInstall";
+  }
+  let text = _("Install");
+  let icon = renderDownloadIcon24;
+  if (item.relation === "older") {
+    text = _("Rollback");
+    icon = renderRotateCcwIcon24;
+  } else if (item.relation === "newer") {
+    text = _("Update");
+    icon = renderRotateCcwIcon24;
+  } else if (item.relation === "current" || item.is_current) {
+    text = _("Reinstall");
+    icon = renderRotateCcwIcon24;
+  }
+  return {
+    key,
+    text,
+    icon,
+    component,
+    action,
+    targetVersion: item.tag || item.version
+  };
 }
 function getCheckToastMessage(status) {
   if (status === "outdated") {
@@ -14279,12 +14477,21 @@ async function applyCompletedComponentAction({
     return;
   }
   if (result.action === "install" || result.action.startsWith("install_")) {
-    setCheckResult(result.component, "latest", result.latest_version || "");
+    const nextStatus = result.status === "outdated" || result.status === "dev" || result.status === "latest" ? result.status : "latest";
+    setCheckResult(
+      result.component,
+      nextStatus,
+      result.latest_version || "",
+      result.release_url || ""
+    );
   } else {
     resetCheckResult(result.component);
   }
   patchSystemInfoAfterMutation(result);
   setActionLoading(key, false);
+  if (versionPickers[result.component]?.loaded) {
+    void loadComponentVersions(result.component, false);
+  }
   if (result.component === "loghorizon" && result.action === "install") {
     if (notify && result.message) {
       showToast(result.message, "success", 1200);
@@ -14441,7 +14648,8 @@ async function handleComponentAction(button) {
   try {
     const startResponse = await LogHorizonShellMethods.componentActionStart(
       button.component,
-      button.action
+      button.action,
+      button.targetVersion
     );
     if (!startResponse.success) {
       if (isComponentActionAlreadyRunningError(startResponse.error)) {
@@ -14801,12 +15009,214 @@ function renderComponentCard(card) {
       onClick: () => void handleComponentAction(action)
     });
   });
-  if (primaryButtons.length > 0 || dangerButtons.length > 0) {
+  const versionPicker = versionPickers[card.component];
+  const versionsToggleButton = renderButton({
+    classNames: [
+      "lgh_updates-page__component__versions-toggle",
+      ...versionPicker.open ? ["lgh_updates-page__component__versions-toggle--open"] : []
+    ],
+    text: _("Versions"),
+    icon: renderSquareChartGanttIcon24,
+    disabled: systemInfoLoading,
+    onClick: () => toggleVersionPicker(card.component)
+  });
+  if (primaryButtons.length > 0 || dangerButtons.length > 0 || versionsToggleButton) {
     actionElements.push(
       E("div", { class: "lgh_updates-page__component__actions-main" }, [
         ...primaryButtons,
+        versionsToggleButton,
         ...dangerButtons
       ])
+    );
+  }
+  if (versionPicker.open) {
+    const pickerChildren = [];
+    if (card.component === "sing_box") {
+      const currentVariant = versionPicker.variant || getDefaultSingBoxVersionVariant();
+      pickerChildren.push(
+        E("div", { class: "lgh_updates-page__component__version-variants" }, [
+          E(
+            "button",
+            {
+              type: "button",
+              class: [
+                "lgh_updates-page__component__version-pill",
+                currentVariant === "extended" ? "lgh_updates-page__component__version-pill--active" : ""
+              ].filter(Boolean).join(" "),
+              disabled: versionPicker.loading,
+              click: () => {
+                if (currentVariant !== "extended") {
+                  void loadComponentVersions("sing_box", false, "extended");
+                }
+              }
+            },
+            "Extended"
+          ),
+          E(
+            "button",
+            {
+              type: "button",
+              class: [
+                "lgh_updates-page__component__version-pill",
+                currentVariant === "extended-compressed" ? "lgh_updates-page__component__version-pill--active" : ""
+              ].filter(Boolean).join(" "),
+              disabled: versionPicker.loading,
+              click: () => {
+                if (currentVariant !== "extended-compressed") {
+                  void loadComponentVersions(
+                    "sing_box",
+                    false,
+                    "extended-compressed"
+                  );
+                }
+              }
+            },
+            "Extended compressed"
+          )
+        ])
+      );
+    }
+    if (versionPicker.loading) {
+      pickerChildren.push(
+        E(
+          "div",
+          { class: "lgh_updates-page__component__version-note" },
+          _("Loading available versions...")
+        )
+      );
+    } else if (versionPicker.error && versionPicker.versions.length === 0) {
+      pickerChildren.push(
+        E("div", { class: "lgh_updates-page__component__version-error" }, [
+          E("span", {}, versionPicker.error),
+          renderButton({
+            text: _("Retry"),
+            icon: renderRotateCcwIcon24,
+            onClick: () => void loadComponentVersions(card.component, true)
+          })
+        ])
+      );
+    } else if (versionPicker.versions.length > 0) {
+      const selectedItem = versionPicker.versions.find(
+        (item) => item.tag === versionPicker.selectedTag
+      ) || versionPicker.versions[0];
+      const versionAction = getVersionActionButton(
+        card.component,
+        versionPicker.variant || getDefaultSingBoxVersionVariant(),
+        selectedItem
+      );
+      const versionActionLoading = updatesActions[versionAction.key].loading;
+      const selectEl = E(
+        "select",
+        {
+          class: "lgh_updates-page__component__version-select",
+          "aria-label": _("Select version"),
+          disabled: systemInfoLoading || serviceRuntimeActionLoading || anyActionLoading
+        },
+        versionPicker.versions.map(
+          (item) => E(
+            "option",
+            {
+              value: item.tag,
+              selected: item.tag === selectedItem.tag
+            },
+            formatVersionOptionLabel(item)
+          )
+        )
+      );
+      selectEl.value = selectedItem.tag;
+      selectEl.onchange = () => {
+        versionPicker.selectedTag = selectEl.value;
+        renderUpdatesComponents();
+      };
+      const installSelectedButton = renderButton({
+        classNames: selectedItem.relation === "older" ? ["lgh_updates-page__component__version-rollback"] : ["cbi-button-save"],
+        text: versionAction.text,
+        icon: versionAction.icon,
+        loading: versionActionLoading,
+        disabled: selectedItem.installable === false || systemInfoLoading || serviceRuntimeActionLoading || anyActionLoading && !versionActionLoading,
+        onClick: () => {
+          if (selectedItem.relation === "older" && typeof window !== "undefined" && typeof window.confirm === "function" && !window.confirm(
+            `${_("Rollback")} ${card.title} -> ${selectedItem.version}?`
+          )) {
+            return;
+          }
+          void handleComponentAction(versionAction);
+        }
+      });
+      const refreshVersionsButton = renderButton({
+        classNames: ["lgh_updates-page__component__version-refresh"],
+        text: "",
+        icon: renderRotateCcwIcon24,
+        disabled: versionPicker.loading || anyActionLoading,
+        onClick: () => void loadComponentVersions(card.component, true)
+      });
+      refreshVersionsButton.setAttribute("title", _("Refresh versions"));
+      refreshVersionsButton.setAttribute("aria-label", _("Refresh versions"));
+      pickerChildren.push(
+        E("div", { class: "lgh_updates-page__component__version-controls" }, [
+          selectEl,
+          installSelectedButton,
+          refreshVersionsButton
+        ])
+      );
+      const metaNodes = [];
+      if (selectedItem.release_url) {
+        metaNodes.push(
+          E(
+            "a",
+            {
+              class: "lgh_updates-page__component__release-version-link",
+              href: selectedItem.release_url,
+              target: "_blank",
+              rel: "noopener noreferrer"
+            },
+            _("Release notes")
+          )
+        );
+      }
+      if (versionPicker.rateLimited) {
+        metaNodes.push(
+          E(
+            "span",
+            { class: "lgh_updates-page__component__version-warn" },
+            selectedItem.installable === false ? _(
+              "GitHub API rate limit reached; installation is temporarily unavailable"
+            ) : _("GitHub API rate limit reached; using cached releases")
+          )
+        );
+      } else if (versionPicker.cached) {
+        metaNodes.push(
+          E(
+            "span",
+            { class: "lgh_updates-page__component__version-note" },
+            _("Loaded from router cache")
+          )
+        );
+      } else if (card.component === "sing_box") {
+        metaNodes.push(
+          E(
+            "span",
+            { class: "lgh_updates-page__component__version-note" },
+            _("Compatible sing-box-extended releases (<= 1.13)")
+          )
+        );
+      }
+      if (metaNodes.length > 0) {
+        pickerChildren.push(
+          E(
+            "div",
+            { class: "lgh_updates-page__component__version-meta" },
+            metaNodes
+          )
+        );
+      }
+    }
+    actionElements.push(
+      E(
+        "div",
+        { class: "lgh_updates-page__component__versions" },
+        pickerChildren
+      )
     );
   }
   if (variantActions.length > 0) {
@@ -14985,9 +15395,9 @@ var styles6 = `
    column on a narrow screen without a breakpoint of its own. */
 .lgh_updates-page__components {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
     align-items: start;
-    gap: 12px;
+    gap: 16px;
     width: 100%;
     min-width: 0;
 }
@@ -14995,41 +15405,44 @@ var styles6 = `
 .lgh_updates-page__components-column {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 16px;
     min-width: 0;
 }
 
 .lgh_updates-page__component {
-    border: 2px var(--background-color-low, var(--lh-border, rgba(135, 154, 158, 0.45))) solid;
-    border-radius: 4px;
-    padding: 10px;
+    border: 1px solid var(--lh-border, var(--background-color-low, rgba(255, 255, 255, 0.09)));
+    border-radius: var(--lh-radius-lg, 12px);
+    padding: 16px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 12px;
     min-width: 0;
 }
 
 .lgh_updates-page__component__header {
     display: flex;
-    align-items: center;
+    align-items: baseline;
+    justify-content: space-between;
     flex-wrap: wrap;
     gap: 8px;
-    border-bottom: 1px var(--background-color-low, var(--lh-border, rgba(135, 154, 158, 0.45))) solid;
-    padding-bottom: 8px;
-    margin-bottom: 2px;
+    border-bottom: 1px solid var(--lh-border, var(--background-color-low, rgba(255, 255, 255, 0.09)));
+    padding-bottom: 10px;
+    margin-bottom: 0;
 }
 
 .lgh_updates-page__component__title {
     color: var(--text-color-high, var(--lh-ink, inherit));
-    font-size: 16px;
-    font-weight: bold;
-    line-height: 1.2;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.3;
 }
 
 .lgh_updates-page__component__header-version {
-    color: var(--text-color-medium, var(--lh-muted, #9fb0b4));
-    font-size: 13px;
-    font-weight: normal;
+    color: var(--text-color-medium, var(--lh-muted, #a1a1a6));
+    font-family: var(--lh-font-mono, ui-monospace, monospace);
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+    font-weight: 500;
     min-width: 0;
     overflow-wrap: anywhere;
 }
@@ -15132,6 +15545,126 @@ var styles6 = `
     min-width: 0;
     white-space: normal;
     overflow-wrap: anywhere;
+}
+
+.lgh_updates-page__component__versions-toggle--open {
+    border-color: var(--lh-primary, #0a84ff) !important;
+    color: var(--lh-primary-hover, #409cff) !important;
+}
+
+.lgh_updates-page__component__versions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 12px;
+    border-top: 1px solid var(--lh-border, rgba(255, 255, 255, 0.09));
+    min-width: 0;
+}
+
+.lgh_updates-page__component__version-variants {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 3px;
+    border-radius: var(--lh-radius-md, 8px);
+    border: 1px solid var(--lh-border, rgba(255, 255, 255, 0.09));
+    background: var(--lh-canvas, #0b0b0c);
+    width: fit-content;
+    max-width: 100%;
+}
+
+.lgh_updates-page__component__version-pill {
+    appearance: none;
+    border: 1px solid transparent;
+    border-radius: var(--lh-radius-sm, 6px);
+    background: transparent;
+    color: var(--lh-muted, #a1a1a6);
+    font-size: 12px;
+    font-weight: 500;
+    padding: 5px 10px;
+    cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease;
+}
+
+.lgh_updates-page__component__version-pill:hover:not(:disabled) {
+    color: var(--lh-ink, #f5f5f7);
+    background: var(--lh-surface-hover, #1c1c1f);
+}
+
+.lgh_updates-page__component__version-pill--active {
+    background: var(--lh-elevated, #26262b);
+    border-color: var(--lh-border-strong, rgba(255, 255, 255, 0.16));
+    color: var(--lh-ink, #f5f5f7);
+    font-weight: 600;
+}
+
+.lgh_updates-page__component__version-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.lgh_updates-page__component__version-select {
+    flex: 1 1 200px;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 36px;
+    padding: 6px 10px;
+    border-radius: var(--lh-radius-sm, 6px);
+    border: 1px solid var(--lh-border-strong, rgba(255, 255, 255, 0.16));
+    background: var(--lh-canvas, #0b0b0c);
+    color: var(--lh-ink, #f5f5f7);
+    font-family: var(--lh-font-mono, ui-monospace, monospace);
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+    box-sizing: border-box;
+}
+
+.lgh_updates-page__component__version-rollback {
+    border-color: var(--lh-warning, #ff9f0a) !important;
+    color: var(--lh-warning, #ff9f0a) !important;
+    background: rgba(255, 159, 10, 0.1) !important;
+}
+
+.lgh_updates-page__component__version-rollback:hover:not(:disabled) {
+    background: rgba(255, 159, 10, 0.18) !important;
+}
+
+.lgh_updates-page__component__version-refresh {
+    min-width: 36px;
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+}
+
+.lgh_updates-page__component__version-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    font-size: 12px;
+    min-width: 0;
+}
+
+.lgh_updates-page__component__version-note {
+    color: var(--lh-muted, #a1a1a6);
+    font-size: 12px;
+}
+
+.lgh_updates-page__component__version-warn {
+    color: var(--lh-warning, #ff9f0a);
+    font-size: 12px;
+}
+
+.lgh_updates-page__component__version-error {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--lh-danger, #ff453a);
+    font-size: 12px;
 }
 `;
 
@@ -15305,12 +15838,15 @@ ${PartialStyles}
 .lgh-toast {
     opacity: 0;
     transform: translateY(10px);
-    transition: opacity 0.3s ease, transform 0.3s ease;
-    padding: 10px 16px;
-    border-radius: 6px;
-    color: #fff;
-    font-size: 14px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    padding: 11px 16px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background-color: #1c1c1f;
+    color: #f5f5f7;
+    font-size: 13px;
+    font-weight: 500;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
     width: 100%;
     min-width: 0;
     box-sizing: border-box;
@@ -15321,11 +15857,15 @@ ${PartialStyles}
 }
 
 .lgh-toast-success {
-    background-color: #28a745;
+    border-color: rgba(48, 209, 88, 0.45);
+    background-color: #132219;
+    color: #d7fbe1;
 }
 
 .lgh-toast-error {
-    background-color: #dc3545;
+    border-color: rgba(255, 69, 58, 0.45);
+    background-color: #251516;
+    color: #ffd9d6;
 }
 
 .lgh-toast.visible {
@@ -15391,30 +15931,53 @@ ${PartialStyles}
 }
 
 .lh-shell {
-    --lh-canvas: #0d1113;
-    --lh-surface: #151a1d;
-    --lh-surface-raised: #1b2225;
-    --lh-border: #2b3538;
-    --lh-border-strong: #3b494d;
-    --lh-ink: #edf2ef;
-    --lh-muted: #91a09a;
-    --lh-faint: #6f7d78;
-    --lh-primary: #45d483;
-    --lh-primary-ink: #07150d;
-    --lh-warning: #e6b85c;
-    --lh-danger: #ef6b67;
-    --lh-radius-sm: 3px;
-    --lh-radius-md: 6px;
-    --lh-radius-lg: 10px;
+    --lh-canvas: #0b0b0c;
+    --lh-surface: #141416;
+    --lh-surface-hover: #1c1c1f;
+    --lh-surface-raised: #1c1c1f;
+    --lh-elevated: #26262b;
+    --lh-border: rgba(255, 255, 255, 0.09);
+    --lh-border-strong: rgba(255, 255, 255, 0.16);
+    --lh-ink: #f5f5f7;
+    --lh-muted: #a1a1a6;
+    --lh-faint: #7f7f84;
+    --lh-primary: #0a84ff;
+    --lh-primary-hover: #409cff;
+    --lh-primary-ink: #ffffff;
+    --lh-ok: #30d158;
+    --lh-warning: #ff9f0a;
+    --lh-danger: #ff453a;
+    --lh-radius-sm: 6px;
+    --lh-radius-md: 8px;
+    --lh-radius-lg: 12px;
+    --lh-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "Inter", system-ui, sans-serif;
+    --lh-font-mono: "SF Mono", ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+    --background-color-high: var(--lh-surface);
+    --background-color-medium: var(--lh-surface-raised);
+    --background-color-low: var(--lh-border);
+    --border-color-high: var(--lh-border-strong);
+    --border-color-medium: var(--lh-border);
+    --text-color-high: var(--lh-ink);
+    --text-color-medium: var(--lh-muted);
+    --text-color-low: var(--lh-faint);
+    --primary-color-high: var(--lh-primary);
+    --primary-color-medium: var(--lh-primary);
+    --success-color-medium: var(--lh-ok);
+    --warn-color-medium: var(--lh-warning);
+    --error-color-medium: var(--lh-danger);
+    --link-color: var(--lh-primary-hover);
+    --link-color-dark: var(--lh-primary);
     color-scheme: dark;
     box-sizing: border-box;
     width: 100%;
     min-width: 0;
-    padding: 6px 28px 22px;
+    padding: 8px 28px 24px;
+    border: 1px solid var(--lh-border);
     border-radius: var(--lh-radius-lg);
     color: var(--lh-ink);
     background: var(--lh-canvas);
-    font-family: Aptos, "Segoe UI Variable", "Noto Sans", sans-serif;
+    font-family: var(--lh-font-sans);
+    -webkit-font-smoothing: antialiased;
 }
 
 /* Only the parts that must be allowed to shrink. A blanket rule here let row
@@ -15481,10 +16044,17 @@ ${PartialStyles}
 }
 
 .lh-brand-header__edition {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--lh-border);
+    background: var(--lh-elevated);
     color: var(--lh-muted);
-    font-family: "Cascadia Mono", Consolas, monospace;
+    font-family: var(--lh-font-mono);
     font-size: 11px;
-    letter-spacing: 0.08em;
+    font-weight: 600;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
 }
 
@@ -15564,10 +16134,10 @@ ${PartialStyles}
     flex-wrap: wrap;
     align-items: center;
     gap: 4px;
-    margin: 0 0 14px;
+    margin: 12px 0 16px;
     padding: 4px;
     border: 1px solid var(--lh-border);
-    border-radius: var(--lh-radius-md);
+    border-radius: var(--lh-radius-lg);
     background: var(--lh-surface);
     /* Wrapping instead of scrolling: overflow-x also produced a vertical
      * scrollbar whenever the row was a pixel taller than its box. The theme
@@ -15587,7 +16157,7 @@ ${PartialStyles}
     margin: 0;
     padding: 0;
     border: 0;
-    border-radius: var(--lh-radius-sm);
+    border-radius: var(--lh-radius-md);
     background: transparent;
     overflow: visible;
     line-height: 1;
@@ -15602,26 +16172,34 @@ ${PartialStyles}
     box-sizing: border-box;
     display: inline-flex;
     align-items: center;
-    padding: 8px 12px;
-    border-radius: var(--lh-radius-sm);
+    padding: 8px 13px;
+    border-radius: var(--lh-radius-md);
     color: var(--lh-muted);
     font-size: 13px;
-    font-weight: 600;
+    font-weight: 500;
     text-decoration: none;
+    transition: background-color 120ms ease, color 120ms ease;
+}
+
+.lh-shell .cbi-tabmenu li a:hover,
+.lh-shell .cbi-tabmenu li a:focus-visible {
+    color: var(--lh-ink);
+    background: var(--lh-surface-hover);
+    outline: 0;
 }
 
 .lh-shell .cbi-tabmenu li.cbi-tab a,
-.lh-shell .cbi-tabmenu li a:hover,
-.lh-shell .cbi-tabmenu li a:focus-visible {
+.lh-shell .cbi-tabmenu li.cbi-tab a:hover {
     color: var(--lh-primary-ink);
     background: var(--lh-primary);
+    font-weight: 600;
     outline: 0;
 }
 
 .lh-shell .cbi-section,
 .lh-shell .cbi-section-node {
-    border-color: var(--lh-border);
-    border-radius: var(--lh-radius-md);
+    border: 1px solid var(--lh-border);
+    border-radius: var(--lh-radius-lg);
     background: var(--lh-surface);
 }
 
@@ -15718,16 +16296,30 @@ ${PartialStyles}
 .lh-shell .lgh_dashboard-page__widgets-section__item,
 .lh-shell .lgh_dashboard-page__outbound-section,
 .lh-shell .lgh_dashboard-page__subscription-meta,
-.lh-shell .lgh_dashboard-page__outbound-grid__item {
+.lh-shell .lgh_dashboard-page__outbound-grid__item,
+.lh-shell .lgh_updates-page__component,
+.lh-shell .lgh_diagnostic_alert,
+.lh-shell .lgh_diagnostic-page__right-bar__wiki,
+.lh-shell .lgh_diagnostic-page__right-bar__actions,
+.lh-shell .lgh_diagnostic-page__right-bar__system-info {
     border-width: 1px;
     border-color: var(--lh-border);
-    border-radius: var(--lh-radius-md);
+    border-radius: var(--lh-radius-lg);
     background: var(--lh-surface-raised);
+}
+
+.lh-shell .lgh_updates-page__component {
+    padding: 16px;
+    transition: border-color 140ms ease;
+}
+
+.lh-shell .lgh_updates-page__component:hover {
+    border-color: var(--lh-border-strong);
 }
 
 .lh-shell .lgh_dashboard-page__widgets-section__item {
     min-height: 92px;
-    padding: 14px;
+    padding: 16px;
 }
 
 .lh-shell .lgh_dashboard-page__widgets-section__item__title,
@@ -15746,13 +16338,19 @@ ${PartialStyles}
     color: var(--lh-muted);
 }
 
-.lh-shell .lgh_dashboard-page__widgets-section__item__row__value,
-.lh-shell .lgh_dashboard-page__outbound-grid__item__latency--green,
-.lh-shell .lgh_dashboard-page__outbound-grid__item--active {
-    color: var(--lh-primary);
+.lh-shell .lgh_dashboard-page__widgets-section__item__row__value {
+    color: var(--lh-ink);
 }
 
-.lh-shell .lgh_dashboard-page__outbound-grid__item--active,
+.lh-shell .lgh_dashboard-page__outbound-grid__item__latency--green,
+.lh-shell .lgh_dashboard-page__outbound-grid__item--active {
+    color: var(--lh-ok);
+}
+
+.lh-shell .lgh_dashboard-page__outbound-grid__item--active {
+    border-color: var(--lh-ok);
+}
+
 .lh-shell .lgh_dashboard-page__outbound-grid__item--selectable:hover {
     border-color: var(--lh-primary);
 }
@@ -15762,7 +16360,7 @@ ${PartialStyles}
 .lh-shell .lgh_dashboard-page__outbound-grid__item__latency--yellow,
 .lh-shell .lgh_dashboard-page__outbound-grid__item__latency--red,
 .lh-shell .lgh_dashboard-page__subscription-meta__fact-value {
-    font-family: "Cascadia Mono", Consolas, monospace;
+    font-family: var(--lh-font-mono);
     font-size: 12px;
 }
 
@@ -15772,12 +16370,14 @@ ${PartialStyles}
     border-radius: var(--lh-radius-sm);
     color: var(--lh-ink);
     background: var(--lh-surface-raised);
-    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+    font-weight: 500;
+    transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
 }
 
-.lh-shell .btn:hover,
-.lh-shell .cbi-button:hover {
-    border-color: var(--lh-primary);
+.lh-shell .btn:hover:not(:disabled),
+.lh-shell .cbi-button:hover:not(:disabled) {
+    background: var(--lh-elevated);
+    border-color: var(--lh-border-strong);
 }
 
 .lh-shell .btn:focus-visible,
@@ -15798,6 +16398,15 @@ ${PartialStyles}
     background: var(--lh-primary);
 }
 
+.lh-shell .cbi-button-positive:hover:not(:disabled),
+.lh-shell .cbi-button-add:hover:not(:disabled),
+.lh-shell .cbi-button-apply:hover:not(:disabled),
+.lh-shell .cbi-button-save:hover:not(:disabled) {
+    border-color: var(--lh-primary-hover);
+    background: var(--lh-primary-hover);
+    color: var(--lh-primary-ink);
+}
+
 /* A theme may claim the danger buttons with !important, as Argon does:
 
      .cbi-button-remove { background-color: darkorange !important }
@@ -15814,6 +16423,12 @@ ${PartialStyles}
     background: transparent !important;
 }
 
+.lh-shell .cbi-button-negative:hover:not(:disabled),
+.lh-shell .cbi-button-remove:hover:not(:disabled),
+.lh-shell .cbi-button-reset:hover:not(:disabled) {
+    background: rgba(255, 69, 58, 0.12) !important;
+}
+
 /* Notifications render outside the shell, so these rules are unscoped and
    matched by the classes our own calls pass to ui.addNotification.
 
@@ -15826,13 +16441,14 @@ ${PartialStyles}
 .alert-message.lgh-log-error-notification,
 .alert-message.lgh-component-update-notification,
 .alert-message.lgh-capability-error-notification {
-    background: #241d16 !important;
-    color: #f0e6da;
-    border-left: 3px solid #ff6b6b;
+    background: #18181b !important;
+    color: #f5f5f7;
+    border: 1px solid rgba(255, 69, 58, 0.45);
+    border-radius: 10px;
 }
 
 .alert-message.lgh-component-update-notification {
-    border-left-color: #f5c451;
+    border-color: rgba(255, 159, 10, 0.45);
 }
 
 .alert-message.lgh-log-error-notification *,
@@ -15844,20 +16460,30 @@ ${PartialStyles}
 .alert-message.lgh-log-error-notification h4,
 .alert-message.lgh-capability-error-notification h4 {
     background: none;
-    color: #ff9c8a;
+    color: #ff6961;
 }
 
 .alert-message.lgh-component-update-notification h4 {
     background: none;
-    color: #f5c451;
+    color: #ff9f0a;
 }
 
 .alert-message.lgh-log-error-notification .btn,
 .alert-message.lgh-component-update-notification .btn,
 .alert-message.lgh-capability-error-notification .btn {
-    color: #f0e6da;
+    color: #f5f5f7;
     background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.22);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lh-shell *,
+    .lh-shell *::before,
+    .lh-shell *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+    }
 }
 
 /* A control whose combination cannot work stays visible but inert, so the

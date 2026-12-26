@@ -27,12 +27,12 @@ export const styles = `
 .lgh_monitoring-page {
     --lgh-monitoring-control-height: 34px;
     --lgh-monitoring-row-action-size: 24px;
-    --lgh-monitoring-divider-color: rgba(127, 127, 127, 0.22);
-    --lgh-monitoring-soft-bg: rgba(127, 127, 127, 0.08);
-    --lgh-monitoring-soft-bg-hover: rgba(127, 127, 127, 0.14);
-    --lgh-monitoring-danger-color: var(--error-color-medium, #d32f2f);
-    --lgh-monitoring-success-color: var(--success-color-medium, #2e7d32);
-    --lgh-monitoring-paused-color: var(--primary-color-high, #1976d2);
+    --lgh-monitoring-divider-color: var(--lh-border, rgba(255, 255, 255, 0.09));
+    --lgh-monitoring-soft-bg: var(--lh-surface-raised, rgba(255, 255, 255, 0.04));
+    --lgh-monitoring-soft-bg-hover: var(--lh-elevated, rgba(255, 255, 255, 0.08));
+    --lgh-monitoring-danger-color: var(--lh-danger, var(--error-color-medium, #ff453a));
+    --lgh-monitoring-success-color: var(--lh-ok, var(--success-color-medium, #30d158));
+    --lgh-monitoring-paused-color: var(--lh-primary, var(--primary-color-high, #0a84ff));
 
     width: 100%;
     min-width: 0;
@@ -75,8 +75,8 @@ export const styles = `
 }
 
 .lgh_monitoring-page .btn.lgh_monitoring-page__icon-button--active {
-    background: rgba(25, 118, 210, 0.16) !important;
-    color: var(--primary-color-high, #1976d2) !important;
+    background: rgba(10, 132, 255, 0.16) !important;
+    color: var(--lh-primary-hover, #409cff) !important;
 }
 
 .lgh_monitoring-page .btn.lgh_monitoring-page__icon-button:disabled {
@@ -175,9 +175,9 @@ export const styles = `
 }
 
 .lgh_monitoring-page .btn.lgh_monitoring-page__tab--active {
-    background: rgba(25, 118, 210, 0.16) !important;
-    color: var(--primary-color-high, #1976d2) !important;
-    font-weight: 700;
+    background: var(--lh-elevated, rgba(10, 132, 255, 0.16)) !important;
+    color: var(--lh-ink, #f5f5f7) !important;
+    font-weight: 600;
 }
 
 .lgh_monitoring-page__tab-label {
@@ -189,20 +189,21 @@ export const styles = `
     height: 18px;
     padding: 0 6px;
     border-radius: 999px;
-    background: rgba(127, 127, 127, 0.22);
+    background: rgba(255, 255, 255, 0.08);
     color: var(--text-color-medium);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    font-size: 12px;
-    font-weight: 700;
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
     line-height: 1;
 }
 
 .lgh_monitoring-page__tab--active .lgh_monitoring-page__tab-badge {
-    background: rgba(25, 118, 210, 0.22);
-    color: var(--primary-color-high, #1976d2);
+    background: rgba(10, 132, 255, 0.22);
+    color: var(--lh-primary-hover, #409cff);
 }
 
 .lgh_monitoring-page__filters {

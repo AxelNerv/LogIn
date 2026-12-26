@@ -600,6 +600,6 @@ function selfHealCard() {
 
 function render() {
   if (!L.hasViewPermission()) return E("div");
-  return E("div", {}, [dnsDoctorCard(), routeGuardCard(), smartDetectCard(), selfHealCard(), recovery()]);
+  return E("div", { class: "lc-safety-grid" }, [dnsDoctorCard(), routeGuardCard(), smartDetectCard(), selfHealCard(), recovery()]);
 }
 return baseclass.extend({ render, trial, describeSmartDetect, describeDnsDoctor, describeRouteGuard, restoreNativeInternet });

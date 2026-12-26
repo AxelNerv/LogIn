@@ -344,4 +344,92 @@ describe('LogHorizonShellMethods.componentAction', () => {
       },
     });
   });
+
+  it('starts pinned version install via component_install_version_async when targetVersion is set', async () => {
+    mocks.executeShellCommand.mockResolvedValue({
+      stdout: JSON.stringify({
+        success: true,
+        job_id: 'job-rollback',
+        message: 'Component action started',
+      }),
+      stderr: '',
+      code: 0,
+    });
+
+    await expect(
+      LogHorizonShellMethods.componentActionStart(
+        'loghorizon',
+        'install',
+        '0.6.4',
+      ),
+    ).resolves.toEqual({
+      success: true,
+      data: {
+        success: true,
+        job_id: 'job-rollback',
+        message: 'Component action started',
+      },
+    });
+
+    expect(mocks.executeShellCommand).toHaveBeenCalledWith({
+      command: '/usr/bin/loghorizon',
+      args: [
+        'component_install_version_async',
+        'loghorizon',
+        'install',
+        '0.6.4',
+      ],
+      timeout: 15000,
+    });
+  });
+
+  it('loads available component versions including cache and rate-limit metadata', async () => {
+    mocks.executeShellCommand.mockResolvedValue({
+      stdout: JSON.stringify({
+        success: true,
+        component: 'loghorizon',
+        current_version: '0.6.5',
+        cached: true,
+        rate_limited: false,
+        source: 'github_api',
+        versions: [
+          {
+            version: '0.6.5',
+            tag: '0.6.5',
+            is_latest: true,
+            is_current: true,
+            relation: 'current',
+            installable: true,
+          },
+          {
+            version: '0.6.4',
+            tag: '0.6.4',
+            is_latest: false,
+            is_current: false,
+            relation: 'older',
+            installable: true,
+          },
+        ],
+      }),
+      stderr: '',
+      code: 0,
+    });
+
+    const result = await LogHorizonShellMethods.componentVersions(
+      'loghorizon',
+      'refresh',
+    );
+
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.versions).toHaveLength(2);
+      expect(result.data.versions[1].relation).toBe('older');
+      expect(result.data.cached).toBe(true);
+    }
+    expect(mocks.executeShellCommand).toHaveBeenCalledWith({
+      command: '/usr/bin/loghorizon',
+      args: ['component_versions', 'loghorizon', 'refresh'],
+      timeout: 25000,
+    });
+  });
 });

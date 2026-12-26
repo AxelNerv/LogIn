@@ -168,12 +168,15 @@ ${PartialStyles}
 .lgh-toast {
     opacity: 0;
     transform: translateY(10px);
-    transition: opacity 0.3s ease, transform 0.3s ease;
-    padding: 10px 16px;
-    border-radius: 6px;
-    color: #fff;
-    font-size: 14px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    padding: 11px 16px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background-color: #1c1c1f;
+    color: #f5f5f7;
+    font-size: 13px;
+    font-weight: 500;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
     width: 100%;
     min-width: 0;
     box-sizing: border-box;
@@ -184,11 +187,15 @@ ${PartialStyles}
 }
 
 .lgh-toast-success {
-    background-color: #28a745;
+    border-color: rgba(48, 209, 88, 0.45);
+    background-color: #132219;
+    color: #d7fbe1;
 }
 
 .lgh-toast-error {
-    background-color: #dc3545;
+    border-color: rgba(255, 69, 58, 0.45);
+    background-color: #251516;
+    color: #ffd9d6;
 }
 
 .lgh-toast.visible {
@@ -254,30 +261,53 @@ ${PartialStyles}
 }
 
 .lh-shell {
-    --lh-canvas: #0d1113;
-    --lh-surface: #151a1d;
-    --lh-surface-raised: #1b2225;
-    --lh-border: #2b3538;
-    --lh-border-strong: #3b494d;
-    --lh-ink: #edf2ef;
-    --lh-muted: #91a09a;
-    --lh-faint: #6f7d78;
-    --lh-primary: #45d483;
-    --lh-primary-ink: #07150d;
-    --lh-warning: #e6b85c;
-    --lh-danger: #ef6b67;
-    --lh-radius-sm: 3px;
-    --lh-radius-md: 6px;
-    --lh-radius-lg: 10px;
+    --lh-canvas: #0b0b0c;
+    --lh-surface: #141416;
+    --lh-surface-hover: #1c1c1f;
+    --lh-surface-raised: #1c1c1f;
+    --lh-elevated: #26262b;
+    --lh-border: rgba(255, 255, 255, 0.09);
+    --lh-border-strong: rgba(255, 255, 255, 0.16);
+    --lh-ink: #f5f5f7;
+    --lh-muted: #a1a1a6;
+    --lh-faint: #7f7f84;
+    --lh-primary: #0a84ff;
+    --lh-primary-hover: #409cff;
+    --lh-primary-ink: #ffffff;
+    --lh-ok: #30d158;
+    --lh-warning: #ff9f0a;
+    --lh-danger: #ff453a;
+    --lh-radius-sm: 6px;
+    --lh-radius-md: 8px;
+    --lh-radius-lg: 12px;
+    --lh-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "Inter", system-ui, sans-serif;
+    --lh-font-mono: "SF Mono", ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+    --background-color-high: var(--lh-surface);
+    --background-color-medium: var(--lh-surface-raised);
+    --background-color-low: var(--lh-border);
+    --border-color-high: var(--lh-border-strong);
+    --border-color-medium: var(--lh-border);
+    --text-color-high: var(--lh-ink);
+    --text-color-medium: var(--lh-muted);
+    --text-color-low: var(--lh-faint);
+    --primary-color-high: var(--lh-primary);
+    --primary-color-medium: var(--lh-primary);
+    --success-color-medium: var(--lh-ok);
+    --warn-color-medium: var(--lh-warning);
+    --error-color-medium: var(--lh-danger);
+    --link-color: var(--lh-primary-hover);
+    --link-color-dark: var(--lh-primary);
     color-scheme: dark;
     box-sizing: border-box;
     width: 100%;
     min-width: 0;
-    padding: 6px 28px 22px;
+    padding: 8px 28px 24px;
+    border: 1px solid var(--lh-border);
     border-radius: var(--lh-radius-lg);
     color: var(--lh-ink);
     background: var(--lh-canvas);
-    font-family: Aptos, "Segoe UI Variable", "Noto Sans", sans-serif;
+    font-family: var(--lh-font-sans);
+    -webkit-font-smoothing: antialiased;
 }
 
 /* Only the parts that must be allowed to shrink. A blanket rule here let row
@@ -344,10 +374,17 @@ ${PartialStyles}
 }
 
 .lh-brand-header__edition {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--lh-border);
+    background: var(--lh-elevated);
     color: var(--lh-muted);
-    font-family: "Cascadia Mono", Consolas, monospace;
+    font-family: var(--lh-font-mono);
     font-size: 11px;
-    letter-spacing: 0.08em;
+    font-weight: 600;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
 }
 
@@ -427,10 +464,10 @@ ${PartialStyles}
     flex-wrap: wrap;
     align-items: center;
     gap: 4px;
-    margin: 0 0 14px;
+    margin: 12px 0 16px;
     padding: 4px;
     border: 1px solid var(--lh-border);
-    border-radius: var(--lh-radius-md);
+    border-radius: var(--lh-radius-lg);
     background: var(--lh-surface);
     /* Wrapping instead of scrolling: overflow-x also produced a vertical
      * scrollbar whenever the row was a pixel taller than its box. The theme
@@ -450,7 +487,7 @@ ${PartialStyles}
     margin: 0;
     padding: 0;
     border: 0;
-    border-radius: var(--lh-radius-sm);
+    border-radius: var(--lh-radius-md);
     background: transparent;
     overflow: visible;
     line-height: 1;
@@ -465,26 +502,34 @@ ${PartialStyles}
     box-sizing: border-box;
     display: inline-flex;
     align-items: center;
-    padding: 8px 12px;
-    border-radius: var(--lh-radius-sm);
+    padding: 8px 13px;
+    border-radius: var(--lh-radius-md);
     color: var(--lh-muted);
     font-size: 13px;
-    font-weight: 600;
+    font-weight: 500;
     text-decoration: none;
+    transition: background-color 120ms ease, color 120ms ease;
+}
+
+.lh-shell .cbi-tabmenu li a:hover,
+.lh-shell .cbi-tabmenu li a:focus-visible {
+    color: var(--lh-ink);
+    background: var(--lh-surface-hover);
+    outline: 0;
 }
 
 .lh-shell .cbi-tabmenu li.cbi-tab a,
-.lh-shell .cbi-tabmenu li a:hover,
-.lh-shell .cbi-tabmenu li a:focus-visible {
+.lh-shell .cbi-tabmenu li.cbi-tab a:hover {
     color: var(--lh-primary-ink);
     background: var(--lh-primary);
+    font-weight: 600;
     outline: 0;
 }
 
 .lh-shell .cbi-section,
 .lh-shell .cbi-section-node {
-    border-color: var(--lh-border);
-    border-radius: var(--lh-radius-md);
+    border: 1px solid var(--lh-border);
+    border-radius: var(--lh-radius-lg);
     background: var(--lh-surface);
 }
 
@@ -581,16 +626,30 @@ ${PartialStyles}
 .lh-shell .lgh_dashboard-page__widgets-section__item,
 .lh-shell .lgh_dashboard-page__outbound-section,
 .lh-shell .lgh_dashboard-page__subscription-meta,
-.lh-shell .lgh_dashboard-page__outbound-grid__item {
+.lh-shell .lgh_dashboard-page__outbound-grid__item,
+.lh-shell .lgh_updates-page__component,
+.lh-shell .lgh_diagnostic_alert,
+.lh-shell .lgh_diagnostic-page__right-bar__wiki,
+.lh-shell .lgh_diagnostic-page__right-bar__actions,
+.lh-shell .lgh_diagnostic-page__right-bar__system-info {
     border-width: 1px;
     border-color: var(--lh-border);
-    border-radius: var(--lh-radius-md);
+    border-radius: var(--lh-radius-lg);
     background: var(--lh-surface-raised);
+}
+
+.lh-shell .lgh_updates-page__component {
+    padding: 16px;
+    transition: border-color 140ms ease;
+}
+
+.lh-shell .lgh_updates-page__component:hover {
+    border-color: var(--lh-border-strong);
 }
 
 .lh-shell .lgh_dashboard-page__widgets-section__item {
     min-height: 92px;
-    padding: 14px;
+    padding: 16px;
 }
 
 .lh-shell .lgh_dashboard-page__widgets-section__item__title,
@@ -609,13 +668,19 @@ ${PartialStyles}
     color: var(--lh-muted);
 }
 
-.lh-shell .lgh_dashboard-page__widgets-section__item__row__value,
-.lh-shell .lgh_dashboard-page__outbound-grid__item__latency--green,
-.lh-shell .lgh_dashboard-page__outbound-grid__item--active {
-    color: var(--lh-primary);
+.lh-shell .lgh_dashboard-page__widgets-section__item__row__value {
+    color: var(--lh-ink);
 }
 
-.lh-shell .lgh_dashboard-page__outbound-grid__item--active,
+.lh-shell .lgh_dashboard-page__outbound-grid__item__latency--green,
+.lh-shell .lgh_dashboard-page__outbound-grid__item--active {
+    color: var(--lh-ok);
+}
+
+.lh-shell .lgh_dashboard-page__outbound-grid__item--active {
+    border-color: var(--lh-ok);
+}
+
 .lh-shell .lgh_dashboard-page__outbound-grid__item--selectable:hover {
     border-color: var(--lh-primary);
 }
@@ -625,7 +690,7 @@ ${PartialStyles}
 .lh-shell .lgh_dashboard-page__outbound-grid__item__latency--yellow,
 .lh-shell .lgh_dashboard-page__outbound-grid__item__latency--red,
 .lh-shell .lgh_dashboard-page__subscription-meta__fact-value {
-    font-family: "Cascadia Mono", Consolas, monospace;
+    font-family: var(--lh-font-mono);
     font-size: 12px;
 }
 
@@ -635,12 +700,14 @@ ${PartialStyles}
     border-radius: var(--lh-radius-sm);
     color: var(--lh-ink);
     background: var(--lh-surface-raised);
-    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+    font-weight: 500;
+    transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
 }
 
-.lh-shell .btn:hover,
-.lh-shell .cbi-button:hover {
-    border-color: var(--lh-primary);
+.lh-shell .btn:hover:not(:disabled),
+.lh-shell .cbi-button:hover:not(:disabled) {
+    background: var(--lh-elevated);
+    border-color: var(--lh-border-strong);
 }
 
 .lh-shell .btn:focus-visible,
@@ -661,6 +728,15 @@ ${PartialStyles}
     background: var(--lh-primary);
 }
 
+.lh-shell .cbi-button-positive:hover:not(:disabled),
+.lh-shell .cbi-button-add:hover:not(:disabled),
+.lh-shell .cbi-button-apply:hover:not(:disabled),
+.lh-shell .cbi-button-save:hover:not(:disabled) {
+    border-color: var(--lh-primary-hover);
+    background: var(--lh-primary-hover);
+    color: var(--lh-primary-ink);
+}
+
 /* A theme may claim the danger buttons with !important, as Argon does:
 
      .cbi-button-remove { background-color: darkorange !important }
@@ -677,6 +753,12 @@ ${PartialStyles}
     background: transparent !important;
 }
 
+.lh-shell .cbi-button-negative:hover:not(:disabled),
+.lh-shell .cbi-button-remove:hover:not(:disabled),
+.lh-shell .cbi-button-reset:hover:not(:disabled) {
+    background: rgba(255, 69, 58, 0.12) !important;
+}
+
 /* Notifications render outside the shell, so these rules are unscoped and
    matched by the classes our own calls pass to ui.addNotification.
 
@@ -689,13 +771,14 @@ ${PartialStyles}
 .alert-message.lgh-log-error-notification,
 .alert-message.lgh-component-update-notification,
 .alert-message.lgh-capability-error-notification {
-    background: #241d16 !important;
-    color: #f0e6da;
-    border-left: 3px solid #ff6b6b;
+    background: #18181b !important;
+    color: #f5f5f7;
+    border: 1px solid rgba(255, 69, 58, 0.45);
+    border-radius: 10px;
 }
 
 .alert-message.lgh-component-update-notification {
-    border-left-color: #f5c451;
+    border-color: rgba(255, 159, 10, 0.45);
 }
 
 .alert-message.lgh-log-error-notification *,
@@ -707,20 +790,30 @@ ${PartialStyles}
 .alert-message.lgh-log-error-notification h4,
 .alert-message.lgh-capability-error-notification h4 {
     background: none;
-    color: #ff9c8a;
+    color: #ff6961;
 }
 
 .alert-message.lgh-component-update-notification h4 {
     background: none;
-    color: #f5c451;
+    color: #ff9f0a;
 }
 
 .alert-message.lgh-log-error-notification .btn,
 .alert-message.lgh-component-update-notification .btn,
 .alert-message.lgh-capability-error-notification .btn {
-    color: #f0e6da;
+    color: #f5f5f7;
     background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.22);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lh-shell *,
+    .lh-shell *::before,
+    .lh-shell *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+    }
 }
 
 /* A control whose combination cannot work stays visible but inert, so the

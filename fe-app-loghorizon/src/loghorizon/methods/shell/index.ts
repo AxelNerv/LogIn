@@ -553,10 +553,20 @@ export const LogHorizonShellMethods = {
   componentActionStart: async (
     component: logIn.ComponentName,
     action: logIn.ComponentAction,
+    targetVersion?: string,
   ) => {
+    const trimmedTarget = (targetVersion || '').trim();
+    const args = trimmedTarget
+      ? [
+          logIn.AvailableMethods.COMPONENT_INSTALL_VERSION_ASYNC,
+          component,
+          action,
+          trimmedTarget,
+        ]
+      : [logIn.AvailableMethods.COMPONENT_ACTION_ASYNC, component, action];
     const response = await executeShellCommand({
       command: '/usr/bin/loghorizon',
-      args: [logIn.AvailableMethods.COMPONENT_ACTION_ASYNC, component, action],
+      args,
       timeout: COMPONENT_ACTION_RPC_TIMEOUT_MS,
     });
     const parsedResponse = parseComponentActionStartResult(response);
@@ -573,6 +583,44 @@ export const LogHorizonShellMethods = {
       success: true,
       data: parsedResponse,
     } as logIn.MethodSuccessResponse<logIn.ComponentActionStartResult>;
+  },
+  componentVersions: async (
+    component: logIn.ComponentName,
+    option?: string,
+  ) => {
+    const args = option
+      ? [logIn.AvailableMethods.COMPONENT_VERSIONS, component, option]
+      : [logIn.AvailableMethods.COMPONENT_VERSIONS, component];
+    const response = await executeShellCommand({
+      command: '/usr/bin/loghorizon',
+      args,
+      timeout: 25000,
+    });
+    const parsedResponse = parseJsonObjectOutput<logIn.ComponentVersionsResult>(
+      response.stdout,
+    );
+
+    if (!parsedResponse) {
+      return {
+        success: false,
+        error: response.stderr || _('Failed to load versions'),
+      } as logIn.MethodFailureResponse;
+    }
+
+    if ((response.code ?? 0) !== 0 && !parsedResponse.success) {
+      return {
+        success: false,
+        error:
+          parsedResponse.message ||
+          response.stderr ||
+          _('Failed to load versions'),
+      } as logIn.MethodFailureResponse;
+    }
+
+    return {
+      success: true,
+      data: parsedResponse,
+    } as logIn.MethodSuccessResponse<logIn.ComponentVersionsResult>;
   },
   componentActionStatus: async (jobId: string) => {
     const response = await executeShellCommand({

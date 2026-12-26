@@ -32,9 +32,9 @@ export const styles = `
 }
 
 .lgh_diagnostic-page__right-bar__wiki {
-    border: 2px var(--background-color-low, var(--lh-border, rgba(135, 154, 158, 0.45))) solid;
-    border-radius: 4px;
-    padding: 10px;
+    border: 1px solid var(--lh-border, var(--background-color-low, rgba(255, 255, 255, 0.09)));
+    border-radius: var(--lh-radius-lg, 12px);
+    padding: 14px;
 
     display: grid;
     grid-template-columns: auto;
@@ -42,10 +42,10 @@ export const styles = `
 }
 
 .lgh_diagnostic-page__right-bar__wiki--warning {
-    border: 2px var(--warn-color-medium, orange) solid;
+    border: 1px solid var(--warn-color-medium, #ff9f0a);
 }
 .lgh_diagnostic-page__right-bar__wiki--error {
-    border: 2px var(--error-color-medium, red) solid;
+    border: 1px solid var(--error-color-medium, #ff453a);
 }
 
 .lgh_diagnostic-page__right-bar__wiki__content {
@@ -57,9 +57,9 @@ export const styles = `
 .lgh_diagnostic-page__right-bar__wiki__texts {}
 
 .lgh_diagnostic-page__right-bar__actions {
-    border: 2px var(--background-color-low, var(--lh-border, rgba(135, 154, 158, 0.45))) solid;
-    border-radius: 4px;
-    padding: 10px;
+    border: 1px solid var(--lh-border, var(--background-color-low, rgba(255, 255, 255, 0.09)));
+    border-radius: var(--lh-radius-lg, 12px);
+    padding: 14px;
 
     display: grid;
     grid-template-columns: auto;
@@ -74,9 +74,9 @@ export const styles = `
 }
 
 .lgh_diagnostic-page__right-bar__system-info {
-    border: 2px var(--background-color-low, var(--lh-border, rgba(135, 154, 158, 0.45))) solid;
-    border-radius: 4px;
-    padding: 10px;
+    border: 1px solid var(--lh-border, var(--background-color-low, rgba(255, 255, 255, 0.09)));
+    border-radius: var(--lh-radius-lg, 12px);
+    padding: 14px;
 
     display: grid;
     grid-template-columns: auto;
@@ -176,36 +176,36 @@ export const styles = `
 }
 
 .lgh_diagnostic_alert {
-    border: 2px var(--background-color-low, var(--lh-border, rgba(135, 154, 158, 0.45))) solid;
-    border-radius: 4px;
+    border: 1px solid var(--lh-border, var(--background-color-low, rgba(255, 255, 255, 0.09)));
+    border-radius: var(--lh-radius-lg, 12px);
 
     display: grid;
     grid-template-columns: 24px minmax(0, 1fr) auto;
-    grid-column-gap: 10px;
+    grid-column-gap: 12px;
     grid-row-gap: 10px;
     align-items: start;
-    padding: 10px;
+    padding: 14px;
     min-width: 0;
     box-sizing: border-box;
 }
 
 .lgh_diagnostic_alert--loading {
-    border: 2px var(--primary-color-high, dodgerblue) solid;
+    border: 1px solid var(--primary-color-high, #0a84ff);
 }
 
 .lgh_diagnostic_alert--warning {
-    border: 2px var(--warn-color-medium, orange) solid;
-    color: var(--warn-color-medium, orange);
+    border: 1px solid var(--warn-color-medium, #ff9f0a);
+    color: var(--warn-color-medium, #ff9f0a);
 }
 
 .lgh_diagnostic_alert--error {
-    border: 2px var(--error-color-medium, red) solid;
-    color: var(--error-color-medium, red);
+    border: 1px solid var(--error-color-medium, #ff453a);
+    color: var(--error-color-medium, #ff453a);
 }
 
 .lgh_diagnostic_alert--success {
-    border: 2px var(--success-color-medium, green) solid;
-    color: var(--success-color-medium, green);
+    border: 1px solid var(--success-color-medium, #30d158);
+    color: var(--success-color-medium, #30d158);
 }
 
 .lgh_diagnostic_alert--skipped {}

@@ -127,29 +127,29 @@ const phases = {
 const style = `
 #cbi-loghorizon-dpi_autotune > h3 {display:none}
 #cbi-loghorizon-dpi_autotune-_mount_node {display:block!important;width:100%!important;padding:0!important;margin:0!important}
-.lh-auto {padding:clamp(12px,2vw,24px);width:100%;min-width:0;box-sizing:border-box;font-variant-numeric:tabular-nums;line-height:1.55}
+.lh-auto {padding:clamp(12px,2vw,20px);width:100%;min-width:0;box-sizing:border-box;font-variant-numeric:tabular-nums;line-height:1.5}
 .lh-auto * {box-sizing:border-box;min-width:0}
 .lh-auto .la-tools,.lh-auto .la-top {display:flex;gap:12px;flex-wrap:wrap;align-items:end}
 .lh-auto .la-top {align-items:center;justify-content:space-between;margin-bottom:12px}
-.lh-auto .la-title {font-size:19px;font-weight:650}
-.lh-auto .la-note {opacity:.82;font-size:13px;overflow-wrap:anywhere}
-.lh-auto .la-tools {margin:20px 0}
-.lh-auto .la-tools label {flex:1 1 190px;font-size:13px}
-.lh-auto .la-tools select {display:block;width:100%!important;max-width:100%!important;margin-top:5px;height:40px}
+.lh-auto .la-title {font-size:18px;font-weight:650;color:var(--lh-ink,#f5f5f7);letter-spacing:-0.01em}
+.lh-auto .la-note {color:var(--lh-muted,#a1a1a6);font-size:13px;overflow-wrap:anywhere}
+.lh-auto .la-tools {margin:18px 0}
+.lh-auto .la-tools label {flex:1 1 190px;font-size:13px;color:var(--lh-muted,#a1a1a6)}
+.lh-auto .la-tools select {display:block;width:100%!important;max-width:100%!important;margin-top:6px;height:40px}
 .lh-auto .la-tools button {margin:0;min-height:40px}
 .lh-auto .la-report {display:grid;gap:12px}
-.lh-auto .la-status {font-weight:600;overflow-wrap:anywhere}
-.lh-auto .la-cards {display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr))}
-.lh-auto .la-card {padding:14px;border:1px solid rgba(135,154,158,.45);border-radius:8px;overflow-wrap:anywhere}
-.lh-auto .la-best {border-color:#28ba84;box-shadow:inset 0 3px #28ba84}
-.lh-auto .la-num {display:block;font-size:23px;margin:12px 0 3px}
-.lh-auto .la-tag {display:block;font-size:12px;opacity:.85}
-.lh-auto .la-result {border-left:3px solid #28ba84;padding:10px 14px;background:rgba(40,186,132,.08);overflow-wrap:anywhere}
-.lh-auto .la-error {border-left:3px solid #ed9445;padding-left:12px}
-.lh-auto progress {width:100%;height:8px;accent-color:#28ba84}
-.lh-auto .la-copy {display:block;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;line-height:1.6;margin-top:10px}
+.lh-auto .la-status {font-weight:600;color:var(--lh-ink,#f5f5f7);overflow-wrap:anywhere}
+.lh-auto .la-cards {display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}
+.lh-auto .la-card {padding:16px;border:1px solid var(--lh-border,rgba(255,255,255,.09));border-radius:var(--lh-radius-lg,12px);background:var(--lh-surface-raised,#1c1c1f);overflow-wrap:anywhere;transition:border-color 140ms ease}
+.lh-auto .la-best {border-color:var(--lh-ok,#30d158);background:rgba(48,209,88,.06)}
+.lh-auto .la-num {display:block;font-size:22px;font-weight:650;color:var(--lh-ink,#f5f5f7);margin:10px 0 4px}
+.lh-auto .la-tag {display:inline-flex;font-size:11px;font-weight:600;color:var(--lh-muted,#a1a1a6);margin-bottom:4px}
+.lh-auto .la-result {border:1px solid rgba(48,209,88,.35);border-radius:var(--lh-radius-md,8px);padding:10px 14px;background:rgba(48,209,88,.1);color:var(--lh-ink,#f5f5f7);overflow-wrap:anywhere}
+.lh-auto .la-error {border:1px solid rgba(255,159,10,.38);border-radius:var(--lh-radius-md,8px);padding:10px 14px;background:rgba(255,159,10,.1);color:var(--lh-warning,#ff9f0a)}
+.lh-auto progress {width:100%;height:6px;accent-color:var(--lh-primary,#0a84ff)}
+.lh-auto .la-copy {display:block;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;line-height:1.6;margin-top:10px;font-family:var(--lh-font-mono,ui-monospace,monospace);font-size:12px}
 .lh-auto details {padding:10px 0}
-.lh-auto summary {cursor:pointer;font-weight:600}
+.lh-auto summary {cursor:pointer;font-weight:600;color:var(--lh-ink,#f5f5f7)}
 `;
 const line = (cls, text) =>
   E("div", { class: cls }, [document.createTextNode(String(text))]);
