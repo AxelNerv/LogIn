@@ -111,7 +111,10 @@ assert.equal(stop.type, "button");
   ]);
   state = {
     running: true, phase: "waiting", target: "rtc", automatic: true, cycles: 0,
-    cycle: 2, switched: {id: "overlap768", port: 2096, expires: 1797600000},
+    cycle: 2,
+    switched: {id: "overlap768", port: 2096, expires: 1797600000, restore_pending: true},
+    quarantine: [{id: "short", strikes: 2, remaining: 840, until_at: 1797600840}],
+    rows: [{id: "overlap681", ok: 3, n: 5, slow: true, failures: {stall_16k: 2}}],
   };
   target.value = "rtc";
   target.onchange();
@@ -120,7 +123,11 @@ assert.equal(stop.type, "button");
   await start.onclick();
   assert.deepEqual(calls.at(-1), ["dpi_auto_start", "rtc", "auto"]);
   assert.equal(mode.value, "auto");
-  assert.match(nodes(panel).map((n) => n.text).join(" "), /Для новых подключений.*overlap768.*2096/);
+  const autoText = nodes(panel).map((n) => n.text).join(" ");
+  assert.match(autoText, /Для новых подключений.*overlap768.*2096.*ждёт паузу в звонке/);
+  assert.match(autoText, /Карантин стратегий:.*short \(14м, ур\.2\)/);
+  assert.match(autoText, /залипание 16 КБ \(ТСПУ\) × 2/);
+  assert.match(autoText, /Медленно/);
   assert.match(source, /#cbi-loghorizon-dpi_autotune > h3 \{display:none\}/);
   const endurance = nodes(panel).find((n) => n.tag === "details" && n.class === "la-endurance");
   assert.ok(endurance);

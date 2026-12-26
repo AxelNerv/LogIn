@@ -46,7 +46,8 @@ function restore_dnsmasq_failsafe_on_loader_failure(command) {
     command = as_string(command);
     if (command == "start" || command == "stop" || command == "restart" ||
         command == "reload" || command == "uninstall" ||
-        command == "dnsmasq_restore" || command == "restore_dnsmasq")
+        command == "dnsmasq_restore" || command == "restore_dnsmasq" ||
+        command == "restore_native_internet")
         restore_dnsmasq_failsafe();
 }
 
@@ -119,6 +120,13 @@ function show_help() {
     print("    blockcheck_test_async   Test one DPI strategy in a detached worker\n");
     print("    blockcheck_test_status  Get detached BlockCheck status\n");
     print("    timed_rules_tick        Expire time-limited quick route rule sets\n");
+    print("    smart_detect_status     Show 16 KB Smart Detect status and learned domains\n");
+    print("    smart_detect_probe HOST Test a domain for 16 KB stall (direct vs proxy)\n");
+    print("    smart_detect_approve HOST\n");
+    print("                            Add a domain to Smart Detect rule-set (hot-reload)\n");
+    print("    smart_detect_forget HOST\n");
+    print("                            Remove a domain from Smart Detect rule-set\n");
+    print("    smart_detect_clear      Clear all learned Smart Detect domains\n");
     print("    check_rule_path SECTION DOMAIN [CONTEXT_JSON]\n");
     print("                            Verify list, route, DNS, outbound, and API chain\n");
     print("    ui_action_ack           Acknowledge a finished UI action state\n");
@@ -132,6 +140,13 @@ function show_help() {
     print("    component_updates_if_due Check installed components for updates when due\n");
     print("    component_update_check_cache Get cached component update check results\n");
     print("    check_dns_available     Check DNS server availability\n");
+    print("    dns_doctor              Diagnose WAN vs Bootstrap DNS vs Local DNS vs VPN faults\n");
+    print("    restore_native_internet Stop logIn, restore native WAN & dnsmasq, preserve config\n");
+    print("    self_heal_status        Show Self-Heal status, backoff timers, and NAND flash budget\n");
+    print("    self_heal_tick          Run one Self-Heal evaluation tick\n");
+    print("    self_heal_reset         Reset Self-Heal backoff timers and action budget\n");
+    print("    route_guard             Check active sections for rule shadowing and conflicts\n");
+    print("    clash_mode [MODE]       Get or switch instant profile (rule|global|direct) in 0 ms\n");
     print("    check_connectivity_path Check DNS, HTTPS, DoQ, resource pressure, and packet-drop deltas\n");
     print("    get_connectivity_history Export the local sanitized connectivity history\n");
     print("    global_check            Run global system check\n");
@@ -156,6 +171,7 @@ function command_spec(command) {
         uninstall: [ "service/lifecycle.uc", "uninstall", 0 ],
         dnsmasq_restore: [ "service/lifecycle.uc", "dnsmasq-restore", 0 ],
         restore_dnsmasq: [ "service/lifecycle.uc", "dnsmasq-restore", 0 ],
+        restore_native_internet: [ "service/lifecycle.uc", "restore-native-internet", 0 ],
         main: [ "service/lifecycle.uc", "main", 0 ],
         list_update: [ "components/updates.uc", "list-update", 0 ],
         list_update_if_due: [ "components/updates.uc", "list-update-if-due", 0 ],
@@ -207,6 +223,12 @@ function command_spec(command) {
         blockcheck_test_status: [ "service/ui.uc", "blockcheck-test-status", 1 ],
         check_rule_path: [ "diagnostics/rule_path.uc", "run", 3 ],
         timed_rules_tick: [ "routing/timed_rules.uc", "tick", 0 ],
+        smart_detect_status: [ "routing/smart_detect.uc", "status", 0 ],
+        smart_detect_tick: [ "routing/smart_detect.uc", "tick", 0 ],
+        smart_detect_probe: [ "routing/smart_detect.uc", "probe", 1 ],
+        smart_detect_approve: [ "routing/smart_detect.uc", "approve", 1 ],
+        smart_detect_forget: [ "routing/smart_detect.uc", "forget", 1 ],
+        smart_detect_clear: [ "routing/smart_detect.uc", "clear", 0 ],
         ui_action_ack: [ "service/ui.uc", "action-ack", 2 ],
         generate_reality_keypair: [ "server/service.uc", "generate-reality-keypair", 0 ],
         get_tls_certificate_sha256: [ "server/service.uc", "tls-certificate-sha256", 1 ],
@@ -216,6 +238,12 @@ function command_spec(command) {
         component_updates_if_due: [ "components/updates.uc", "component-updates-if-due", 0 ],
         component_update_check_cache: [ "components/updates.uc", "component-update-check-cache", 0 ],
         check_dns_available: [ "diagnostics/runtime.uc", "check-dns-available", 0 ],
+        dns_doctor: [ "diagnostics/dns_doctor.uc", "run", 0 ],
+        self_heal_status: [ "service/self_heal.uc", "status", 0 ],
+        self_heal_tick: [ "service/self_heal.uc", "tick", 0 ],
+        self_heal_reset: [ "service/self_heal.uc", "reset", 0 ],
+        route_guard: [ "diagnostics/route_guard.uc", "run", 0 ],
+        clash_mode: [ "diagnostics/runtime.uc", "clash-mode", 1 ],
         check_connectivity_path: [ "diagnostics/runtime.uc", "check-connectivity-path", 0 ],
         get_connectivity_history: [ "diagnostics/runtime.uc", "get-connectivity-history", 0 ],
         global_check: [ "diagnostics/runtime.uc", "global-check", 2 ],

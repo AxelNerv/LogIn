@@ -20,7 +20,7 @@ local file=assert(io.open(arg[1] or "loghorizon/files/usr/lib/diagnostics/dpi_au
 local source=file:read("*a")
 file:close()
 local prefix=assert(source:match("^(.-)local function queue_ok"))
-local test=assert(loadstring(prefix.."\nreturn {public=public,parse=parse_response,rank=rank,summarize=summarize,rtc=select_rtc}"))()
+local test=assert(loadstring(prefix.."\nreturn {public=public,parse=parse_response,rank=rank,summarize=summarize,rtc=select_rtc,classify_fail=classify_probe_failure}"))()
 local function connection(name,port,network,chain)
     return {metadata={host=name,destinationPort=port,network=network or "tcp"},chains={chain or "discord-out"}}
 end
@@ -73,4 +73,15 @@ expect(rows(0,0,0,0),nil,"inconclusive")
 local summary={port=2096,rows=rows(5,5,500,150),history={{rows=rows(5,4,500,150)},{rows=rows(5,5,500,150)}}}
 test.summarize(summary)
 assert(summary.winner=="overlap681" and summary.rows[2].ok==9 and summary.rows[2].n==10)
-print("DPI autotune response, address and scoring checks passed")
+
+-- 16 KB TSPU stall detection and severe speed-drop flagging
+assert(test.classify_fail(28, 16384) == "stall_16k")
+assert(test.classify_fail(18, 24000) == "stall_16k")
+assert(test.classify_fail(56, 12000) == "stall_16k")
+assert(test.classify_fail(28, 0) == "timeout")
+assert(test.classify_fail(28, 65536) == "timeout")
+local slow_rows = rows(5, 5, 3200, 250)
+local w_slow, d_slow = test.rank(slow_rows)
+assert(w_slow == "overlap768" and d_slow == "candidate" and slow_rows[1].slow == true and slow_rows[2].slow == false)
+
+print("DPI autotune response, address, stall and scoring checks passed")

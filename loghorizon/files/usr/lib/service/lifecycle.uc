@@ -856,6 +856,7 @@ function stop_main() {
 
     if (command_success_from_args([ "nft", "list", "table", "inet", NFT_TABLE_NAME ]))
         command_success_from_args([ "nft", "delete", "table", "inet", NFT_TABLE_NAME ]);
+    module_success(NFT_UC, [ "cleanup-fw4-flow-offload-guard" ]);
 
     if (module_success(NFT_UC, [ "tproxy-marking-rule4-present", RT_TABLE_NAME, NFT_FAKEIP_MARK ]))
         command_success_from_args([ "ip", "-4", "rule", "del", "fwmark", NFT_FAKEIP_MARK + "/" + NFT_FAKEIP_MARK, "table", RT_TABLE_NAME, "priority", "105" ]);
@@ -872,6 +873,36 @@ function stop_main() {
         status = sing_box_status;
 
     return status;
+}
+
+function cleanup_ephemeral_dpi_tables() {
+    let listing = command_output_from_args([ "nft", "list", "tables" ]);
+    for (let line in split(as_string(listing), "\n")) {
+        let m = match(trim(line), /^table\s+inet\s+(lgh_(?:auto|pick|long)_[0-9a-f]+)$/);
+        if (m)
+            command_success_from_args([ "nft", "delete", "table", "inet", m[1] ]);
+    }
+}
+
+// 1-click rescue: return router to native direct WAN + standard dnsmasq
+// without deleting or modifying /etc/config/loghorizon.
+function restore_native_internet() {
+    log_message("Emergency rescue: restoring native WAN internet (preserving logIn config)", "warn");
+    let stop_status = stop_main();
+    cleanup_ephemeral_dpi_tables();
+    let dns_status = dnsmasq_restore_fail_safe();
+    mark_runtime_stopped_clean();
+
+    let ok = dns_status == 0;
+    write_json({
+        ok,
+        restored: true,
+        config_preserved: true,
+        dnsmasq_restored: dns_status == 0,
+        nft_cleaned: true,
+        stop_status
+    });
+    return ok ? 0 : 1;
 }
 
 function cleanup_failed_runtime() {
@@ -1887,6 +1918,8 @@ else if (mode == "selector-restore-pairs-fixture") {
 }
 else if (mode == "dnsmasq-restore" || mode == "restore-dnsmasq")
     status = dnsmasq_restore_fail_safe();
+else if (mode == "restore-native-internet")
+    status = restore_native_internet();
 else if (mode == "uninstall")
     status = uninstall();
 else {

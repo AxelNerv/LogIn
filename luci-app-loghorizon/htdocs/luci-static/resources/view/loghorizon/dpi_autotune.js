@@ -98,6 +98,8 @@ const sampleReasons = {
   frame: t("нет кадра HELLO", "missing HELLO frame"),
   dns: t("ошибка DNS", "DNS error"),
   http: t("ошибка HTTP", "HTTP error"),
+  stall_16k: t("залипание 16 КБ (ТСПУ)", "16 KB stall"),
+  slow: t("падение скорости", "speed drop"),
 };
 const formatSampleReason = (reason, running) => {
   if (!reason) return running ? t("идёт", "running") : "—";
@@ -179,14 +181,15 @@ function renderReport(s) {
   if (s.automatic && s.running) {
     const live = s.switched;
     if (live) {
-      view.push(
-        line("la-result", [
-          t("Для новых подключений", "For new connections"),
-          live.id,
-          "TCP " + live.port,
-          t("до ", "until ") + stamp(live.expires),
-        ].join(" · ")),
-      );
+      const parts = [
+        t("Для новых подключений", "For new connections"),
+        live.id,
+        "TCP " + live.port,
+        t("до ", "until ") + stamp(live.expires),
+      ];
+      if (live.restore_pending)
+        parts.push(t("ждёт паузу в звонке для возврата", "waiting for call idle to restore"));
+      view.push(line("la-result", parts.join(" · ")));
     } else {
       view.push(
         line("la-note", s.confirming
@@ -194,6 +197,13 @@ function renderReport(s) {
           : t("Для новых подключений действует сохранённый профиль.", "New connections use the saved profile.")),
       );
     }
+  }
+  if (Array.isArray(s.quarantine) && s.quarantine.length) {
+    const qList = s.quarantine.map((q) => {
+      const mins = Math.max(1, Math.ceil((q.remaining || 0) / 60));
+      return q.id + " (" + mins + t("м, ур.", "m, L") + (q.strikes || 1) + ")";
+    });
+    view.push(line("la-note", t("Карантин стратегий: ", "Strategy quarantine: ") + qList.join(", ")));
   }
   if (s.phase === "testing") {
     view.push(
@@ -221,12 +231,13 @@ function renderReport(s) {
         i === 0 ? t("Сохранён", "Saved") : t("Кандидат", "Candidate"),
       ];
       if (best) tags.push(t("Выбран", "Selected"));
+      if (r.slow) tags.push(t("Медленно", "Slow"));
       const details =
         r.median != null
           ? t("Медиана ", "Median ") + r.median + t(" мс", " ms")
           : t("Успешные ответы", "Successful replies");
       const errors = Object.entries(r.failures || {}).map(
-        ([key, count]) => key + " × " + count,
+        ([key, count]) => (sampleReasons[key] || key) + " × " + count,
       );
       return E("div", { class: "la-card" + (best ? " la-best" : "") }, [
         line("la-tag", tags.join(" · ")),

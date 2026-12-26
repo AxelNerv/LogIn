@@ -1810,6 +1810,16 @@ function validate_runtime_config(context) {
     validate_dns_settings(settings, sections, context);
     validate_list_update_settings(settings);
     validate_http_url_option(option(settings, "latency_test_url", DEFAULT_LATENCY_TEST_URL) || DEFAULT_LATENCY_TEST_URL, "settings.latency_test_url");
+    if (bool_option(settings, "p2p_bypass_enabled", false)) {
+        let p2p_raw = trim(option(settings, "p2p_bypass_ports", ""));
+        if (p2p_raw == "")
+            p2p_raw = rule_config.DEFAULT_P2P_BYPASS_PORTS;
+        let p2p_parsed = rule_config.parse_p2p_bypass_ports(p2p_raw);
+        if (length(p2p_parsed.invalid) > 0)
+            fail_validation("Invalid P2P bypass port '" + p2p_parsed.invalid[0] + "' in settings.p2p_bypass_ports. Use ports or ranges like 6881-6889, 51413, tcp:51413, udp:6881-6889. Aborted.");
+        if (length(p2p_parsed.tcp) == 0 && length(p2p_parsed.udp) == 0)
+            fail_validation("P2P port bypass is enabled, but settings.p2p_bypass_ports contains no valid ports. Aborted.");
+    }
 
     if (download_via_proxy_enabled(settings, "lists")) {
         validate_download_section_rows(

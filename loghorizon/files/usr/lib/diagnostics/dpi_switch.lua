@@ -4,6 +4,123 @@ local nixio, fs = require("nixio"), require("nixio.fs")
 local M = {}
 local cfg = "/etc/sing-box/config.json"
 local ttl = 2400
+local idle_grace_default = 90
+local restore_hard_cap_default = 3600
+
+M.QUARANTINE_STEPS = { 120, 900, 2700, 7200 }
+
+function M.quarantine_duration(strikes)
+    local n = tonumber(strikes) or 1
+    if n < 1 then n = 1 end
+    if n > #M.QUARANTINE_STEPS then n = #M.QUARANTINE_STEPS end
+    return M.QUARANTINE_STEPS[n]
+end
+
+function M.record_failure(quarantine, id, now)
+    if type(quarantine) ~= "table" or type(id) ~= "string" or id == "" then return nil end
+    now = tonumber(now) or 0
+    local prev = quarantine[id]
+    local strikes = 1
+    if prev and type(prev.until_time) == "number" and (now - prev.until_time) <= M.QUARANTINE_STEPS[#M.QUARANTINE_STEPS] then
+        strikes = (tonumber(prev.strikes) or 0) + 1
+    end
+    local duration = M.quarantine_duration(strikes)
+    local entry = { strikes = strikes, until_time = now + duration, duration = duration }
+    quarantine[id] = entry
+    return entry
+end
+
+function M.record_success(quarantine, id)
+    if type(quarantine) ~= "table" or type(id) ~= "string" then return end
+    quarantine[id] = nil
+end
+
+function M.is_quarantined(quarantine, id, now)
+    if type(quarantine) ~= "table" or type(id) ~= "string" then return false, 0 end
+    local entry = quarantine[id]
+    if not entry or type(entry.until_time) ~= "number" then return false, 0 end
+    now = tonumber(now) or 0
+    local rem = entry.until_time - now
+    if rem > 0 then return true, rem end
+    return false, 0
+end
+
+function M.quarantine_snapshot(quarantine, now_uptime, wall_time)
+    local items = {}
+    if type(quarantine) ~= "table" then return items end
+    now_uptime = tonumber(now_uptime) or 0
+    wall_time = tonumber(wall_time) or os.time()
+    local ids = {}
+    for id in pairs(quarantine) do ids[#ids + 1] = id end
+    table.sort(ids)
+    for _, id in ipairs(ids) do
+        local active, rem = M.is_quarantined(quarantine, id, now_uptime)
+        if active then
+            local entry = quarantine[id]
+            items[#items + 1] = {
+                id = id,
+                strikes = entry.strikes,
+                remaining = math.ceil(rem),
+                until_at = math.floor(wall_time + rem),
+            }
+        end
+    end
+    return items
+end
+
+-- Check Clash API /connections for active Discord flows so primary recovery
+-- waits until the channel is idle instead of disrupting live voice/stream calls.
+function M.has_active_discord_flows(data, port)
+    if type(data) ~= "table" or type(data.connections) ~= "table" then return false end
+    port = tonumber(port) or 0
+    for _, conn in ipairs(data.connections) do
+        local m = type(conn) == "table" and conn.metadata or nil
+        if type(m) == "table" then
+            local in_discord = false
+            for _, tag in ipairs(conn.chains or {}) do
+                if tag == "discord-out" or tag == "discord_voice-out" then
+                    in_discord = true
+                    break
+                end
+            end
+            if in_discord then
+                local host = type(m.host) == "string" and m.host:lower() or ""
+                local dport = tonumber(m.destinationPort) or 0
+                if host:match("%.discord%.media$") and not host:match("^latency") then
+                    return true
+                end
+                if m.network == "udp" and dport >= 50000 and dport <= 65535 then
+                    return true
+                end
+                if port > 0 and dport == port then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
+function M.can_restore_primary(active, now, idle_since, idle_grace, flows_active, hard_cap)
+    if not active then return true, false end
+    now = tonumber(now) or 0
+    idle_grace = tonumber(idle_grace) or idle_grace_default
+    hard_cap = tonumber(hard_cap) or restore_hard_cap_default
+    local expired_at = tonumber(active.restore_requested_at or active.until_time) or now
+    if flows_active then
+        if now >= expired_at + hard_cap then
+            return true, false
+        end
+        return false, true
+    end
+    if not idle_since then
+        return false, true
+    end
+    if (now - idle_since) >= idle_grace then
+        return true, false
+    end
+    return false, true
+end
 
 local default_mark = "0x01000002"
 
@@ -76,15 +193,18 @@ function M.rules(a, ips)
 end
 
 -- Two clean individual wins and a clean combined result. Never carry a win
--- across ports, nodes, baseline edits, or a gap longer than the lease.
-function M.choose(last, s, job, now)
+-- across ports, nodes, baseline edits, quarantined strategies, or a gap longer than the lease.
+function M.choose(last, s, job, now, quarantine)
     local row = s.history[#s.history]
     if not s.section_enabled or s.target=="youtube" or not row or
        row.decision~="candidate" or not row.winner or s.decision~="candidate" or
        s.winner~=row.winner or row.winner==row.rows[1].id then return nil,{} end
+    if quarantine and M.is_quarantined(quarantine, row.winner, now) then
+        return nil,{}
+    end
     local perfect=false
     for _,r in ipairs(row.rows) do
-        if r.id==row.winner and r.n==5 and r.ok==5 then perfect=true end
+        if r.id==row.winner and r.n==5 and r.ok==5 and not r.slow then perfect=true end
     end
     if not perfect then return nil,{} end
     local nextwin = {host=job.host, port=s.port, winner=row.winner, saved=row.rows[1].id,
@@ -240,6 +360,33 @@ end
 function M.controller(e)
     local active,last
     local guards={}
+    local quarantine={}
+    local idle_since=nil
+    local last_flow_check=0
+    local cached_flows_active=false
+
+    local function sync_quarantine_state(s)
+        local snap = M.quarantine_snapshot(quarantine, e.uptime(), os.time())
+        s.quarantine = #snap > 0 and snap or nil
+    end
+
+    local function check_flows_active(port)
+        local now = e.uptime()
+        if (now - last_flow_check) < 10 then
+            return cached_flows_active
+        end
+        last_flow_check = now
+        if type(e.connections) == "function" then
+            local ok, data = pcall(e.connections)
+            if ok and type(data) == "table" then
+                cached_flows_active = M.has_active_discord_flows(data, port)
+                return cached_flows_active
+            end
+        end
+        cached_flows_active = false
+        return false
+    end
+
     local function collect()
         for pid in pairs(guards) do
             if nixio.waitpid(pid,"nohang")~=false then guards[pid]=nil end
@@ -251,24 +398,86 @@ function M.controller(e)
             withdraw(e,active)
             active=nil
         end
+        idle_since=nil
         s.switched=nil
         collect()
+        sync_quarantine_state(s)
+    end
+    local function request_idle_restore(s, now)
+        if not active then return false end
+        if not active.restore_requested_at then
+            active.restore_requested_at = now
+        end
+        local flows_active = check_flows_active(active.port)
+        if flows_active then
+            idle_since = nil
+        elseif not idle_since then
+            idle_since = now
+        end
+        local can_restore, pending = M.can_restore_primary(
+            active, now, idle_since, idle_grace_default, flows_active, restore_hard_cap_default
+        )
+        if can_restore then
+            retire(s)
+            last = nil
+            return true
+        end
+        if s.switched and s.switched.restore_pending ~= pending then
+            s.switched.restore_pending = pending
+            return true
+        end
+        return false
     end
     local function tick(s)
         collect()
-        if active and (not guards[active.pid] or not fs.stat(active.ready) or
-           e.uptime()>=active.until_time) then
+        local now = e.uptime()
+        if active and (not guards[active.pid] or not fs.stat(active.ready)) then
+            -- Active worker died unexpectedly: quarantine that strategy and fall back immediately.
+            M.record_failure(quarantine, active.id, now)
             retire(s)
             last=nil
             return true
         end
+        if active and (active.restore_requested_at or now >= active.until_time) then
+            return request_idle_restore(s, now)
+        end
+        return false
     end
     local function compare(s,job)
         tick(s)
+        local now = e.uptime()
+        local latest = s.history[#s.history]
+        if latest and type(latest.rows) == "table" then
+            for _, r in ipairs(latest.rows) do
+                if r.n and r.n > 0 then
+                    local failed_ratio = (r.n - (r.ok or 0)) / r.n
+                    local has_stall = type(r.failures) == "table" and (r.failures.stall_16k or 0) > 0
+                    if failed_ratio >= 0.4 or has_stall or r.slow then
+                        M.record_failure(quarantine, r.id, now)
+                    elseif r.ok == r.n and not r.slow then
+                        M.record_success(quarantine, r.id)
+                    end
+                end
+            end
+        end
+        sync_quarantine_state(s)
+
         local ips
-        last,ips=M.choose(last,s,job,e.uptime())
+        last,ips=M.choose(last,s,job,now,quarantine)
         s.confirming=last~=nil and #ips==0
-        if #ips==0 then retire(s);return end
+        if #ips==0 then
+            if active then
+                local primary_healthy = latest and latest.rows and latest.rows[1]
+                    and latest.rows[1].n == 5 and latest.rows[1].ok == 5 and not latest.rows[1].slow
+                local active_broken = active.id and M.is_quarantined(quarantine, active.id, now)
+                if active_broken then
+                    retire(s)
+                elseif primary_healthy then
+                    request_idle_restore(s, now)
+                end
+            end
+            return
+        end
         for _,ip in ipairs(ips) do e.check(e.public(ip),"switch_guard") end
         local id=s.winner
         local saved=e.catalog(s.port)[s.rows[1].id]
@@ -276,6 +485,8 @@ function M.controller(e)
         if active then
             local t="inet "..active.tab.." tested"
             apply(e,active,"flush set "..t.."\nadd element "..t.." { "..table.concat(ips,", ").." }\n",false)
+            active.restore_requested_at=nil
+            idle_since=nil
         else
             local a=M.preflight(e,s.port,saved)
             local rules=M.rules(a,ips)
@@ -299,8 +510,9 @@ function M.controller(e)
             end
             e.check(guards[a.pid] and fs.stat(a.ready),"switch_guard")
         end
-        active.until_time=e.uptime()+ttl
-        s.switched={id=id,port=s.port,expires=os.time()+ttl,addresses=#ips}
+        active.until_time=now+ttl
+        s.switched={id=id,port=s.port,expires=os.time()+ttl,addresses=#ips,restore_pending=false}
+        sync_quarantine_state(s)
     end
     return {compare=compare,retire=retire,tick=tick}
 end

@@ -1106,7 +1106,73 @@ var DOMAIN_LIST_OPTIONS = {
   hetzner: "Hetzner ASN",
   ovh: "OVH ASN",
   digitalocean: "Digital Ocean ASN",
-  cloudfront: "CloudFront ASN"
+  cloudfront: "CloudFront ASN",
+  ai_all: "AI: All",
+  openai: "AI: OpenAI / ChatGPT",
+  anthropic: "AI: Anthropic / Claude",
+  cursor: "AI: Cursor",
+  copilot: "AI: GitHub Copilot",
+  perplexity: "AI: Perplexity",
+  deepseek: "AI: DeepSeek",
+  xai: "AI: xAI / Grok",
+  midjourney: "AI: Midjourney",
+  openrouter: "AI: OpenRouter",
+  huggingface: "Dev: Hugging Face",
+  jetbrains: "Dev: JetBrains",
+  docker: "Dev: Docker",
+  gitlab_notion: "Dev: GitLab & Notion",
+  figma_adobe: "Dev: Figma & Adobe",
+  crypto: "Crypto & Web3",
+  captcha_auth: "Captcha & Auth",
+  paypal_fintech: "PayPal & Fintech",
+  aws: "Cloud: AWS (Subnets)",
+  gcp: "Cloud: Google Cloud (Subnets)",
+  akamai: "CDN: Akamai (Subnets)",
+  fastly: "CDN: Fastly",
+  vps_clouds: "Cloud: VPS & Hostings (Subnets)",
+  google_services: "Big Tech: Google Services",
+  apple: "Big Tech: Apple",
+  microsoft: "Big Tech: Microsoft",
+  cloud_storage: "Cloud Storage",
+  twitch: "Media: Twitch",
+  netflix: "Media: Netflix",
+  spotify: "Media: Spotify",
+  soundcloud_music: "Media: SoundCloud & Music",
+  streaming_west: "Media: Western Streaming",
+  rutracker_lampa: "Media: RuTracker & Lampa",
+  reddit: "Social: Reddit",
+  pinterest: "Social: Pinterest",
+  linkedin: "Social: LinkedIn",
+  patreon_creators: "Social: Patreon & Creators",
+  whatsapp: "Comms: WhatsApp",
+  discord_voice: "Comms: Discord Voice",
+  zoom_teams: "Comms: Zoom & Teams",
+  google_meet: "Comms: Google Meet",
+  games_all: "Games: All",
+  steam: "Games: Steam",
+  steam_cdn: "Games: Steam CDN",
+  epicgames: "Games: Epic Games",
+  riot: "Games: Riot Games",
+  blizzard: "Games: Blizzard",
+  origin: "Games: EA / Origin",
+  ubisoft: "Games: Ubisoft",
+  rockstar: "Games: Rockstar",
+  minecraft: "Games: Minecraft",
+  hoyoverse: "Games: HoYoverse",
+  faceit: "Games: FACEIT",
+  cs2_dota2: "Games: CS2 & Dota 2",
+  playstation: "Consoles: PlayStation",
+  xbox: "Consoles: Xbox",
+  nintendo: "Consoles: Nintendo",
+  ru_banks_gov: "RU: Banks & Gov",
+  ru_domains: "RU: Domains (.ru / .\u0440\u0444)",
+  ru_whitelist: "RU: Whitelist (Direct)",
+  antifilter: "RU: Antifilter",
+  belarus_inside: "CIS: Belarus inside",
+  kz_inside: "CIS: Kazakhstan inside",
+  speedtest: "Utility: Speedtest",
+  torrent: "Utility: Torrent Trackers",
+  win_spy: "Privacy: Windows Telemetry"
 };
 var PROTECTED_PUBLIC_DNS_OPTIONS = {
   "https://dns.google/dns-query?address=8.8.8.8": "Google DoH (8.8.8.8)",
@@ -9785,67 +9851,80 @@ async function runNftCheck() {
     throw new Error("Nftables checks failed");
   }
   const data = nftablesChecks.data;
-  const allGood = Boolean(data.table_exist) && Boolean(data.rules_mangle_exist) && Boolean(data.rules_mangle_counters) && Boolean(data.rules_mangle_output_exist) && Boolean(data.rules_mangle_output_counters) && Boolean(data.rules_proxy_exist) && Boolean(data.rules_proxy_counters) && !data.rules_other_mark_exist && !data.flow_offloading_enabled && !data.flow_offloading_hw_enabled;
+  const offloadGuarded = Boolean(data.flow_offloading_guarded);
+  const swOffloadWarning = Boolean(data.flow_offloading_enabled) && !offloadGuarded;
+  const hwOffloadWarning = Boolean(data.flow_offloading_hw_enabled) && !offloadGuarded;
+  const allGood = Boolean(data.table_exist) && Boolean(data.rules_mangle_exist) && Boolean(data.rules_mangle_counters) && Boolean(data.rules_mangle_output_exist) && Boolean(data.rules_mangle_output_counters) && Boolean(data.rules_proxy_exist) && Boolean(data.rules_proxy_counters) && !data.rules_other_mark_exist && !swOffloadWarning && !hwOffloadWarning;
   const atLeastOneGood = Boolean(data.table_exist) || Boolean(data.rules_mangle_exist) || Boolean(data.rules_mangle_counters) || Boolean(data.rules_mangle_output_exist) || Boolean(data.rules_mangle_output_counters) || Boolean(data.rules_proxy_exist) || Boolean(data.rules_proxy_counters) || !data.rules_other_mark_exist;
   const { state, description } = getMeta({ atLeastOneGood, allGood });
+  const items = [
+    {
+      state: data.table_exist ? "success" : "error",
+      key: _("Table exist"),
+      value: ""
+    },
+    {
+      state: data.rules_mangle_exist ? "success" : "error",
+      key: _("Rules mangle exist"),
+      value: ""
+    },
+    {
+      state: data.rules_mangle_counters ? "success" : "warning",
+      key: _("Rules mangle counters"),
+      value: ""
+    },
+    {
+      state: data.rules_mangle_output_exist ? "success" : "error",
+      key: _("Rules mangle output exist"),
+      value: ""
+    },
+    {
+      state: data.rules_mangle_output_counters ? "success" : "error",
+      key: _("Rules mangle output counters"),
+      value: ""
+    },
+    {
+      state: data.rules_proxy_exist ? "success" : "error",
+      key: _("Rules proxy exist"),
+      value: ""
+    },
+    {
+      state: data.rules_proxy_counters ? "success" : "error",
+      key: _("Rules proxy counters"),
+      value: ""
+    },
+    {
+      state: !data.rules_other_mark_exist ? "success" : "warning",
+      key: !data.rules_other_mark_exist ? _("No other marking rules found") : _("Additional marking rules found"),
+      value: ""
+    },
+    {
+      state: swOffloadWarning ? "warning" : "success",
+      key: data.flow_offloading_enabled ? offloadGuarded ? _("Software flow offloading is enabled (protected)") : _("Software flow offloading is enabled") : _("Software flow offloading is disabled"),
+      value: data.flow_offloading_enabled ? offloadGuarded ? _("Direct WAN uses flowtable; logIn flows skip offloading") : _("Established flows may bypass packet inspection") : ""
+    },
+    {
+      state: hwOffloadWarning ? "warning" : "success",
+      key: data.flow_offloading_hw_enabled ? offloadGuarded ? _("Hardware flow offloading is enabled (protected)") : _("Hardware flow offloading is enabled") : _("Hardware flow offloading is disabled"),
+      value: data.flow_offloading_hw_enabled ? offloadGuarded ? _(
+        "Direct WAN uses HW offload; TProxy & NFQUEUE run outside forward"
+      ) : _("DPI traffic may bypass NFQUEUE entirely") : ""
+    }
+  ];
+  if (data.p2p_bypass_enabled) {
+    items.push({
+      state: "success",
+      key: _("P2P / BitTorrent port bypass is enabled"),
+      value: _("Direct WAN P2P traffic bypasses TProxy")
+    });
+  }
   updateCheckStore({
     order,
     code,
     title,
     description,
     state,
-    items: [
-      {
-        state: data.table_exist ? "success" : "error",
-        key: _("Table exist"),
-        value: ""
-      },
-      {
-        state: data.rules_mangle_exist ? "success" : "error",
-        key: _("Rules mangle exist"),
-        value: ""
-      },
-      {
-        state: data.rules_mangle_counters ? "success" : "warning",
-        key: _("Rules mangle counters"),
-        value: ""
-      },
-      {
-        state: data.rules_mangle_output_exist ? "success" : "error",
-        key: _("Rules mangle output exist"),
-        value: ""
-      },
-      {
-        state: data.rules_mangle_output_counters ? "success" : "error",
-        key: _("Rules mangle output counters"),
-        value: ""
-      },
-      {
-        state: data.rules_proxy_exist ? "success" : "error",
-        key: _("Rules proxy exist"),
-        value: ""
-      },
-      {
-        state: data.rules_proxy_counters ? "success" : "error",
-        key: _("Rules proxy counters"),
-        value: ""
-      },
-      {
-        state: !data.rules_other_mark_exist ? "success" : "warning",
-        key: !data.rules_other_mark_exist ? _("No other marking rules found") : _("Additional marking rules found"),
-        value: ""
-      },
-      {
-        state: data.flow_offloading_enabled ? "warning" : "success",
-        key: data.flow_offloading_enabled ? _("Software flow offloading is enabled") : _("Software flow offloading is disabled"),
-        value: data.flow_offloading_enabled ? _("Established flows may bypass packet inspection") : ""
-      },
-      {
-        state: data.flow_offloading_hw_enabled ? "warning" : "success",
-        key: data.flow_offloading_hw_enabled ? _("Hardware flow offloading is enabled") : _("Hardware flow offloading is disabled"),
-        value: data.flow_offloading_hw_enabled ? _("DPI traffic may bypass NFQUEUE entirely") : ""
-      }
-    ]
+    items
   });
   if (!atLeastOneGood) {
     throw new Error("Nftables checks failed");

@@ -12,6 +12,9 @@ let runtime_constants = require("singbox.constants");
 const CONFIG_NAME = getenv("LOGHORIZON_CONFIG_NAME") || "loghorizon";
 const DNS_SOURCE_SET = "loghorizon_dns_sources";
 const DNS_SOURCE6_SET = "loghorizon_dns_sources6";
+const FW4_FLOW_OFFLOAD_COMMENT = "logIn: skip flow offload";
+const FW4_FLOW_OFFLOAD_INCLUDE_NAME = "10-loghorizon-offload.nft";
+const P2P_BYPASS_COMMENT = "logIn: p2p bypass";
 
 let common_read_json_file = common.read_json_file;
 let list_option = common.list_option;
@@ -792,7 +795,196 @@ function nft_add_section_priority_rules_from_sections(sections, table, interface
     return true;
 }
 
-function nft_create_runtime_base(table, localv4_set, common_set, port_set, ip_port_set, interface_set, source_interfaces, fakeip_mark, outbound_mark, fakeip_range, tproxy_port, exclude_ntp, localv6_set, common6_set, ip_port6_set, fakeip6_range, tproxy6_address) {
+function p2p_ports_nft_expr(ports) {
+    if (length(ports) == 1)
+        return ports[0];
+    return "{ " + join(", ", ports) + " }";
+}
+
+function nft_add_p2p_bypass_rules(table, interface_set, fakeip_range, fakeip6_range, p2p_bypass_enabled, p2p_bypass_ports) {
+    if (!arg_bool(p2p_bypass_enabled))
+        return true;
+
+    let raw = trim(as_string(p2p_bypass_ports));
+    if (raw == "")
+        raw = rule_config.DEFAULT_P2P_BYPASS_PORTS;
+    let parsed = rule_config.parse_p2p_bypass_ports(raw);
+    if (length(parsed.tcp) == 0 && length(parsed.udp) == 0)
+        return true;
+
+    for (let entry in [
+        [ "tcp", parsed.tcp ],
+        [ "udp", parsed.udp ]
+    ]) {
+        let proto = entry[0];
+        let ports = entry[1];
+        if (length(ports) == 0)
+            continue;
+        let expr = p2p_ports_nft_expr(ports);
+        if (!nft_add_rule(table, "mangle", [ "iifname", "@" + as_string(interface_set), "ip", "daddr", "!=", fakeip_range, proto, "dport", expr, "counter", "return", "comment", P2P_BYPASS_COMMENT ]) ||
+            !nft_add_rule(table, "mangle", [ "iifname", "@" + as_string(interface_set), "ip6", "daddr", "!=", fakeip6_range, proto, "dport", expr, "counter", "return", "comment", P2P_BYPASS_COMMENT ]))
+            return false;
+    }
+
+    return true;
+}
+
+function fw4_include_root() {
+    let root = getenv("LOGHORIZON_FW4_INCLUDE_ROOT");
+    return root != null && root != "" ? root : "/usr/share/nftables.d";
+}
+
+function fw4_flow_offload_include_path() {
+    return fw4_include_root() + "/ruleset-post/" + FW4_FLOW_OFFLOAD_INCLUDE_NAME;
+}
+
+function write_file_if_changed(path, content) {
+    content = as_string(content);
+    let existing = fs.readfile(path);
+    if (existing != null && existing == content)
+        return true;
+
+    let slash = rindex(path, "/");
+    if (slash > 0) {
+        let parent = substr(path, 0, slash);
+        if (!fs.stat(parent) && !run_args([ "mkdir", "-p", parent ]))
+            return false;
+    }
+
+    let tmp = path + ".tmp." + sprintf("%d", time());
+    if (!write_text_file(tmp, content)) {
+        unlink_file(tmp);
+        return false;
+    }
+    if (!fs.rename(tmp, path)) {
+        unlink_file(tmp);
+        return false;
+    }
+    return true;
+}
+
+function fw4_flow_offload_guard_rules(fakeip_mark, outbound_mark, fakeip_range, fakeip6_range) {
+    fakeip_mark = default_arg(fakeip_mark, "0x04000000");
+    outbound_mark = default_arg(outbound_mark, "0x08000000");
+    fakeip_range = default_arg(fakeip_range, "198.18.0.0/15");
+    fakeip6_range = default_arg(fakeip6_range, "fc00::/18");
+    let tail = "ct state established,related accept comment \"" + FW4_FLOW_OFFLOAD_COMMENT + "\"";
+
+    return [
+        "meta mark & " + fakeip_mark + " != 0 " + tail,
+        "meta mark & " + outbound_mark + " != 0 " + tail,
+        "ip daddr " + fakeip_range + " " + tail,
+        "ip saddr " + fakeip_range + " " + tail,
+        "ip6 daddr " + fakeip6_range + " " + tail,
+        "ip6 saddr " + fakeip6_range + " " + tail,
+        "meta l4proto { tcp, udp } th dport 53 " + tail,
+        "meta l4proto { tcp, udp } th sport 53 " + tail
+    ];
+}
+
+function compile_fw4_flow_offload_include(fakeip_mark, outbound_mark, fakeip_range, fakeip6_range) {
+    let rules = fw4_flow_offload_guard_rules(fakeip_mark, outbound_mark, fakeip_range, fakeip6_range);
+    let lines = [ "# Managed by logIn - do not edit manually" ];
+    // Reverse order because sequential `insert rule` prepends at index 0.
+    for (let i = length(rules) - 1; i >= 0; i--)
+        push(lines, "insert rule inet fw4 forward " + rules[i]);
+    return join("\n", lines) + "\n";
+}
+
+function fw4_forward_has_offload(listing) {
+    return index(as_string(listing), "flow add @") >= 0;
+}
+
+function fw4_forward_guard_handles(listing) {
+    let handles = [];
+    let marker = "comment \"" + FW4_FLOW_OFFLOAD_COMMENT + "\"";
+    for (let line in split(as_string(listing), "\n")) {
+        if (index(line, marker) < 0)
+            continue;
+        let m = match(line, /# handle ([0-9]+)/);
+        if (m)
+            push(handles, m[1]);
+    }
+    return handles;
+}
+
+function fw4_forward_guard_active(listing, expected_count) {
+    listing = as_string(listing);
+    if (!fw4_forward_has_offload(listing))
+        return false;
+
+    let marker = "comment \"" + FW4_FLOW_OFFLOAD_COMMENT + "\"";
+    let before = 0;
+    let seen_offload = false;
+    for (let line in split(listing, "\n")) {
+        if (index(line, "flow add @") >= 0) {
+            seen_offload = true;
+            continue;
+        }
+        if (index(line, marker) >= 0) {
+            if (seen_offload)
+                return false;
+            before++;
+        }
+    }
+
+    return before >= int(expected_count || 1);
+}
+
+function nft_apply_batch_script(script) {
+    let tmp = trim(command_output_from_args([ "mktemp" ]));
+    if (tmp == "")
+        return false;
+    let ok = write_text_file(tmp, script) && run_args([ "nft", "-f", tmp ]);
+    unlink_file(tmp);
+    return ok;
+}
+
+function remove_fw4_flow_offload_guard_rules(listing) {
+    let handles = fw4_forward_guard_handles(listing);
+    if (length(handles) == 0)
+        return true;
+
+    let lines = [];
+    for (let handle in handles)
+        push(lines, "delete rule inet fw4 forward handle " + handle);
+    return nft_apply_batch_script(join("\n", lines) + "\n");
+}
+
+function sync_fw4_flow_offload_guard(enabled, fakeip_mark, outbound_mark, fakeip_range, fakeip6_range) {
+    let include_path = fw4_flow_offload_include_path();
+    let listing = command_output_from_args([ "nft", "-a", "list", "chain", "inet", "fw4", "forward" ]);
+
+    if (!arg_bool(enabled) || listing == "" || !fw4_forward_has_offload(listing)) {
+        if (fs.stat(include_path))
+            unlink_file(include_path);
+        if (listing != "")
+            remove_fw4_flow_offload_guard_rules(listing);
+        return true;
+    }
+
+    let root_stat = fs.stat(fw4_include_root());
+    if (root_stat && root_stat.type == "directory")
+        write_file_if_changed(include_path, compile_fw4_flow_offload_include(fakeip_mark, outbound_mark, fakeip_range, fakeip6_range));
+
+    let rules = fw4_flow_offload_guard_rules(fakeip_mark, outbound_mark, fakeip_range, fakeip6_range);
+    if (fw4_forward_guard_active(listing, length(rules)))
+        return true;
+
+    let batch_lines = [];
+    for (let handle in fw4_forward_guard_handles(listing))
+        push(batch_lines, "delete rule inet fw4 forward handle " + handle);
+    for (let i = length(rules) - 1; i >= 0; i--)
+        push(batch_lines, "insert rule inet fw4 forward " + rules[i]);
+
+    if (!nft_apply_batch_script(join("\n", batch_lines) + "\n")) {
+        run_args([ "logger", "-t", "loghorizon", "[warn] Failed to install fw4 flow offloading guard rules" ]);
+        return false;
+    }
+    return true;
+}
+
+function nft_create_runtime_base(table, localv4_set, common_set, port_set, ip_port_set, interface_set, source_interfaces, fakeip_mark, outbound_mark, fakeip_range, tproxy_port, exclude_ntp, localv6_set, common6_set, ip_port6_set, fakeip6_range, tproxy6_address, p2p_bypass_enabled, p2p_bypass_ports) {
     localv6_set = default_arg(localv6_set, "localv6");
     common6_set = default_arg(common6_set, "loghorizon_subnets6");
     ip_port6_set = default_arg(ip_port6_set, "loghorizon_ip6_ports");
@@ -832,6 +1024,7 @@ function nft_create_runtime_base(table, localv4_set, common_set, port_set, ip_po
         !nft_add_rule(table, "mangle", [ "ct", "status", "dnat", "return" ]) ||
         !nft_add_rule(table, "mangle", [ "iifname", "@" + as_string(interface_set), "ip", "daddr", "@" + as_string(localv4_set), "return" ]) ||
         !nft_add_rule(table, "mangle", [ "iifname", "@" + as_string(interface_set), "ip6", "daddr", "@" + as_string(localv6_set), "ip6", "daddr", "!=", fakeip6_range, "return" ]) ||
+        !nft_add_p2p_bypass_rules(table, interface_set, fakeip_range, fakeip6_range, p2p_bypass_enabled, p2p_bypass_ports) ||
         !nft_add_rule(table, "mangle", [ "jump", "priority_rules" ]) ||
         !nft_add_rule(table, "mangle", [ "iifname", "@" + as_string(interface_set), "ip", "daddr", "@" + as_string(common_set), "meta", "l4proto", "tcp", "meta", "mark", "set", fakeip_mark, "counter" ]) ||
         !nft_add_rule(table, "mangle", [ "iifname", "@" + as_string(interface_set), "ip", "daddr", "@" + as_string(common_set), "meta", "l4proto", "udp", "meta", "mark", "set", fakeip_mark, "counter" ]) ||
@@ -885,7 +1078,9 @@ function nft_create_runtime_base_from_uci(table, localv4_set, common_set, port_s
         common6_set,
         ip_port6_set,
         fakeip6_range,
-        tproxy6_address
+        tproxy6_address,
+        option(settings, "p2p_bypass_enabled", "0"),
+        option(settings, "p2p_bypass_ports", rule_config.DEFAULT_P2P_BYPASS_PORTS)
     );
 }
 
@@ -1444,6 +1639,12 @@ function nft_runtime_signature_from_settings_and_sections(settings, sections) {
 
     body = signature_add_value(body, "settings.source_network_interfaces", option(settings, "source_network_interfaces", "br-lan"));
     body = signature_add_value(body, "settings.exclude_ntp", bool_option(settings, "exclude_ntp", false) ? "1" : "0");
+    if (bool_option(settings, "p2p_bypass_enabled", false)) {
+        body = signature_add_value(body, "settings.p2p_bypass_enabled", "1");
+        body = signature_add_value(body, "settings.p2p_bypass_ports", rule_config.p2p_bypass_ports_signature(option(settings, "p2p_bypass_ports", "")));
+    }
+    if (option(settings, "preserve_flow_offloading", "") != "" && !bool_option(settings, "preserve_flow_offloading", true))
+        body = signature_add_value(body, "settings.preserve_flow_offloading", "0");
 
     for (let section in sections)
         body = nft_rule_signature_body(body, object_or_empty(section));
@@ -1502,12 +1703,25 @@ function nft_create_provider_output_rules_from_uci(table, action, provider_bin, 
 function nft_create_full_runtime_from_uci(rt_table, table, localv4_set, common_set, port_set, ip_port_set, interface_set, fakeip_mark, outbound_mark, fakeip_range, tproxy_port, zapret_bin, zapret_route_mark_base, zapret_queue_base, zapret_desync_mark, zapret_desync_mark_postnat, zapret2_bin, zapret2_route_mark_base, zapret2_queue_base, zapret2_desync_mark, zapret2_desync_mark_postnat, localv6_set, common6_set, ip_port6_set, fakeip6_range, tproxy6_address) {
     log_debug("Building nftables runtime model");
 
-    return ensure_tproxy_route_rule(rt_table, fakeip_mark) &&
+    let ok = ensure_tproxy_route_rule(rt_table, fakeip_mark) &&
         nft_create_runtime_base_from_uci(table, localv4_set, common_set, port_set, ip_port_set, interface_set, fakeip_mark, outbound_mark, fakeip_range, tproxy_port, localv6_set, common6_set, ip_port6_set, fakeip6_range, tproxy6_address) &&
         nft_add_section_priority_rules_from_sections(uci_sections("section"), table, interface_set, localv4_set, localv6_set, fakeip_mark, fakeip_range, fakeip6_range) &&
         nft_create_provider_output_rules_from_uci(table, "zapret", zapret_bin, zapret_route_mark_base, zapret_queue_base, zapret_desync_mark, zapret_desync_mark_postnat) &&
         nft_create_provider_output_rules_from_uci(table, "zapret2", zapret2_bin, zapret2_route_mark_base, zapret2_queue_base, zapret2_desync_mark, zapret2_desync_mark_postnat) &&
         nft_create_runtime_output_rules(table, localv4_set, common_set, port_set, ip_port_set, fakeip_mark, fakeip_range, localv6_set, common6_set, ip_port6_set, fakeip6_range);
+
+    if (ok) {
+        let settings = uci_settings();
+        sync_fw4_flow_offload_guard(
+            option(settings, "preserve_flow_offloading", "1"),
+            fakeip_mark,
+            outbound_mark,
+            fakeip_range,
+            fakeip6_range
+        );
+    }
+
+    return ok;
 }
 
 function nft_table_present(table) {
@@ -1883,7 +2097,7 @@ else if (mode == "rule-ports-csv")
 else if (mode == "csv-to-lines-file")
     csv_to_lines_file(ARGV[1], ARGV[2]);
 else if (mode == "nft-create-runtime-base")
-    exit(nft_create_runtime_base(ARGV[1], ARGV[2], ARGV[3], ARGV[4], ARGV[5], ARGV[6], ARGV[7], ARGV[8], ARGV[9], ARGV[10], ARGV[11], ARGV[12], ARGV[13], ARGV[14], ARGV[15], ARGV[16], ARGV[17]) ? 0 : 1);
+    exit(nft_create_runtime_base(ARGV[1], ARGV[2], ARGV[3], ARGV[4], ARGV[5], ARGV[6], ARGV[7], ARGV[8], ARGV[9], ARGV[10], ARGV[11], ARGV[12], ARGV[13], ARGV[14], ARGV[15], ARGV[16], ARGV[17], ARGV[18], ARGV[19]) ? 0 : 1);
 else if (mode == "nft-create-runtime-base-from-uci")
     exit(nft_create_runtime_base_from_uci(ARGV[1], ARGV[2], ARGV[3], ARGV[4], ARGV[5], ARGV[6], ARGV[7], ARGV[8], ARGV[9], ARGV[10], ARGV[11], ARGV[12], ARGV[13], ARGV[14], ARGV[15]) ? 0 : 1);
 else if (mode == "nft-create-runtime-output-rules")
@@ -1942,6 +2156,16 @@ else if (mode == "tproxy-route-rule-present")
     exit(tproxy_route_rule_present(ARGV[1], ARGV[2]) ? 0 : 1);
 else if (mode == "ensure-bridge-netfilter-disabled")
     exit(ensure_bridge_netfilter_disabled() ? 0 : 1);
+else if (mode == "sync-fw4-flow-offload-guard")
+    exit(sync_fw4_flow_offload_guard(ARGV[1], ARGV[2], ARGV[3], ARGV[4], ARGV[5]) ? 0 : 1);
+else if (mode == "cleanup-fw4-flow-offload-guard")
+    exit(sync_fw4_flow_offload_guard("0", ARGV[1], ARGV[2], ARGV[3], ARGV[4]) ? 0 : 1);
+else if (mode == "fw4-flow-offload-guard-active") {
+    let listing = command_output_from_args([ "nft", "-a", "list", "chain", "inet", "fw4", "forward" ]);
+    exit(fw4_forward_guard_active(listing, length(fw4_flow_offload_guard_rules())) ? 0 : 1);
+}
+else if (mode == "parse-p2p-bypass-ports")
+    print(sprintf("%J", rule_config.parse_p2p_bypass_ports(ARGV[1] || "")), "\n");
 else {
     warn("Usage: nft/apply.uc <operation> ...\n");
     exit(1);

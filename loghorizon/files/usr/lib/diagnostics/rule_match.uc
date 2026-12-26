@@ -56,10 +56,10 @@ function port_matches(rule, port) {
 }
 
 const COMMON_KEYS = [
-    "type", "invert", "action", "inbound", "source_ip_cidr", "ip_version",
+    "type", "invert", "action", "inbound", "source_ip_cidr", "ip_version", "clash_mode",
     "domain", "domain_suffix", "domain_keyword", "domain_regex", "ip_cidr", "rule_set"
 ];
-const ROUTE_KEYS = [ "outbound", "network", "protocol", "port", "port_range", "method", "no_drop" ];
+const ROUTE_KEYS = [ "outbound", "network", "protocol", "port", "port_range", "method", "no_drop", "ip_is_private" ];
 const DNS_KEYS = [ "server", "query_type", "disable_cache", "rewrite_ttl", "client_subnet" ];
 
 function unknown(key, dns) {
@@ -79,6 +79,8 @@ function evaluate_default(rule, request, dns, inspect) {
         : (v6 ? constants.TPROXY_INBOUND6_TAG : constants.TPROXY_INBOUND_TAG);
     let no = { matched: false };
     let pending = null;
+    let active_mode = lc("" + (ctx.clash_mode || "rule"));
+    if (rule.clash_mode != null && lc("" + rule.clash_mode) != active_mode) return no;
     if (rule.inbound != null && !contains(rule.inbound, inbound)) return no;
     if (rule.ip_version != null && !contains(rule.ip_version, ctx.ip_version)) return no;
     if (dns) {

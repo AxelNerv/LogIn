@@ -810,6 +810,73 @@ function createSettingsContent(section, capabilities) {
   );
   o.default = "0";
   o.rmempty = false;
+
+  o = section.option(
+    form.Flag,
+    "preserve_flow_offloading",
+    _("Preserve Flow Offloading (fw4)"),
+    _(
+      "Keep OpenWrt Software and Hardware Flow Offloading enabled for direct WAN traffic by excluding logIn TProxy, FakeIP and DNS flows from fw4 flowtable",
+    ),
+  );
+  o.default = "1";
+  o.rmempty = false;
+
+  o = section.option(
+    form.Flag,
+    "p2p_bypass_enabled",
+    _("Bypass P2P / BitTorrent ports"),
+    _(
+      "Send direct WAN traffic on P2P ports straight past TProxy (even for fully routed devices) so torrents keep full speed via Flow Offloading without loading the tunnel",
+    ),
+  );
+  o.default = "0";
+  o.rmempty = false;
+
+  o = section.option(
+    form.Value,
+    "p2p_bypass_ports",
+    _("P2P bypass ports"),
+    _(
+      "Comma or space-separated ports and ranges (e.g. 6881-6889, 51413, tcp:51413, udp:6881-6889)",
+    ),
+  );
+  o.depends("p2p_bypass_enabled", "1");
+  o.placeholder = "6881-6889,51413";
+  o.default = "6881-6889,51413";
+  o.rmempty = false;
+  o.cfgvalue = function (section_id) {
+    return uci.get(UCI_PACKAGE, section_id, "p2p_bypass_ports") || "6881-6889,51413";
+  };
+  o.write = function (section_id, value) {
+    const normalized = `${value || ""}`.trim();
+    uci.set(
+      UCI_PACKAGE,
+      section_id,
+      "p2p_bypass_ports",
+      normalized || "6881-6889,51413",
+    );
+  };
+  o.validate = function (_section_id, value) {
+    const raw = `${value || ""}`.trim();
+    if (!raw) {
+      return true;
+    }
+    const tokens = raw.split(/[,;\s]+/).filter(Boolean);
+    for (const token of tokens) {
+      const spec = token.replace(/^(?:tcp|udp):/i, "");
+      const m = spec.match(/^(\d+)(?:-(\d+))?$/);
+      if (!m) {
+        return _("Use ports or ranges like 6881-6889, 51413, tcp:51413, udp:6881-6889");
+      }
+      const start = parseInt(m[1], 10);
+      const end = m[2] != null ? parseInt(m[2], 10) : start;
+      if (start < 1 || start > 65535 || end < 1 || end > 65535 || start > end) {
+        return _("Port numbers must be between 1 and 65535");
+      }
+    }
+    return true;
+  };
 }
 
 const EntryPoint = {

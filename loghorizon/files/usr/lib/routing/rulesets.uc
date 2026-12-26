@@ -690,6 +690,34 @@ function discard_batch(batch) {
         fs.unlink(path);
 }
 
+function files_identical(first, second) {
+    let a = fs.stat(first);
+    let b = fs.stat(second);
+    if (!a || !b || a.size !== b.size)
+        return false;
+    let fa = fs.open(first, "r");
+    let fb = fs.open(second, "r");
+    if (!fa || !fb) {
+        if (fa) fa.close();
+        if (fb) fb.close();
+        return false;
+    }
+    let same = true;
+    while (true) {
+        let ca = fa.read(16384);
+        let cb = fb.read(16384);
+        if (ca !== cb) {
+            same = false;
+            break;
+        }
+        if (ca == null || length(ca) == 0)
+            break;
+    }
+    fa.close();
+    fb.close();
+    return same;
+}
+
 // Prepare rollback links before replacing any file. A rejected nft transaction
 // leaves the kernel untouched, and all published files must revert together.
 function publish_batch(batch, apply) {
@@ -697,6 +725,10 @@ function publish_batch(batch, apply) {
     for (let file in batch.files) {
         if (!fs.stat(file.target))
             continue;
+        if (files_identical(file.candidate, file.target)) {
+            file.unchanged = true;
+            continue;
+        }
         let backup = file.candidate + ".previous";
         if (system([ "ln", file.target, backup ]) != 0) {
             ok = false;
@@ -707,6 +739,10 @@ function publish_batch(batch, apply) {
     for (let file in batch.files) {
         if (!ok)
             break;
+        if (file.unchanged) {
+            fs.unlink(file.candidate);
+            continue;
+        }
         ok = file.published = !!fs.rename(file.candidate, file.target);
     }
     if (ok && apply) {

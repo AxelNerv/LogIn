@@ -58,7 +58,50 @@ function overview(serverNames) {
     service,
     count,
     lastUpdate,
-    probe;
+    probe,
+    clashMode = "rule";
+  const modeLabels = {
+    rule: t("Обычный (правила)", "Normal (rules)"),
+    global: t("Всё через VPN", "All via VPN"),
+    direct: t("Напрямую (без VPN)", "Direct (bypass VPN)"),
+  };
+  const modeStatus = note("");
+  const modeButtons = ["rule", "global", "direct"].map((modeKey) => {
+    const btn = button(modeLabels[modeKey], async () => {
+      modeButtons.forEach((b) => (b.disabled = true));
+      modeStatus.textContent = t("Переключаем профиль…", "Switching profile…");
+      try {
+        const res = await fs.exec("/usr/bin/loghorizon", ["clash_mode", modeKey]);
+        const data = JSON.parse((res.stdout || "").trim().split("\n").pop() || "{}");
+        if (res.code || !data.ok) throw new Error("failed");
+        clashMode = data.mode || modeKey;
+        updateModeButtons();
+        modeStatus.textContent =
+          t("Активный профиль (0 мс): ", "Active profile (0 ms): ") +
+          (modeLabels[clashMode] || clashMode);
+      } catch {
+        modeStatus.textContent = t(
+          "Не удалось переключить режим (проверь Clash API / sing-box).",
+          "Could not switch mode (check Clash API / sing-box).",
+        );
+      } finally {
+        modeButtons.forEach((b) => (b.disabled = false));
+      }
+    });
+    btn.setAttribute("data-mode", modeKey);
+    return btn;
+  });
+  function updateModeButtons() {
+    modeButtons.forEach((b) => {
+      const active = b.getAttribute("data-mode") === clashMode;
+      b.setAttribute("class", active ? "lc-primary" : "");
+      b.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    if (clashMode && modeLabels[clashMode]) {
+      modeStatus.textContent =
+        t("Активный профиль (0 мс): ", "Active profile (0 ms): ") + modeLabels[clashMode];
+    }
+  }
   const status = (value) =>
     value == null
       ? empty
@@ -156,6 +199,8 @@ function overview(serverNames) {
     stats,
     updated,
     line(reload, testButton),
+    h("div", { class: "lc-field" }, h("label", {}, t("Мгновенный профиль (0 мс, без рестарта)", "Instant profile (0 ms, no restart)")), line(...modeButtons)),
+    modeStatus,
     note(
       t(
         "Ручная проверка обращается к gstatic, DNS и настроенным серверам с роутера.",
@@ -165,6 +210,7 @@ function overview(serverNames) {
     message,
   );
   display();
+  updateModeButtons();
   return { panel, refresh, age };
 }
 

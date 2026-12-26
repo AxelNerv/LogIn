@@ -61,6 +61,40 @@ function write_json_file(path, value) {
     return fs.writefile(path, sprintf("%J\n", value));
 }
 
+function is_flash_path(path) {
+    path = as_string(path);
+    if (path == "" || substr(path, 0, 5) == "/tmp/" || substr(path, 0, 9) == "/var/run/" ||
+        substr(path, 0, 5) == "/run/" || substr(path, 0, 9) == "/dev/shm/")
+        return false;
+    return true;
+}
+
+// Byte-for-byte comparison before writing protects router NAND flash from
+// redundant erase/write cycles when generated configs or rule sets are unchanged.
+function write_file_if_changed(path, content) {
+    path = as_string(path);
+    content = as_string(content);
+    let existing = fs.readfile(path);
+    if (existing != null && existing == content)
+        return { ok: true, written: false };
+
+    let tmp = path + ".tmp." + sprintf("%d", time());
+    let written = fs.writefile(tmp, content);
+    if (written == null || (type(written) == "boolean" && !written)) {
+        try { fs.unlink(tmp); } catch (e) {}
+        return { ok: false, written: false };
+    }
+    if (!fs.rename(tmp, path)) {
+        try { fs.unlink(tmp); } catch (e) {}
+        return { ok: false, written: false };
+    }
+    return { ok: true, written: true };
+}
+
+function write_json_file_if_changed(path, value) {
+    return write_file_if_changed(path, sprintf("%J\n", value));
+}
+
 function strip_internal_fields(value) {
     if (type(value) == "array") {
         for (let i = 0; i < length(value); i++)
@@ -247,6 +281,9 @@ return {
     write_compact_string_array,
     csv_to_json_array,
     write_json_file,
+    is_flash_path,
+    write_file_if_changed,
+    write_json_file_if_changed,
     strip_internal_fields,
     array_or_empty,
     object_or_empty,

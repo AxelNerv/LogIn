@@ -679,6 +679,10 @@ function cron_refresh_plan_rows(settings, sections, bin, list_marker, subscripti
             maintenance = true;
     if (maintenance)
         push(rows, "timed_rules\t* * * * * " + as_string(bin) + " timed_rules_tick >/dev/null 2>&1 " + as_string(list_marker));
+    if (bool_option(settings, "smart_detect_enabled", false))
+        push(rows, "smart_detect\t* * * * * " + as_string(bin) + " smart_detect_tick >/dev/null 2>&1 " + as_string(list_marker));
+    if (lc(trim(option(settings, "self_heal_mode", "observe"))) == "safe_auto")
+        push(rows, "self_heal\t* * * * * " + as_string(bin) + " self_heal_tick >/dev/null 2>&1 " + as_string(list_marker));
 
     if (has_list_update_sources(sections)) {
         let interval = settings_update_interval(settings);
@@ -782,7 +786,7 @@ function cron_refresh_apply_result(settings, sections, existing_crontab, bin, li
         let type = separator >= 0 ? substr(line, 0, separator) : line;
         let rest = separator >= 0 ? substr(line, separator + 1) : "";
 
-        if (type == "timed_rules") {
+        if (type == "timed_rules" || type == "smart_detect" || type == "self_heal") {
             cron_jobs += rest + "\n";
             continue;
         }
@@ -2036,16 +2040,31 @@ function validate_binary_ruleset(path) {
 function stage_community(batch, service, proxy) {
     let path = community_path(service);
     if (!ensure_parent_dir(path))
-        return false;
+        return null;
     let candidate = routing_rulesets_module().stage_file(batch, path);
-    if (download_to_file(singbox_rulesets_module().community_url(service), candidate, proxy) &&
-        file_nonempty(candidate) && validate_binary_ruleset(candidate)) {
-        log_message("Built-in " + service + ": validated", "info");
-        return true;
+    let rulesets = singbox_rulesets_module();
+    let primary = rulesets.community_url(service);
+    if (download_to_file(primary, candidate, proxy) && file_nonempty(candidate)) {
+        let decoded = decompile_ruleset(candidate);
+        if (valid_ruleset(decoded)) {
+            log_message("Built-in " + service + ": validated", "info");
+            return decoded;
+        }
+    }
+    let fallback = rulesets.community_fallback_url ? rulesets.community_fallback_url(service) : "";
+    if (fallback != "" && fallback != primary) {
+        remove_file(candidate);
+        if (download_to_file(fallback, candidate, proxy) && file_nonempty(candidate)) {
+            let decoded = decompile_ruleset(candidate);
+            if (valid_ruleset(decoded)) {
+                log_message("Built-in " + service + ": validated (tachyon-lists mirror)", "info");
+                return decoded;
+            }
+        }
     }
     log_message("Built-in " + service + ": download or validation failed, " +
         (file_nonempty(path) ? "last_applied=" + fs.stat(path).mtime : "inactive (no cache)"), "error");
-    return false;
+    return null;
 }
 
 // JSON/SRS references and built-in subnet feeds share the same destination
@@ -2142,15 +2161,24 @@ function prepare_section_lists(section, settings, batch, communities, item) {
         if (!singbox_rulesets_module().is_community(service))
             continue;
         if (!communities[service]) {
-            if (!stage_community(batch, service, proxy))
+            let decoded = stage_community(batch, service, proxy);
+            if (!decoded)
                 return false;
-            communities[service] = true;
+            communities[service] = decoded;
         }
         if (dns_only)
             continue;
-        for (let url in array_or_empty(BUILTIN_SUBNET_URLS[service])) {
+        let subnet_urls = array_or_empty(BUILTIN_SUBNET_URLS[service]);
+        if (length(subnet_urls) > 0) {
+            for (let url in subnet_urls) {
+                need_nft = true;
+                if (!collect_subnet_source(refresh, url, proxy, true))
+                    return false;
+            }
+        }
+        else if (require("config.rule").community_service_has_subnet_list(service)) {
             need_nft = true;
-            if (!collect_subnet_source(refresh, url, proxy, true))
+            if (!require("nft.apply").add_ruleset_to_refresh(refresh, communities[service]))
                 return false;
         }
     }
@@ -2286,9 +2314,11 @@ function lists_registered(config, applied) {
         for (let service in connections.community_lists(section)) {
             let tag = routing_rulesets_module().ruleset_tag(name, service, "community");
             let entry = registered[tag];
+            let rulesets = singbox_rulesets_module();
+            let expects_dns = dns_only || !rulesets.community_kind || rulesets.community_kind(service) != "subnets";
             if (!entry || entry.path != community_path(service) || entry.format != "binary" ||
                 (!dns_only && !rule_uses_tag(config.route.rules, tag)) ||
-                !rule_uses_tag(config.dns.rules, tag))
+                (expects_dns && !rule_uses_tag(config.dns.rules, tag)))
                 return false;
         }
     }

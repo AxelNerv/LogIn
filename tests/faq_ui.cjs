@@ -109,7 +109,7 @@ async function test() {
   assert.match(faq.textContent, /3x-ui/i);
   assert.doesNotMatch(faq.textContent, /SECRET|1\.14|undefined/);
   assert.ok(!faq.all().some((el) => el.attrs.type === "password"));
-  assert.deepEqual(reads.map((r) => r[1]).sort(), ["history"]);
+  assert.deepEqual(reads.map((r) => r[1]).sort(), ["history", "self_heal_status", "smart_detect_status"]);
   assert.deepEqual(calls, []);
 
   const search = topic("search");
@@ -302,7 +302,7 @@ async function test() {
   assert.equal(link.attrs.href, "http://lab/luci?expert=1");
   assert.deepEqual(writes, []);
   assert.equal(table.size, 0);
-  assert.deepEqual(reads.map((r) => r[1]).sort(), ["history"]);
+  assert.deepEqual(reads.map((r) => r[1]).sort(), ["history", "self_heal_status", "smart_detect_status"]);
   assert.deepEqual(calls, []);
 
   setRows([]);
@@ -324,7 +324,7 @@ async function test() {
   await click(en, "Check FakeIP");
   assert.match(en.textContent, /Check unavailable/);
   assert.deepEqual(writes, []);
-  assert.equal(reads.length, 1);
+  assert.equal(reads.length, 3);
   console.log("FAQ navigation, local rule lookup, diagnostics, privacy and permissions passed");
 }
 

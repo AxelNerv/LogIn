@@ -94,4 +94,53 @@ assert(m.resolve_binding({ outbounds = {
 }}, chain_ok) == nil)
 assert(m.resolve_binding(cfg_ok, "meta mark 0x01000003 meta l4proto tcp counter queue to 4002-4003\n") == nil)
 
-print("Discord promotion, expiry, scope, pinning and dynamic binding tests passed")
+-- Stepped quarantine (2m -> 15m -> 45m -> 2h)
+assert(m.quarantine_duration(1) == 120)
+assert(m.quarantine_duration(2) == 900)
+assert(m.quarantine_duration(3) == 2700)
+assert(m.quarantine_duration(4) == 7200)
+assert(m.quarantine_duration(9) == 7200)
+
+local q = {}
+local e1 = m.record_failure(q, "two_splits", 1000)
+assert(e1.strikes == 1 and e1.duration == 120 and e1.until_time == 1120)
+local q_active, q_rem = m.is_quarantined(q, "two_splits", 1050)
+assert(q_active and q_rem == 70)
+-- Quarantined candidate must not be promoted
+local q_last, q_ips = m.choose(last, sample(), job, 1050, q)
+assert(q_last == nil and #q_ips == 0)
+local snap = m.quarantine_snapshot(q, 1050, 1700000000)
+assert(#snap == 1 and snap[1].id == "two_splits" and snap[1].strikes == 1 and snap[1].remaining == 70)
+local e2 = m.record_failure(q, "two_splits", 1125)
+assert(e2.strikes == 2 and e2.duration == 900)
+local e3 = m.record_failure(q, "two_splits", 2100)
+assert(e3.strikes == 3 and e3.duration == 2700)
+local e4 = m.record_failure(q, "two_splits", 4900)
+assert(e4.strikes == 4 and e4.duration == 7200)
+m.record_success(q, "two_splits")
+assert(not m.is_quarantined(q, "two_splits", 5000))
+
+-- Idle-only primary recovery: defer restore while Discord voice/media flows are active
+assert(m.has_active_discord_flows({ connections = {
+    { chains = {"discord-out"}, metadata = { host = "finland123.discord.media", destinationPort = "2096", network = "tcp" } },
+}}, 2096) == true)
+assert(m.has_active_discord_flows({ connections = {
+    { chains = {"discord_voice-out"}, metadata = { host = "", destinationPort = "50042", network = "udp" } },
+}}, 2096) == true)
+assert(m.has_active_discord_flows({ connections = {
+    { chains = {"discord-out"}, metadata = { host = "latency.discord.media", destinationPort = "443", network = "tcp" } },
+}}, 2096) == false)
+
+local act = { until_time = 2400, restore_requested_at = 2400 }
+local ok_r, pend_r = m.can_restore_primary(act, 2500, nil, 90, true, 3600)
+assert(ok_r == false and pend_r == true)
+-- Even when flows stop, require idle_grace (90s)
+ok_r, pend_r = m.can_restore_primary(act, 2550, 2500, 90, false, 3600)
+assert(ok_r == false and pend_r == true)
+ok_r, pend_r = m.can_restore_primary(act, 2590, 2500, 90, false, 3600)
+assert(ok_r == true and pend_r == false)
+-- Hard safety cap forces restore even if flows never stop
+ok_r, pend_r = m.can_restore_primary(act, 6100, nil, 90, true, 3600)
+assert(ok_r == true and pend_r == false)
+
+print("Discord promotion, quarantine, idle recovery, pinning and dynamic binding tests passed")

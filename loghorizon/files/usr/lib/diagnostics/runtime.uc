@@ -2186,9 +2186,34 @@ function nft_table_has_other_mark_rules(family, table_name) {
 function flow_offloading_status() {
     let defaults = uci_core.section_objects("firewall", "defaults");
     let config = length(defaults) > 0 ? object_or_empty(defaults[0]) : {};
+    let software = bool_option(config, "flow_offloading", false) ? 1 : 0;
+    let hardware = bool_option(config, "flow_offloading_hw", false) ? 1 : 0;
+    let guarded = 0;
+    if (software || hardware) {
+        let listing = command_output_from_args([ "nft", "-a", "list", "chain", "inet", "fw4", "forward" ]);
+        let marker = "comment \"logIn: skip flow offload\"";
+        let seen_offload = false;
+        let before = 0;
+        let misplaced = false;
+        for (let line in split(listing, "\n")) {
+            if (index(line, "flow add @") >= 0) {
+                seen_offload = true;
+                continue;
+            }
+            if (index(line, marker) >= 0) {
+                if (seen_offload)
+                    misplaced = true;
+                else
+                    before++;
+            }
+        }
+        if (seen_offload && !misplaced && before >= 8)
+            guarded = 1;
+    }
     return {
-        software: bool_option(config, "flow_offloading", false) ? 1 : 0,
-        hardware: bool_option(config, "flow_offloading_hw", false) ? 1 : 0
+        software,
+        hardware,
+        guarded
     };
 }
 
@@ -2242,6 +2267,9 @@ function check_nft_rules() {
         }
     }
 
+    let cfg = settings();
+    let p2p_bypass_enabled = bool_option(cfg, "p2p_bypass_enabled", false) ? 1 : 0;
+
     write_json({
         table_exist,
         rules_mangle_exist,
@@ -2252,7 +2280,9 @@ function check_nft_rules() {
         rules_proxy_counters,
         rules_other_mark_exist,
         flow_offloading_enabled: flow_offloading.software,
-        flow_offloading_hw_enabled: flow_offloading.hardware
+        flow_offloading_hw_enabled: flow_offloading.hardware,
+        flow_offloading_guarded: flow_offloading.guarded,
+        p2p_bypass_enabled
     });
     return 0;
 }
@@ -2572,6 +2602,42 @@ function clash_api(action, arg1, arg2, arg3) {
         return result.status;
     }
 
+    if (action == "get_mode") {
+        let args = [ "curl", "-s", "--connect-timeout", "2", "--max-time", "3" ];
+        for (let item in auth) push(args, item);
+        push(args, base_url + "/configs");
+        let parsed = parse_json_or_null(command_output(command_from_args(args)));
+        if (type(parsed) != "object")
+            return clash_json_error("clash_api_unavailable");
+        let mode = lc(as_string(parsed.mode || "rule"));
+        if (mode != "rule" && mode != "global" && mode != "direct")
+            mode = "rule";
+        write_json({ ok: true, mode });
+        return 0;
+    }
+
+    if (action == "set_mode") {
+        let mode = lc(trim(as_string(arg1)));
+        if (mode == "" || mode == "get")
+            return clash_api("get_mode");
+        if (mode != "rule" && mode != "global" && mode != "direct")
+            return clash_json_error("invalid_clash_mode");
+        let payload = sprintf("%J", { mode });
+        let args = [ "curl", "-X", "PATCH", "-s", "--connect-timeout", "2", "--max-time", "3",
+            "-H", "Content-Type: application/json", "-w", "\n%{http_code}", base_url + "/configs" ];
+        for (let item in auth) push(args, item);
+        push(args, "--data-raw");
+        push(args, payload);
+        let raw = command_output(command_from_args(args));
+        let lines = split(trim(raw), "\n");
+        let http_code = length(lines) > 0 ? int(lines[length(lines) - 1], 10) : 0;
+        if (http_code >= 200 && http_code < 300) {
+            write_json({ ok: true, mode });
+            return 0;
+        }
+        return clash_json_error("set_mode_failed");
+    }
+
     if (action == "close_connection") {
         if (as_string(arg1) == "")
             return clash_json_error("connection_id required");
@@ -2666,10 +2732,21 @@ function global_check(arg1, arg2) {
         if (nft_render == 0 && status_success([ "global-nft-other-mark-exists" ], nft_check_json))
             print(status_output([ "nft-ruleset-other-mark-lines", NFT_TABLE_NAME ], command_output_from_args([ "nft", "list", "ruleset" ])));
         let nft_info = object_or_empty(parse_json_or_null(nft_check_json));
-        if (arg_bool(nft_info.flow_offloading_enabled))
-            print_global("⚠️ Software flow offloading is enabled. Established flows may bypass packet inspection.");
-        if (arg_bool(nft_info.flow_offloading_hw_enabled))
-            print_global("⚠️ Hardware flow offloading is enabled. DPI traffic may bypass NFQUEUE entirely.");
+        let offload_guarded = arg_bool(nft_info.flow_offloading_guarded);
+        if (arg_bool(nft_info.flow_offloading_enabled)) {
+            if (offload_guarded)
+                print_global("✅ Software flow offloading is enabled (protected: direct WAN offloaded, logIn traffic skips flowtable).");
+            else
+                print_global("⚠️ Software flow offloading is enabled. Established flows may bypass packet inspection.");
+        }
+        if (arg_bool(nft_info.flow_offloading_hw_enabled)) {
+            if (offload_guarded)
+                print_global("✅ Hardware flow offloading is enabled (protected: direct WAN offloaded, logIn TProxy/NFQUEUE outside forward).");
+            else
+                print_global("⚠️ Hardware flow offloading is enabled. DPI traffic may bypass NFQUEUE entirely.");
+        }
+        if (arg_bool(nft_info.p2p_bypass_enabled))
+            print_global("✅ P2P / BitTorrent port bypass is enabled (direct WAN via Flow Offloading).");
     }
     else
         print_global("❌ Failed to get NFT rules info");
@@ -2784,6 +2861,10 @@ else if (mode == "neutralize-zapret-defaults")
     exit(neutralize_zapret_defaults());
 else if (mode == "clash-api")
     exit(clash_api(ARGV[1], ARGV[2], ARGV[3], ARGV[4]));
+else if (mode == "clash-mode") {
+    let target = trim(as_string(ARGV[1] || ""));
+    exit(target == "" || lc(target) == "get" ? clash_api("get_mode") : clash_api("set_mode", target));
+}
 else if (mode == "show-config")
     exit(show_config(ARGV[1] || "masked"));
 else if (mode == "show-version")

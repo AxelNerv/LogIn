@@ -74,18 +74,9 @@ function ensure_parent_dir(path) {
 }
 
 function atomic_write_json_file(path, value) {
-    let stamp = clock();
-    let tmp_path = sprintf("%s.%d.%d.tmp", path, stamp[0], stamp[1]);
-
     if (!ensure_parent_dir(path))
         return false;
-    if (!write_json_file(tmp_path, value))
-        return false;
-    if (!fs.rename(tmp_path, path)) {
-        fs.unlink(tmp_path);
-        return false;
-    }
-    return true;
+    return common.write_json_file_if_changed(path, value).ok;
 }
 
 function fixture_section_list(type_name) {
@@ -332,7 +323,7 @@ function ensure_custom_ruleset(config, reference) {
 
     if (runtime_rulesets.is_community(reference)) {
         tag_name = "builtin-" + reference + "-ruleset";
-        kind = "domains";
+        kind = runtime_rulesets.community_kind ? runtime_rulesets.community_kind(reference) : "domains";
         if (!ruleset_registered(config, tag_name)) {
             let rule_set = {
                 type: "remote",
@@ -394,7 +385,8 @@ function clash_api_config(settings, service_address) {
         controller = "127.0.0.1";
 
     let result = {
-        external_controller: controller + ":9090"
+        external_controller: controller + ":9090",
+        default_mode: "rule"
     };
     if (bool_option(settings, "enable_yacd", false)) {
         result.external_ui = "ui";
@@ -2473,7 +2465,7 @@ function ensure_community_ruleset(config, section_name, community) {
     }
     return {
         tag: tag_name,
-        kind: "domains"
+        kind: runtime_rulesets.community_kind ? runtime_rulesets.community_kind(community) : "domains"
     };
 }
 
@@ -2955,7 +2947,8 @@ function add_combined_route_for_section(config, section) {
     for (let community in connections.community_lists(section)) {
         let ensured = ensure_community_ruleset(config, section_name, as_string(community));
         push(rule_set_tags, ensured.tag);
-        push(dns_rule_set_tags, ensured.tag);
+        if (ensured.kind == "domains")
+            push(dns_rule_set_tags, ensured.tag);
     }
     for (let reference in connections.rule_sets(section)) {
         let ensured = ensure_custom_ruleset(config, as_string(reference));
@@ -3223,6 +3216,55 @@ function add_server_routes(config, servers, sections) {
     }
 }
 
+function resolve_clash_global_outbound(settings, sections) {
+    let preferred = trim(option(settings, "clash_mode_global_section", ""));
+    let fallback = "";
+    for (let section in sections) {
+        let act = option(section, "action", "");
+        if (act != "connection" && act != "proxy" && act != "outbound" && act != "vpn")
+            continue;
+        let name = as_string(section[".name"]);
+        let tag = outbound_tag(name);
+        if (preferred != "" && name == preferred)
+            return tag;
+        if (fallback == "")
+            fallback = tag;
+    }
+    return fallback;
+}
+
+function add_clash_mode_profile_rules(config, settings, sections) {
+    push(config.route.rules, {
+        action: "route",
+        inbound: tproxy_inbound_matcher(),
+        clash_mode: "direct",
+        outbound: runtime_constants.DIRECT_OUTBOUND_TAG
+    });
+    push(config.dns.rules, {
+        clash_mode: "direct",
+        action: "route",
+        server: runtime_constants.DNS_SERVER_TAG
+    });
+
+    let global_out = resolve_clash_global_outbound(settings, sections);
+    if (global_out != "") {
+        push(config.route.rules, {
+            action: "route",
+            inbound: tproxy_inbound_matcher(),
+            clash_mode: "global",
+            ip_is_private: false,
+            outbound: global_out
+        });
+        push(config.dns.rules, {
+            clash_mode: "global",
+            query_type: [ "A", "AAAA" ],
+            action: "route",
+            server: runtime_constants.FAKEIP_DNS_SERVER_TAG,
+            rewrite_ttl: 1
+        });
+    }
+}
+
 function generate_config(output_path, service_address, mwan3_active, supports_xhttp, deferred_sections) {
     runtime_supports_xhttp = supports_xhttp == null || as_string(supports_xhttp) == ""
         ? true
@@ -3253,8 +3295,12 @@ function generate_config(output_path, service_address, mwan3_active, supports_xh
     for (let section in sections)
         add_outbound_for_section(config, section, taken, sections);
     add_service_route_rules(config, sections);
+    add_clash_mode_profile_rules(config, settings, sections);
     for (let section in sections)
         add_route_for_section(config, section);
+    if (bool_option(settings, "smart_detect_enabled", false) &&
+        !require("routing.smart_detect").install(config, settings, sections, runtime_ruleset_folder))
+        runtime_generate_unsupported("cannot prepare Smart Detect rules");
     add_source_aware_dns_fallback(config, source_aware_dns);
     add_server_routes(config, servers, sections);
     add_service_mixed_proxy(config, settings, sections);
@@ -3263,7 +3309,7 @@ function generate_config(output_path, service_address, mwan3_active, supports_xh
 
     assert_unique_outbound_tags(config);
     strip_internal_fields(config);
-    if (!write_json_file(output_path, config)) {
+    if (!common.write_json_file_if_changed(output_path, config).ok) {
         warn("failed to write ", output_path, "\n");
         exit(1);
     }

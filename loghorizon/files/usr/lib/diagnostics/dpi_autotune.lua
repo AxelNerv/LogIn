@@ -232,6 +232,19 @@ local function parse_response(target, data)
     if hello and hello.op==op and type(hello.d)=="table" and tonumber(hello.d.heartbeat_interval) then return "ok" end
     return "frame"
 end
+local STALL_16K_MIN_BYTES = 10240
+local STALL_16K_MAX_BYTES = 36864
+local SPEED_DROP_MEDIAN_MS = 2500
+
+local function classify_probe_failure(code, received_bytes)
+    received_bytes = tonumber(received_bytes) or 0
+    if (code == 28 or code == 18 or code == 56) and
+       received_bytes >= STALL_16K_MIN_BYTES and received_bytes <= STALL_16K_MAX_BYTES then
+        return "stall_16k"
+    end
+    return ({[28]="timeout",[35]="tls",[60]="tls",[7]="connect"})[code] or "no_reply"
+end
+
 local function probe(target, host, port, ip, sport, uid)
     local cmd={"/usr/bin/curl","-q","-4","--noproxy","*","--http1.1","-s","-i","-N",
         "--connect-timeout","3","--max-time","5","--local-port",tostring(sport),
@@ -244,10 +257,10 @@ local function probe(target, host, port, ip, sport, uid)
     end
     local path=target=="youtube" and "/" or target=="gateway" and "/?v=10&encoding=json" or "/?v=8"
     cmd[#cmd+1]="https://"..host..":"..port..path
-    local _,code,result,ms=capture(cmd,6,131072,uid,function(buf) return parse_response(target,buf) end)
+    local raw,code,result,ms=capture(cmd,6,131072,uid,function(buf) return parse_response(target,buf) end)
     if result then return result,ms end
     if code==45 or code==126 or code==127 then error("isolation",0) end
-    return ({[28]="timeout",[35]="tls",[60]="tls",[7]="connect"})[code] or "no_reply"
+    return classify_probe_failure(code, raw and #raw or 0)
 end
 
 local function rank(rows, attempts)
@@ -255,14 +268,22 @@ local function rank(rows, attempts)
     for _,row in ipairs(rows) do
         table.sort(row.times)
         if #row.times>0 then row.median=row.times[math.ceil(#row.times/2)] end
+        row.slow=false
     end
     local best=rows[1]
     for _,r in ipairs(rows) do
         if r.ok>best.ok or (r.ok==best.ok and r.ok>0 and r.median<best.median) then best=r end
     end
     if best.ok<attempts then return nil,"inconclusive" end
+    -- Flag severe speed degradation when a profile is dramatically slower than a healthy alternative.
+    for _,r in ipairs(rows) do
+        if r.ok==attempts and r.median and best.median and r.median>=SPEED_DROP_MEDIAN_MS and
+           best.median<=800 and r.median>=best.median*2.5 then
+            r.slow=true
+        end
+    end
     local base=rows[1]
-    if base.ok==attempts and (base.median-best.median<80 or best.median>base.median*0.8) then
+    if base.ok==attempts and not base.slow and (base.median-best.median<80 or best.median>base.median*0.8) then
         return base.id,"keep"
     end
     return best.id,best==base and "keep" or "candidate"
@@ -459,7 +480,10 @@ local function new_controller()
     return module.controller({
         run=run,check=check,decode=decode,nft=nft,nf=nf,token=token,birth=birth,dir=dir,
         save=save,launch=launch,sleep=sleep,reap=reap,remove_table=remove_table,
-        public=public,uptime=uptime,catalog=catalog,split=split
+        public=public,uptime=uptime,catalog=catalog,split=split,
+        connections=function()
+            return decode(run({cli,"clash_api","get_connections"}, "no_rtc", 2097152))
+        end
     })
 end
 local function session(s,controller)

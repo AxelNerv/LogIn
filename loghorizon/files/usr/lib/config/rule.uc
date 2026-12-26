@@ -295,7 +295,17 @@ let community_subnet_lists = {
     digitalocean: true,
     cloudfront: true,
     discord: true,
-    roblox: true
+    roblox: true,
+    aws: true,
+    gcp: true,
+    akamai: true,
+    fastly: true,
+    vps_clouds: true,
+    discord_voice: true,
+    zoom_teams: true,
+    google_meet: true,
+    cs2_dota2: true,
+    playstation: true
 };
 
 function community_service_has_subnet_list(value) {
@@ -319,12 +329,74 @@ function has_community_subnet_list(value) {
     return false;
 }
 
+const DEFAULT_P2P_BYPASS_PORTS = "6881-6889,51413";
+
+function parse_p2p_bypass_ports(raw) {
+    let tcp = [];
+    let udp = [];
+    let invalid = [];
+    let seen_tcp = {};
+    let seen_udp = {};
+    let normalized = replace(as_string(raw), /[,;[:space:]]+/g, "\n");
+
+    for (let token in split(normalized, "\n")) {
+        token = trim(as_string(token));
+        if (token == "")
+            continue;
+
+        let want_tcp = true;
+        let want_udp = true;
+        let spec = token;
+        let lower = lc(token);
+        if (substr(lower, 0, 4) == "tcp:") {
+            want_udp = false;
+            spec = substr(token, 4);
+        }
+        else if (substr(lower, 0, 4) == "udp:") {
+            want_tcp = false;
+            spec = substr(token, 4);
+        }
+
+        let port = normalize_port_condition_value(spec);
+        if (port == null) {
+            push(invalid, token);
+            continue;
+        }
+        port = as_string(port);
+        if (want_tcp && !seen_tcp[port]) {
+            seen_tcp[port] = true;
+            push(tcp, port);
+        }
+        if (want_udp && !seen_udp[port]) {
+            seen_udp[port] = true;
+            push(udp, port);
+        }
+    }
+
+    return {
+        tcp,
+        udp,
+        invalid
+    };
+}
+
+function p2p_bypass_ports_signature(raw) {
+    let value = trim(as_string(raw));
+    if (value == "")
+        value = DEFAULT_P2P_BYPASS_PORTS;
+    let parsed = parse_p2p_bypass_ports(value);
+    return "tcp:" + join(",", parsed.tcp) + ";udp:" + join(",", parsed.udp);
+}
+
 return {
+    DEFAULT_P2P_BYPASS_PORTS,
     strip_list_comment,
     text_list_values,
     normalize_port_number_value,
     normalize_port_condition_value,
     normalize_port_range_value,
+    parse_p2p_bypass_ports,
+    p2p_bypass_ports_signature,
     combined_domain_csv_value,
     combined_domain_text_csv_value,
     prefixed_domain_kind_value,

@@ -482,6 +482,8 @@ export namespace logIn {
     rules_other_mark_exist: 0 | 1;
     flow_offloading_enabled: 0 | 1;
     flow_offloading_hw_enabled: 0 | 1;
+    flow_offloading_guarded?: 0 | 1;
+    p2p_bypass_enabled?: 0 | 1;
   }
 
   export interface SingBoxCheckResult {

@@ -886,6 +886,12 @@ function nft_runtime_signature_body(settings, sections) {
 
     body = signature_add_value(body, "settings.source_network_interfaces", option(settings, "source_network_interfaces", "br-lan"));
     body = signature_add_value(body, "settings.exclude_ntp", bool_option(settings, "exclude_ntp", false) ? "1" : "0");
+    if (bool_option(settings, "p2p_bypass_enabled", false)) {
+        body = signature_add_value(body, "settings.p2p_bypass_enabled", "1");
+        body = signature_add_value(body, "settings.p2p_bypass_ports", rule_config.p2p_bypass_ports_signature(option(settings, "p2p_bypass_ports", "")));
+    }
+    if (option(settings, "preserve_flow_offloading", "") != "" && !bool_option(settings, "preserve_flow_offloading", true))
+        body = signature_add_value(body, "settings.preserve_flow_offloading", "0");
 
     for (let section in sections) {
         section = object_or_empty(section);
@@ -1128,6 +1134,8 @@ function list_update_signature_body(sections) {
 
 function cron_signature_body(settings, sections) {
     let body = signature_add_value("", "settings.update_interval", settings_update_interval(settings));
+    if (bool_option_value(settings, "smart_detect_enabled", false) == "1")
+        body = signature_add_value(body, "settings.smart_detect_enabled", "1");
     for (let row in sections)
         if (option(row, "temporary_until", "") != "" && bool_option(row, "enabled", true))
             body = signature_add_value(body, "timed." + section_name(row), option(row, "temporary_until", ""));
@@ -1390,6 +1398,10 @@ function sing_box_signature_body(settings, sections, servers, mwan3_active) {
     settings = object_or_empty(settings);
     let body = "";
 
+    if (bool_option_value(settings, "smart_detect_enabled", false) == "1") {
+        body = signature_add_value(body, "settings.smart_detect_enabled", "1");
+        body = signature_add_value(body, "settings.smart_detect_target", option(settings, "smart_detect_target", ""));
+    }
     body = signature_add_value(body, "settings.dns_type", option(settings, "dns_type", "doh"));
     body = signature_add_value(body, "settings.dns_strategy", option(settings, "dns_strategy", "prefer_ipv4"));
     for (let value in list_option(settings, "dns_server", "77.88.8.8"))

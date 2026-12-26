@@ -159,7 +159,13 @@ if command -v nft >/dev/null 2>&1; then
         while read -r table; do
             [ -n "$table" ] && nft delete table inet "$table" >/dev/null 2>&1 || true
         done
+    nft -a list chain inet fw4 forward 2>/dev/null |
+        awk '/comment "logIn: skip flow offload"/ { for (i = 1; i <= NF; i++) if ($i == "handle" && (i + 1) <= NF) print $(i + 1) }' |
+        while read -r handle; do
+            [ -n "$handle" ] && nft delete rule inet fw4 forward handle "$handle" >/dev/null 2>&1 || true
+        done
 fi
+rm -f /usr/share/nftables.d/ruleset-post/10-loghorizon-offload.nft 2>/dev/null || true
 
 ip -4 rule del fwmark 0x04000000/0x04000000 table 105 priority 105 2>/dev/null || true
 ip -6 rule del fwmark 0x04000000/0x04000000 table 105 priority 105 2>/dev/null || true
