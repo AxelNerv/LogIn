@@ -648,9 +648,9 @@ function curl_probe_url(url, proxy_addr, body_file) {
 function first_same_host_asset(host, html) {
     if (!html || html == "")
         return null;
-    let m = match(html, /(?:src|href)=["'](\/[A-Za-z0-9_.\-\/]+\.(?:js|css)(?:\?[A-Za-z0-9_.\-=&]+)?)["']/);
-    if (m && m[1])
-        return "https://" + host + m[1];
+    let m = match(html, /(src|href)=["'](\/[A-Za-z0-9_.\-\/]+\.(js|css)(\?[A-Za-z0-9_.\-=&]+)?)["']/);
+    if (m && m[2])
+        return "https://" + host + m[2];
     return null;
 }
 

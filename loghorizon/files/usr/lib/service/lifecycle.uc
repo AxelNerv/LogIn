@@ -878,7 +878,7 @@ function stop_main() {
 function cleanup_ephemeral_dpi_tables() {
     let listing = command_output_from_args([ "nft", "list", "tables" ]);
     for (let line in split(as_string(listing), "\n")) {
-        let m = match(trim(line), /^table\s+inet\s+(lgh_(?:auto|pick|long)_[0-9a-f]+)$/);
+        let m = match(trim(line), /^table[[:space:]]+inet[[:space:]]+(lgh_(auto|pick|long)_[0-9a-f]+)$/);
         if (m)
             command_success_from_args([ "nft", "delete", "table", "inet", m[1] ]);
     }

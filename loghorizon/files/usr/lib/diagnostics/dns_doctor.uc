@@ -174,7 +174,7 @@ function check_fakeip_collision(fakeip_cidr, ip_addr_output) {
 function classify_dns_output(output, exit_code, fakeip_cidr) {
     output = as_string(output);
     let lower = lc(output);
-    let truncated = match(lower, /flags:[^\n]*\btc\b/) != null;
+    let truncated = match(lower, /flags:[^\n]*[^a-z]tc([^a-z]|$)/) != null;
     let rcode = "";
     let status_m = match(output, /status:\s*([A-Z]+)/);
     if (status_m)
