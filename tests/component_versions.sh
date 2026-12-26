@@ -231,31 +231,32 @@ case "$url" in
   https://api.github.com/repos/AxelNerv/LogIn/releases\?*)
     if [ "${FAKE_RATE_LIMIT:-0}" = "1" ]; then
       printf '{"message":"API rate limit exceeded"}' >"$out"
-      [ "$write_code" = "1" ] && printf '403'
+      if [ "$write_code" = "1" ]; then printf '403'; fi
       exit 0
     fi
     cp "${FAKE_RELEASES_LH:?}" "$out"
-    [ "$write_code" = "1" ] && printf '200'
+    if [ "$write_code" = "1" ]; then printf '200'; fi
     ;;
   https://api.github.com/repos/AxelNerv/LogIn/releases/tags/0.6.4)
     if [ "${FAKE_RATE_LIMIT:-0}" = "1" ]; then
       printf '{"message":"API rate limit exceeded"}' >"$out"
+      if [ "$write_code" = "1" ]; then printf '403'; fi
       exit 0
     fi
     node -e '
       const list = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
       process.stdout.write(JSON.stringify(list.find(x => x.tag_name === "0.6.4")));
     ' "${FAKE_RELEASES_LH:?}" >"$out"
-    [ "$write_code" = "1" ] && printf '200'
+    if [ "$write_code" = "1" ]; then printf '200'; fi
     ;;
   https://github.com/AxelNerv/LogIn/releases/download/0.6.4/*)
     base="$(basename "$url")"
     cp "${FAKE_ASSETS_DIR:?}/$base" "$out"
-    [ "$write_code" = "1" ] && printf '200'
+    if [ "$write_code" = "1" ]; then printf '200'; fi
     ;;
   https://api.github.com/repos/shtorm-7/sing-box-extended/releases\?*)
     cp "${FAKE_RELEASES_SB:?}" "$out"
-    [ "$write_code" = "1" ] && printf '200'
+    if [ "$write_code" = "1" ]; then printf '200'; fi
     ;;
   *)
     exit 22
@@ -323,7 +324,7 @@ run_action() {
 : >"$WORK_DIR/opkg.log"
 
 # 1. Fetch loghorizon versions (populates RAM cache)
-v1="$(run_action component-versions loghorizon)"
+v1="$(run_action component-versions loghorizon)" || fail "step 1 component-versions loghorizon exited non-zero: $v1"
 node -e '
   const data = JSON.parse(process.argv[1]);
   if (!data.success || data.cached !== false || data.rate_limited !== false) process.exit(1);
@@ -334,7 +335,7 @@ node -e '
 
 # 2. Second call must be served from RAM cache with zero curl calls
 calls_before="$(wc -l <"$WORK_DIR/curl.log" | tr -d '[:space:]')"
-v2="$(run_action component-versions loghorizon)"
+v2="$(run_action component-versions loghorizon)" || fail "step 2 cached component-versions exited non-zero: $v2"
 calls_after="$(wc -l <"$WORK_DIR/curl.log" | tr -d '[:space:]')"
 [ "$calls_before" = "$calls_after" ] || fail "cached component-versions should not hit network"
 node -e '
@@ -343,7 +344,7 @@ node -e '
 ' "$v2" || fail "cached component-versions response invalid: $v2"
 
 # 3. Rate-limited force refresh must fall back to stale RAM cache
-v3="$(FAKE_RATE_LIMIT=1 run_action component-versions loghorizon refresh)"
+v3="$(FAKE_RATE_LIMIT=1 run_action component-versions loghorizon refresh)" || fail "step 3 rate-limited fallback exited non-zero: $v3"
 node -e '
   const data = JSON.parse(process.argv[1]);
   if (!data.success || data.cached !== true || data.rate_limited !== true || data.source !== "stale_cache") process.exit(1);
@@ -351,7 +352,7 @@ node -e '
 ' "$v3" || fail "rate-limited fallback must serve stale cache: $v3"
 
 # 4. Rollback loghorizon 0.6.5 -> 0.6.4 works even when GitHub API is rate-limited (using cached verified SHA-256 plan!)
-rb="$(FAKE_RATE_LIMIT=1 FAKE_INSTALLED_LH_VERSION=0.6.4 run_action component-action loghorizon install 0.6.4)"
+rb="$(FAKE_RATE_LIMIT=1 FAKE_INSTALLED_LH_VERSION=0.6.4 run_action component-action loghorizon install 0.6.4)" || fail "step 4 rollback exited non-zero: $rb"
 node -e '
   const data = JSON.parse(process.argv[1]);
   if (!data.success || data.current_version !== "0.6.4" || data.status !== "outdated" || data.latest_version !== "0.6.5") process.exit(1);
@@ -378,7 +379,7 @@ if (mode == "openwrt-release-value" && ARGV[2] == "DISTRIB_ARCH") {
     exit(0);
 }
 UCODE
-sbv="$(run_action component-versions sing_box extended)"
+sbv="$(run_action component-versions sing_box extended)" || fail "step 6 sing_box versions exited non-zero: $sbv"
 node -e '
   const data = JSON.parse(process.argv[1]);
   if (!data.success || data.versions.length !== 2) process.exit(1);
