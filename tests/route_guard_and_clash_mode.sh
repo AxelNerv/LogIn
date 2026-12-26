@@ -127,7 +127,7 @@ assert(cfg.dns.rules.some((r) => r.clash_mode === 'global' && r.server === 'fake
 JS
 
 # 3. diagnostics/rule_match.uc skips direct/global clash_mode rules under default "rule" mode
-ucode -L "$LIB" - "$W/out.json" <<'UC'
+cat >"$W/test_match.uc" <<'UC'
 let fs = require("fs");
 let match_mod = require("diagnostics.rule_match");
 let cfg = json(fs.readfile(ARGV[0]));
@@ -141,5 +141,6 @@ if (!found.winner || found.winner.outbound !== "Main-out") {
     exit(1);
 }
 UC
+ucode -L "$LIB" "$W/test_match.uc" "$W/out.json"
 
 printf 'Route Guard and clash_mode profile checks passed\n'

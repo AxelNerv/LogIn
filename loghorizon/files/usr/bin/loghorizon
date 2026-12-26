@@ -140,7 +140,7 @@ function show_help() {
     print("    component_updates_if_due Check installed components for updates when due\n");
     print("    component_update_check_cache Get cached component update check results\n");
     print("    check_dns_available     Check DNS server availability\n");
-    print("    dns_doctor              Diagnose WAN vs Bootstrap DNS vs Local DNS vs VPN faults\n");
+    print("    dns_doctor              Diagnose WAN, DNS, FakeIP, and VPN tunnel faults\n");
     print("    restore_native_internet Stop logIn, restore native WAN & dnsmasq, preserve config\n");
     print("    self_heal_status        Show Self-Heal status, backoff timers, and NAND flash budget\n");
     print("    self_heal_tick          Run one Self-Heal evaluation tick\n");

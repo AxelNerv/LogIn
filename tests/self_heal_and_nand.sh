@@ -13,7 +13,7 @@ fail() {
 }
 
 # 1. Verify write_file_if_changed skips identical NAND writes and updates changed bytes
-ucode -L "$LIB" - "$W/test.conf" <<'UC'
+cat >"$W/test_nand.uc" <<'UC'
 let common = require("core.common");
 let fs = require("fs");
 let p = ARGV[0];
@@ -34,6 +34,7 @@ if (common.is_flash_path("/tmp/sing-box/config.json")) exit(6);
 if (common.is_flash_path("/var/run/loghorizon/state.json")) exit(7);
 if (!common.is_flash_path("/etc/sing-box/config.json")) exit(8);
 UC
+ucode -L "$LIB" "$W/test_nand.uc" "$W/test.conf"
 
 # 2. Verify Self-Heal planner: WAN-down suppression, manual_stop suppression, observe mode,
 #    safe_auto tick cap (2), exponential backoff (30 -> 90 -> 300 -> 900), and 2/h flash write budget
@@ -85,7 +86,7 @@ assert.equal(backoff.skipped[0].retry_in, 50);
 JS
 
 # 3. Verify exponential backoff ladder 30 -> 90 -> 300 -> 900 -> 900
-ucode -L "$LIB" - <<'UC'
+cat >"$W/test_backoff.uc" <<'UC'
 let sh = require("service.self_heal");
 if (sh.backoff_seconds(1) !== 30) exit(1);
 if (sh.backoff_seconds(2) !== 90) exit(2);
@@ -93,5 +94,6 @@ if (sh.backoff_seconds(3) !== 300) exit(3);
 if (sh.backoff_seconds(4) !== 900) exit(4);
 if (sh.backoff_seconds(9) !== 900) exit(5);
 UC
+ucode -L "$LIB" "$W/test_backoff.uc"
 
 printf 'Self-Heal and NAND protection checks passed\n'

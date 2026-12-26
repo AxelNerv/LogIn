@@ -96,7 +96,7 @@ SH
 chmod +x "$WORK/bin/logger" "$WORK/bin/curl"
 
 # 1. Pure unit tests: normalization, registrable domain, shared hosting, exclusions
-ucode -L "$LIB" -e '
+cat >"$WORK/unit.uc" <<'UC'
 let sd = require("routing.smart_detect");
 function eq(a, b, msg) {
     if (a !== b) {
@@ -129,7 +129,8 @@ eq(sd.host_is_excluded("sub.already.org", excl), "already_in_target", "already i
 let r4 = sd.choose_rule_entry("api.example.com", excl);
 eq(r4.domain, "api.example.com", "sibling bypass prevents collapse");
 eq(r4.exact, true, "sibling bypass forces exact");
-'
+UC
+ucode -L "$LIB" "$WORK/unit.uc"
 
 # 2. Generator integration: off by default, wired when enabled
 cat >"$WORK/fixture-off.json" <<'JSON'
