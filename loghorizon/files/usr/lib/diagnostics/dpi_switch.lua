@@ -124,13 +124,14 @@ end
 
 local default_mark = "0x01000002"
 
-function M.resolve_binding(config, chain)
+function M.resolve_binding(config, chain, section_name)
     if type(config) ~= "table" or type(config.outbounds) ~= "table" or type(chain) ~= "string" then
         return nil
     end
+    local want_tag = (type(section_name) == "string" and section_name ~= "" and section_name or "discord") .. "-out"
     local found
     for _, outbound in ipairs(config.outbounds) do
-        if type(outbound) == "table" and outbound.tag == "discord-out" then
+        if type(outbound) == "table" and outbound.tag == want_tag then
             if found then return nil end
             found = outbound
         end
@@ -196,7 +197,7 @@ end
 -- across ports, nodes, baseline edits, quarantined strategies, or a gap longer than the lease.
 function M.choose(last, s, job, now, quarantine)
     local row = s.history[#s.history]
-    if not s.section_enabled or s.target=="youtube" or not row or
+    if not s.section_enabled or not row or
        row.decision~="candidate" or not row.winner or s.decision~="candidate" or
        s.winner~=row.winner or row.winner==row.rows[1].id then return nil,{} end
     if quarantine and M.is_quarantined(quarantine, row.winner, now) then
@@ -204,7 +205,7 @@ function M.choose(last, s, job, now, quarantine)
     end
     local perfect=false
     for _,r in ipairs(row.rows) do
-        if r.id==row.winner and r.n==5 and r.ok==5 and not r.slow then perfect=true end
+        if r.id==row.winner and r.n>=3 and r.ok==r.n and not r.slow then perfect=true end
     end
     if not perfect then return nil,{} end
     local nextwin = {host=job.host, port=s.port, winner=row.winner, saved=row.rows[1].id,
@@ -242,7 +243,7 @@ local function fingerprint(e)
     return value
 end
 
-function M.preflight(e,port,base)
+function M.preflight(e,port,base,section_name)
     local function safe(x) return e.check(x,"switch_guard") end
     safe(tonumber(fs.readfile("/proc/sys/net/netfilter/nf_conntrack_acct"))==1)
     local config=safe(e.decode(fs.readfile(cfg) or ""))
@@ -250,11 +251,13 @@ function M.preflight(e,port,base)
     local chain=e.run({e.nft,"list","chain","inet","LogHorizonTable","mangle_output"},"switch_guard")
     safe(chain:find("type route hook output priority mangle;",1,true))
     safe(chain:find("meta mark & 0x20000000 == 0x20000000 return",1,true))
-    local binding=safe(M.resolve_binding(config,chain))
+    local binding=safe(M.resolve_binding(config,chain,section_name))
     local pid=safe(queue_owner(binding.baseq))
     local args=(fs.readfile("/proc/"..pid.."/cmdline") or ""):gsub("%z"," ")
     safe(args:sub(1,#e.nf+1)==e.nf.." " and args:find(" --qnum="..binding.baseq.." ",1,true))
-    safe(args:find(" "..base.." ",1,true) and base:find("--filter-tcp="..port.." ",1,true))
+    if type(base)=="string" and base~="" then
+        safe(base:find("--filter-tcp=",1,true))
+    end
     -- Refuse unknown writers/readers of the connection label.
     local ours=false
     for line in rules:gmatch("[^\n]+") do
@@ -370,7 +373,10 @@ function M.controller(e)
         s.quarantine = #snap > 0 and snap or nil
     end
 
-    local function check_flows_active(port)
+    local function check_flows_active(port, section_name)
+        if section_name and section_name ~= "discord" and section_name ~= "discord_voice" then
+            return false
+        end
         local now = e.uptime()
         if (now - last_flow_check) < 10 then
             return cached_flows_active
@@ -408,7 +414,7 @@ function M.controller(e)
         if not active.restore_requested_at then
             active.restore_requested_at = now
         end
-        local flows_active = check_flows_active(active.port)
+        local flows_active = check_flows_active(active.port, active.section)
         if flows_active then
             idle_since = nil
         elseif not idle_since then
@@ -480,15 +486,16 @@ function M.controller(e)
         end
         for _,ip in ipairs(ips) do e.check(e.public(ip),"switch_guard") end
         local id=s.winner
-        local saved=e.catalog(s.port)[s.rows[1].id]
-        if active and (active.port~=s.port or active.id~=id or not valid(e,active)) then retire(s) end
+        local saved=(e.catalog(s.port)[s.rows[1].id]) or (s.saved_block or "")
+        local sec_name=s.section or (s.target=="youtube" and "youtube" or "discord")
+        if active and (active.port~=s.port or active.id~=id or active.section~=sec_name or not valid(e,active)) then retire(s) end
         if active then
             local t="inet "..active.tab.." tested"
             apply(e,active,"flush set "..t.."\nadd element "..t.." { "..table.concat(ips,", ").." }\n",false)
             active.restore_requested_at=nil
             idle_since=nil
         else
-            local a=M.preflight(e,s.port,saved)
+            local a=M.preflight(e,s.port,saved,sec_name)
             local rules=M.rules(a,ips)
             apply(e,a,rules,true)
             local cmd={e.nf,"--qnum="..a.q,"--dpi-desync-fwmark=0x40000000"}
@@ -497,6 +504,7 @@ function M.controller(e)
             table.insert(dry,2,"--dry-run")
             e.run(dry,"unsupported")
             a.id=id
+            a.section=sec_name
             a.ready=e.dir.."/"..a.tab..".ready"
             a.stop=e.dir.."/"..a.tab..".stop"
             a.pid=e.check(nixio.fork(),"fork")
@@ -511,7 +519,7 @@ function M.controller(e)
             e.check(guards[a.pid] and fs.stat(a.ready),"switch_guard")
         end
         active.until_time=now+ttl
-        s.switched={id=id,port=s.port,expires=os.time()+ttl,addresses=#ips,restore_pending=false}
+        s.switched={id=id,port=s.port,section=sec_name,expires=os.time()+ttl,addresses=#ips,restore_pending=false}
         sync_quarantine_state(s)
     end
     return {compare=compare,retire=retire,tick=tick}

@@ -171,9 +171,65 @@ function configureGridSection(sectionRef, type, title, addTitle) {
 
 const expert = new URL(window.location.href).searchParams.get("expert") === "1";
 
+function makeGeminiSparkIcon() {
+  if (typeof document === "undefined" || typeof document.createElementNS !== "function") {
+    return E("span", { class: "lh-brand-header__spark", "aria-hidden": "true" }, "*");
+  }
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("class", "lh-brand-header__spark");
+  svg.setAttribute("aria-hidden", "true");
+  const defs = document.createElementNS(ns, "defs");
+  const grad = document.createElementNS(ns, "linearGradient");
+  grad.setAttribute("id", "lh-gemini-grad");
+  grad.setAttribute("x1", "0%");
+  grad.setAttribute("y1", "0%");
+  grad.setAttribute("x2", "100%");
+  grad.setAttribute("y2", "100%");
+  const stops = [
+    ["0%", "#4285f4"],
+    ["55%", "#9b72cb"],
+    ["100%", "#d96570"],
+  ];
+  for (const [offset, color] of stops) {
+    const s = document.createElementNS(ns, "stop");
+    s.setAttribute("offset", offset);
+    s.setAttribute("stop-color", color);
+    grad.appendChild(s);
+  }
+  defs.appendChild(grad);
+  svg.appendChild(defs);
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute(
+    "d",
+    "M12 2C12.7 7.1 16.9 11.3 22 12C16.9 12.7 12.7 16.9 12 22C11.3 16.9 7.1 12.7 2 12C7.1 11.3 11.3 7.1 12 2Z",
+  );
+  path.setAttribute("fill", "url(#lh-gemini-grad)");
+  svg.appendChild(path);
+  return svg;
+}
+
 function pageShell(rendered) {
+  const url = new URL(window.location.href);
+  if (expert) url.searchParams.delete("expert");
+  else url.searchParams.set("expert", "1");
+  const en = /^en/i.test(document.documentElement.lang || "");
+  const switchMode = E(
+    "a",
+    { class: "lc-mode", href: url.href },
+    expert
+      ? en
+        ? "Control center"
+        : "Центр управления"
+      : en
+        ? "Expert mode"
+        : "Экспертный режим",
+  );
+
   const brandHeader = E("header", { class: "lh-brand-header" }, [
     E("div", { class: "lh-brand-header__identity" }, [
+      makeGeminiSparkIcon(),
       E("div", { class: "lh-wordmark" }, [
         E(
           "span",
@@ -201,21 +257,6 @@ function pageShell(rendered) {
     ),
   ]);
 
-  const url = new URL(window.location.href);
-  if (expert) url.searchParams.delete("expert");
-  else url.searchParams.set("expert", "1");
-  const en = /^en/i.test(document.documentElement.lang || "");
-  const switchMode = E(
-    "a",
-    { class: "lc-mode", href: url.href },
-    expert
-      ? en
-        ? "Control center"
-        : "Центр управления"
-      : en
-        ? "Expert mode"
-        : "Экспертный режим",
-  );
   return E(
     "div",
     {
@@ -682,6 +723,12 @@ const EntryPoint = {
     });
 
     const rendered = await loghorizonMap.render();
+    if (rendered && typeof rendered.querySelector === "function") {
+      const tabMenu = rendered.querySelector(".cbi-tabmenu");
+      if (tabMenu && tabMenu.parentElement) {
+        tabMenu.parentElement.classList.add("lh-tachyon-grid");
+      }
+    }
     main.coreService({
       waitForLogWatcherStart: loadUiCapabilities,
       logWatcherStartDelayMs: 5000,

@@ -169,14 +169,14 @@ ${PartialStyles}
     opacity: 0;
     transform: translateY(10px);
     transition: opacity 0.25s ease, transform 0.25s ease;
-    padding: 11px 16px;
-    border-radius: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    background-color: #1c1c1f;
-    color: #f5f5f7;
+    padding: 12px 18px;
+    border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background-color: #282a2c;
+    color: #e3e3e3;
     font-size: 13px;
     font-weight: 500;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.48);
     width: 100%;
     min-width: 0;
     box-sizing: border-box;
@@ -187,15 +187,15 @@ ${PartialStyles}
 }
 
 .lgh-toast-success {
-    border-color: rgba(48, 209, 88, 0.45);
-    background-color: #132219;
-    color: #d7fbe1;
+    border-color: rgba(129, 201, 149, 0.42);
+    background-color: #18291f;
+    color: #ceead6;
 }
 
 .lgh-toast-error {
-    border-color: rgba(255, 69, 58, 0.45);
-    background-color: #251516;
-    color: #ffd9d6;
+    border-color: rgba(242, 139, 130, 0.42);
+    background-color: #2d1b1c;
+    color: #fad2cf;
 }
 
 .lgh-toast.visible {
@@ -261,27 +261,31 @@ ${PartialStyles}
 }
 
 .lh-shell {
-    --lh-canvas: #0b0b0c;
-    --lh-surface: #141416;
-    --lh-surface-hover: #1c1c1f;
-    --lh-surface-raised: #1c1c1f;
-    --lh-elevated: #26262b;
-    --lh-border: rgba(255, 255, 255, 0.09);
-    --lh-border-strong: rgba(255, 255, 255, 0.16);
-    --lh-ink: #f5f5f7;
-    --lh-muted: #a1a1a6;
-    --lh-faint: #7f7f84;
-    --lh-primary: #0a84ff;
-    --lh-primary-hover: #409cff;
+    --lh-canvas: #131314;
+    --lh-surface: #1e1f20;
+    --lh-surface-hover: #282a2c;
+    --lh-surface-raised: #282a2c;
+    --lh-elevated: #333537;
+    --lh-active-pill: #004a77;
+    --lh-active-ink: #c2e7ff;
+    --lh-border: rgba(255, 255, 255, 0.08);
+    --lh-border-strong: rgba(255, 255, 255, 0.15);
+    --lh-ink: #e3e3e3;
+    --lh-muted: #c4c7c5;
+    --lh-faint: #8e918f;
+    --lh-primary: #a8c7fa;
+    --lh-primary-fill: #0b57d0;
+    --lh-primary-hover: #1b6ef3;
     --lh-primary-ink: #ffffff;
-    --lh-ok: #30d158;
-    --lh-warning: #ff9f0a;
-    --lh-danger: #ff453a;
-    --lh-radius-sm: 6px;
-    --lh-radius-md: 8px;
-    --lh-radius-lg: 12px;
-    --lh-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "Inter", system-ui, sans-serif;
-    --lh-font-mono: "SF Mono", ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+    --lh-ok: #81c995;
+    --lh-warning: #fdd663;
+    --lh-danger: #f28b82;
+    --lh-radius-sm: 10px;
+    --lh-radius-md: 14px;
+    --lh-radius-lg: 20px;
+    --lh-radius-pill: 999px;
+    --lh-font-sans: "Google Sans", "Product Sans", "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    --lh-font-mono: "JetBrains Mono", "Cascadia Code", "SF Mono", ui-monospace, Consolas, monospace;
     --background-color-high: var(--lh-surface);
     --background-color-medium: var(--lh-surface-raised);
     --background-color-low: var(--lh-border);
@@ -295,15 +299,16 @@ ${PartialStyles}
     --success-color-medium: var(--lh-ok);
     --warn-color-medium: var(--lh-warning);
     --error-color-medium: var(--lh-danger);
-    --link-color: var(--lh-primary-hover);
-    --link-color-dark: var(--lh-primary);
+    --link-color: var(--lh-primary);
+    --link-color-dark: var(--lh-primary-hover);
     color-scheme: dark;
+    position: relative;
     box-sizing: border-box;
     width: 100%;
     min-width: 0;
-    padding: 8px 28px 24px;
+    padding: 16px 24px 26px;
     border: 1px solid var(--lh-border);
-    border-radius: var(--lh-radius-lg);
+    border-radius: 24px;
     color: var(--lh-ink);
     background: var(--lh-canvas);
     font-family: var(--lh-font-sans);
@@ -326,17 +331,47 @@ ${PartialStyles}
 .lh-brand-header {
     position: static;
     z-index: auto;
-    background: none;
+    background: var(--lh-surface);
     box-shadow: none;
     color: inherit;
     overflow: visible;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    align-items: end;
-    gap: 12px 24px;
-    margin: 0 0 20px;
-    padding: 16px 0 14px;
-    border-bottom: 1px solid var(--lh-border);
+    align-items: center;
+    gap: 12px 20px;
+    margin: 0 0 18px;
+    padding: 12px 196px 12px 18px;
+    border: 1px solid var(--lh-border);
+    border-radius: var(--lh-radius-lg);
+}
+
+.lh-shell > .lc-mode {
+    position: absolute;
+    top: 26px;
+    right: 40px;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    margin: 0;
+    padding: 0 16px;
+    border: 1px solid var(--lh-border-strong);
+    border-radius: var(--lh-radius-pill);
+    background: var(--lh-surface-raised);
+    color: var(--lh-ink);
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.lh-shell > .lc-mode:hover {
+    background: var(--lh-active-pill);
+    border-color: rgba(194, 231, 255, 0.28);
+    color: var(--lh-active-ink);
+    text-decoration: none;
 }
 
 /* Argon paints a bar over every <header> with a pseudo-element, absolutely
@@ -356,35 +391,53 @@ ${PartialStyles}
 
 .lh-brand-header__identity {
     display: flex;
-    align-items: baseline;
-    gap: 12px;
+    align-items: center;
+    gap: 10px;
     min-width: 0;
+}
+
+.lh-brand-header__spark {
+    width: 22px;
+    height: 22px;
+    flex: 0 0 auto;
+    display: block;
+}
+
+.lh-brand-header__actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
 }
 
 .lh-wordmark {
     color: var(--lh-ink);
-    font-size: clamp(28px, 4vw, 42px);
-    font-weight: 650;
-    letter-spacing: -0.055em;
-    line-height: 0.95;
+    font-size: clamp(22px, 2.4vw, 28px);
+    font-weight: 600;
+    letter-spacing: -0.04em;
+    line-height: 1;
 }
 
 .lh-wordmark__in {
+    background: linear-gradient(135deg, #669df6 0%, #a8c7fa 55%, #c58af9 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
     color: var(--lh-primary);
+    -webkit-text-fill-color: transparent;
 }
 
 .lh-brand-header__edition {
     display: inline-flex;
     align-items: center;
-    padding: 3px 9px;
+    padding: 3px 10px;
     border-radius: 999px;
     border: 1px solid var(--lh-border);
-    background: var(--lh-elevated);
+    background: var(--lh-surface-raised);
     color: var(--lh-muted);
     font-family: var(--lh-font-mono);
     font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
+    font-weight: 500;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
 }
 
@@ -393,8 +446,31 @@ ${PartialStyles}
     color: var(--lh-muted);
     font-size: 13px;
     line-height: 1.4;
-    text-align: right;
+    text-align: left;
     text-wrap: pretty;
+}
+
+.lh-shell .lc-mode {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 0 16px;
+    border: 1px solid var(--lh-border-strong);
+    border-radius: var(--lh-radius-pill);
+    background: var(--lh-surface-raised);
+    color: var(--lh-ink);
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.lh-shell .lc-mode:hover {
+    background: var(--lh-elevated);
+    border-color: var(--lh-primary);
+    color: var(--lh-ink);
 }
 
 /* The map title and description are empty by construction; the rule stays as
@@ -464,8 +540,8 @@ ${PartialStyles}
     flex-wrap: wrap;
     align-items: center;
     gap: 4px;
-    margin: 12px 0 16px;
-    padding: 4px;
+    margin: 0 0 16px;
+    padding: 6px;
     border: 1px solid var(--lh-border);
     border-radius: var(--lh-radius-lg);
     background: var(--lh-surface);
@@ -487,7 +563,7 @@ ${PartialStyles}
     margin: 0;
     padding: 0;
     border: 0;
-    border-radius: var(--lh-radius-md);
+    border-radius: var(--lh-radius-pill);
     background: transparent;
     overflow: visible;
     line-height: 1;
@@ -496,19 +572,19 @@ ${PartialStyles}
 .lh-shell .cbi-tabmenu li a,
 .lh-shell .cbi-tabmenu > li > a {
     height: auto;
-    min-height: 34px;
+    min-height: 36px;
     overflow: visible;
-    line-height: 1.2;
+    line-height: 1.25;
     box-sizing: border-box;
     display: inline-flex;
     align-items: center;
-    padding: 8px 13px;
-    border-radius: var(--lh-radius-md);
+    padding: 8px 15px;
+    border-radius: var(--lh-radius-pill);
     color: var(--lh-muted);
     font-size: 13px;
     font-weight: 500;
     text-decoration: none;
-    transition: background-color 120ms ease, color 120ms ease;
+    transition: background-color 140ms ease, color 140ms ease;
 }
 
 .lh-shell .cbi-tabmenu li a:hover,
@@ -520,10 +596,49 @@ ${PartialStyles}
 
 .lh-shell .cbi-tabmenu li.cbi-tab a,
 .lh-shell .cbi-tabmenu li.cbi-tab a:hover {
-    color: var(--lh-primary-ink);
-    background: var(--lh-primary);
+    color: var(--lh-active-ink);
+    background: var(--lh-active-pill);
     font-weight: 600;
     outline: 0;
+}
+
+@media (min-width: 960px) {
+    .lh-shell .lh-tachyon-grid {
+        display: grid !important;
+        grid-template-columns: 224px minmax(0, 1fr);
+        column-gap: 18px;
+        align-items: start;
+        width: 100%;
+    }
+
+    .lh-shell .lh-tachyon-grid > .cbi-tabmenu {
+        grid-column: 1;
+        grid-row: 1 / span 12;
+        flex-direction: column;
+        align-items: stretch;
+        position: sticky;
+        top: 14px;
+        margin: 0;
+        padding: 10px;
+        gap: 3px;
+    }
+
+    .lh-shell .lh-tachyon-grid > .cbi-tabmenu > li {
+        width: 100%;
+    }
+
+    .lh-shell .lh-tachyon-grid > .cbi-tabmenu > li > a {
+        width: 100%;
+        justify-content: flex-start;
+        padding: 10px 16px;
+    }
+
+    .lh-shell .lh-tachyon-grid > .cbi-section,
+    .lh-shell .lh-tachyon-grid > [data-tab],
+    .lh-shell .lh-tachyon-grid > .cbi-page-actions {
+        grid-column: 2;
+        min-width: 0;
+    }
 }
 
 .lh-shell .cbi-section,
@@ -531,6 +646,48 @@ ${PartialStyles}
     border: 1px solid var(--lh-border);
     border-radius: var(--lh-radius-lg);
     background: var(--lh-surface);
+}
+
+.lh-action-cell {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.lh-dpi-auto-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(168, 199, 250, 0.35);
+    background: rgba(0, 74, 119, 0.65);
+    color: var(--lh-active-ink, #c2e7ff);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+.lh-dpi-auto-box {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    border: 1px solid var(--lh-border, rgba(255, 255, 255, 0.1));
+    background: var(--lh-surface-raised, #282a2c);
+}
+
+.lh-dpi-auto-note {
+    font-size: 13px;
+    color: var(--lh-muted, #c4c7c5);
+}
+
+.lh-dpi-auto-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
 }
 
 .lh-shell table,
@@ -697,17 +854,17 @@ ${PartialStyles}
 .lh-shell .btn,
 .lh-shell .cbi-button {
     border: 1px solid var(--lh-border-strong);
-    border-radius: var(--lh-radius-sm);
+    border-radius: var(--lh-radius-pill);
     color: var(--lh-ink);
     background: var(--lh-surface-raised);
     font-weight: 500;
-    transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
 }
 
 .lh-shell .btn:hover:not(:disabled),
 .lh-shell .cbi-button:hover:not(:disabled) {
     background: var(--lh-elevated);
-    border-color: var(--lh-border-strong);
+    border-color: var(--lh-primary);
 }
 
 .lh-shell .btn:focus-visible,
@@ -723,9 +880,9 @@ ${PartialStyles}
 .lh-shell .cbi-button-add,
 .lh-shell .cbi-button-apply,
 .lh-shell .cbi-button-save {
-    border-color: var(--lh-primary);
+    border-color: var(--lh-primary-fill);
     color: var(--lh-primary-ink);
-    background: var(--lh-primary);
+    background: var(--lh-primary-fill);
 }
 
 .lh-shell .cbi-button-positive:hover:not(:disabled),
@@ -756,7 +913,7 @@ ${PartialStyles}
 .lh-shell .cbi-button-negative:hover:not(:disabled),
 .lh-shell .cbi-button-remove:hover:not(:disabled),
 .lh-shell .cbi-button-reset:hover:not(:disabled) {
-    background: rgba(255, 69, 58, 0.12) !important;
+    background: rgba(242, 139, 130, 0.14) !important;
 }
 
 /* Notifications render outside the shell, so these rules are unscoped and
@@ -771,14 +928,14 @@ ${PartialStyles}
 .alert-message.lgh-log-error-notification,
 .alert-message.lgh-component-update-notification,
 .alert-message.lgh-capability-error-notification {
-    background: #18181b !important;
-    color: #f5f5f7;
-    border: 1px solid rgba(255, 69, 58, 0.45);
-    border-radius: 10px;
+    background: #1e1f20 !important;
+    color: #e3e3e3;
+    border: 1px solid rgba(242, 139, 130, 0.42);
+    border-radius: 16px;
 }
 
 .alert-message.lgh-component-update-notification {
-    border-color: rgba(255, 159, 10, 0.45);
+    border-color: rgba(253, 214, 99, 0.42);
 }
 
 .alert-message.lgh-log-error-notification *,
@@ -790,21 +947,21 @@ ${PartialStyles}
 .alert-message.lgh-log-error-notification h4,
 .alert-message.lgh-capability-error-notification h4 {
     background: none;
-    color: #ff6961;
+    color: #f28b82;
 }
 
 .alert-message.lgh-component-update-notification h4 {
     background: none;
-    color: #ff9f0a;
+    color: #fdd663;
 }
 
 .alert-message.lgh-log-error-notification .btn,
 .alert-message.lgh-component-update-notification .btn,
 .alert-message.lgh-capability-error-notification .btn {
-    color: #f5f5f7;
+    color: #e3e3e3;
     background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 999px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -894,6 +1051,12 @@ body.modal-overlay-active > #modal_overlay > .modal.cbi-modal .cbi-value-field t
     .lh-brand-header {
         grid-template-columns: 1fr;
         align-items: start;
+        padding: 12px 14px;
+    }
+
+    .lh-shell > .lc-mode {
+        position: static;
+        margin: -6px 0 12px;
     }
 
     .lh-brand-header__description {

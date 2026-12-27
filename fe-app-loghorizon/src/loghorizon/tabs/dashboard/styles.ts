@@ -101,7 +101,7 @@ export const styles = `
 
 .lgh_dashboard-page__widgets-section__item {
     border: 1px solid var(--lh-border, var(--background-color-low, rgba(255, 255, 255, 0.09)));
-    border-radius: var(--lh-radius-lg, 12px);
+    border-radius: var(--lh-radius-lg, 20px);
     padding: 16px;
     min-width: 0;
 }
@@ -167,7 +167,7 @@ export const styles = `
 .lgh_dashboard-page__outbound-section {
     margin-top: 12px;
     border: 1px solid var(--lh-border, var(--background-color-low, rgba(255, 255, 255, 0.09)));
-    border-radius: var(--lh-radius-lg, 12px);
+    border-radius: var(--lh-radius-lg, 20px);
     padding: 16px;
 }
 
@@ -341,9 +341,9 @@ export const styles = `
 .lgh_dashboard-page__subscription-meta__announce {
     margin: 8px 0 0;
     border: 1px solid var(--lh-border, rgba(255, 255, 255, 0.09));
-    border-radius: var(--lh-radius-sm, 6px);
+    border-radius: var(--lh-radius-sm, 12px);
     padding: 6px 10px;
-    background: rgba(10, 132, 255, 0.08);
+    background: var(--lh-primary-soft, rgba(168, 199, 250, 0.14));
     color: var(--text-color-medium);
     line-height: 1.35;
     overflow-wrap: anywhere;
@@ -376,7 +376,7 @@ export const styles = `
 
 .lgh_dashboard-page__outbound-grid__item {
     border: 1px solid var(--lh-border, var(--background-color-low, rgba(255, 255, 255, 0.09)));
-    border-radius: var(--lh-radius-lg, 12px);
+    border-radius: var(--lh-radius-md, 16px);
     padding: 12px;
     transition: border-color 140ms ease, background-color 140ms ease;
     min-width: 0;

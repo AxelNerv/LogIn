@@ -736,6 +736,58 @@ function start_rule(cfg, section, index_value) {
     }
 }
 
+function restart_rule(cfg, target_name) {
+    target_name = as_string(target_name);
+    if (target_name == "") {
+        log_message("restart-rule requires a section name", "error");
+        exit(1);
+    }
+
+    let sections = enabled_sections(cfg);
+    let found_section = null;
+    let found_index = 0;
+    let index_value = 1;
+    for (let section in sections) {
+        if (section_name(section) == target_name) {
+            found_section = section;
+            found_index = index_value;
+            break;
+        }
+        index_value++;
+    }
+
+    if (found_section == null) {
+        log_message("Cannot restart " + cfg.status_label + " rule '" + target_name + "': enabled section not found", "error");
+        exit(1);
+    }
+
+    if (!provider_available(cfg)) {
+        log_message("Cannot restart " + cfg.status_label + " rule '" + target_name + "': provider binary is not available at " + cfg.provider_bin, "error");
+        exit(1);
+    }
+
+    if (!ensure_runtime_dirs(cfg)) {
+        log_message("Failed to prepare the logIn " + cfg.status_label + " state directory in " + cfg.state_dir + ". Aborted.", "fatal");
+        exit(1);
+    }
+
+    let queue = queue_number(cfg, found_index);
+    let raw_opt = expand_strategy(cfg, raw_strategy(cfg, found_section));
+    validate_strategy_or_exit(cfg, target_name, queue, raw_opt);
+
+    let pidfile = cfg.pid_dir + "/" + target_name + ".pid";
+    let child_pidfile = cfg.child_pid_dir + "/" + target_name + ".pid";
+    kill_pidfile_process(pidfile, "", "supervisor");
+    kill_pidfile_process(child_pidfile, "", cfg.binary_name);
+    sleep(300);
+    kill_pidfile_process(pidfile, "9", "supervisor");
+    kill_pidfile_process(child_pidfile, "9", cfg.binary_name);
+    try { fs.unlink(pidfile); } catch (e) {}
+    try { fs.unlink(child_pidfile); } catch (e) {}
+
+    start_rule(cfg, found_section, found_index);
+}
+
 function start_runtime(cfg) {
     stop_runtime(cfg);
 
@@ -976,6 +1028,8 @@ function run(provider, argv) {
         supervisor(cfg, argv[1], argv[2], argv[3], argv[4], argv[5] || "");
     else if (mode == "start-runtime")
         start_runtime(cfg);
+    else if (mode == "restart-rule")
+        restart_rule(cfg, argv[1]);
     else if (mode == "stop-runtime")
         stop_runtime(cfg);
     else if (mode == "create-nft-rules")

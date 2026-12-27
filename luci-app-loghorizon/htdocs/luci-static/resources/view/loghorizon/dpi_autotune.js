@@ -6,6 +6,15 @@
 const en = /^en/i.test(document.documentElement.lang || "");
 const t = (ru, english) => (en ? english : ru);
 const labels = {
+  discord_full: t(
+    "Discord · FullAuto (голос, видео, экран, украшения)",
+    "Discord · FullAuto (voice, video, screen, decorations)",
+  ),
+  youtube: t("YouTube · 443 (видео и CDN)", "YouTube · 443 (video & CDN)"),
+  all_auto: t(
+    "Все DPI-секции с автоподбором",
+    "All DPI sections with auto-tune",
+  ),
   rtc: t("Discord RTC · авто", "Discord RTC · auto"),
   rtc2096: "Discord RTC · 2096",
   rtc2053: "Discord RTC · 2053",
@@ -13,18 +22,17 @@ const labels = {
   rtc2087: "Discord RTC · 2087",
   rtc8443: "Discord RTC · 8443",
   gateway: "Discord Gateway · 443",
-  youtube: "YouTube · 443",
 };
 const modes = {
+  auto: t("Авто · подбор и применение", "Auto · tune and apply"),
   once: t("Одна серия", "One round"),
   hour: t("Час · 4 серии", "One hour · 4 rounds"),
   watch: t("В фоне · каждые 30 минут", "Background · every 30 minutes"),
-  auto: t("Авто · только новые TCP", "Auto · new TCP only"),
 };
 const messages = {
   switch_guard: t(
-    "Не удалось безопасно выделить новые подключения Discord. Автопереключение остановлено.",
-    "Could not safely isolate new Discord connections. Automatic switching stopped.",
+    "Не удалось безопасно выделить новые подключения. Автопереключение остановлено.",
+    "Could not safely isolate new connections. Automatic switching stopped.",
   ),
   ports_busy: t(
     "Порты для тестов заняты. Повтори позже.",
@@ -32,12 +40,20 @@ const messages = {
   ),
   busy: t("Уже идёт сравнение.", "A comparison is running."),
   no_rtc: t(
-    "На этом порту сейчас нет активного шлюза Discord. Выбери порт текущего звонка или Gateway.",
-    "No active Discord gateway on this port. Choose the current call port or Gateway.",
+    "На этом порту сейчас нет активного шлюза Discord. Выбери Discord FullAuto, порт текущего звонка или Gateway.",
+    "No active Discord gateway on this port. Choose Discord FullAuto, the active call port or Gateway.",
+  ),
+  no_host: t(
+    "В секции не найдено активных доменов для проверки. Открой сайт из этой секции или укажи домен.",
+    "No active or configured hosts found for this section.",
+  ),
+  no_auto_sections: t(
+    "Нет включённых секций Zapret для автоподбора.",
+    "No enabled Zapret sections available for auto-tune.",
   ),
   unsupported: t(
-    "Сохранённый профиль отсутствует или не входит в проверенный каталог.",
-    "Saved policy is missing or not in the supported catalog.",
+    "Сохранённый профиль отсутствует или не прошёл проверку nfqws.",
+    "Saved policy is missing or failed nfqws dry-run.",
   ),
   storage: t(
     "Не удалось записать результат в память роутера.",
@@ -72,10 +88,19 @@ const messages = {
     "Check test table cleanup on the router.",
   ),
   deadline: t("Серия остановлена по таймеру.", "Round timed out."),
-  rate_limited: t("Сервер ограничил частоту запросов. Проверка остановлена.", "Server rate limit reached. Test stopped."),
-  curl_format: t("Версия curl не поддерживает проверку соединения.", "This curl version cannot verify connection reuse."),
+  rate_limited: t(
+    "Сервер ограничил частоту запросов. Проверка остановлена.",
+    "Server rate limit reached. Test stopped.",
+  ),
+  curl_format: t(
+    "Версия curl не поддерживает проверку соединения.",
+    "This curl version cannot verify connection reuse.",
+  ),
   invalid: t("Некорректные параметры проверки.", "Invalid test parameters."),
-  pipe: t("Не удалось открыть канал процесса проверки.", "Could not open worker pipe."),
+  pipe: t(
+    "Не удалось открыть канал процесса проверки.",
+    "Could not open worker pipe.",
+  ),
 };
 const sampleReasons = {
   held: t("готово", "passed"),
@@ -113,7 +138,7 @@ const formatSampleReason = (reason, running) => {
 const phases = {
   idle: t("Готов к запуску", "Ready"),
   starting: t("Запуск", "Starting"),
-  preparing: t("Проверка изоляции", "Checking isolation"),
+  preparing: t("Сканирование и изоляция", "Scanning & isolation"),
   testing: t("Сравнение профилей", "Comparing profiles"),
   waiting: t("До следующей серии", "Waiting for next round"),
   waiting_rtc: t(
@@ -127,38 +152,90 @@ const phases = {
 const style = `
 #cbi-loghorizon-dpi_autotune > h3 {display:none}
 #cbi-loghorizon-dpi_autotune-_mount_node {display:block!important;width:100%!important;padding:0!important;margin:0!important}
-.lh-auto {padding:clamp(12px,2vw,20px);width:100%;min-width:0;box-sizing:border-box;font-variant-numeric:tabular-nums;line-height:1.5}
+.lh-auto {padding:clamp(14px,2vw,22px);width:100%;min-width:0;box-sizing:border-box;font-variant-numeric:tabular-nums;line-height:1.5}
 .lh-auto * {box-sizing:border-box;min-width:0}
-.lh-auto .la-tools,.lh-auto .la-top {display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+.lh-auto .la-tools,.lh-auto .la-top,.lh-auto .la-chips,.lh-auto .la-actions {display:flex;gap:10px;flex-wrap:wrap;align-items:end}
 .lh-auto .la-top {align-items:center;justify-content:space-between;margin-bottom:12px}
-.lh-auto .la-title {font-size:18px;font-weight:650;color:var(--lh-ink,#f5f5f7);letter-spacing:-0.01em}
-.lh-auto .la-note {color:var(--lh-muted,#a1a1a6);font-size:13px;overflow-wrap:anywhere}
-.lh-auto .la-tools {margin:18px 0}
-.lh-auto .la-tools label {flex:1 1 190px;font-size:13px;color:var(--lh-muted,#a1a1a6)}
-.lh-auto .la-tools select {display:block;width:100%!important;max-width:100%!important;margin-top:6px;height:40px}
-.lh-auto .la-tools button {margin:0;min-height:40px}
-.lh-auto .la-report {display:grid;gap:12px}
-.lh-auto .la-status {font-weight:600;color:var(--lh-ink,#f5f5f7);overflow-wrap:anywhere}
+.lh-auto .la-title {font-size:19px;font-weight:600;color:var(--lh-ink,#e3e3e3);letter-spacing:-0.015em}
+.lh-auto .la-note {color:var(--lh-muted,#c4c7c5);font-size:13px;overflow-wrap:anywhere}
+.lh-auto .la-tools {margin:16px 0}
+.lh-auto .la-tools label {flex:1 1 210px;font-size:13px;color:var(--lh-muted,#c4c7c5)}
+.lh-auto .la-tools select {display:block;width:100%!important;max-width:100%!important;margin-top:6px;height:40px;border-radius:12px}
+.lh-auto .la-tools button {margin:0;min-height:40px;border-radius:999px;padding:0 18px}
+.lh-auto .la-report {display:grid;gap:14px}
+.lh-auto .la-status {font-weight:600;color:var(--lh-ink,#e3e3e3);overflow-wrap:anywhere}
+.lh-auto .la-chips {align-items:center;gap:8px}
+.lh-auto .la-chip {display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;border:1px solid var(--lh-border,rgba(255,255,255,.1));background:var(--lh-surface-raised,#282a2c);color:var(--lh-ink,#e3e3e3);font-size:12px}
+.lh-auto .la-chip--ok {border-color:rgba(129,201,149,.35);background:rgba(129,201,149,.12);color:var(--lh-ok,#81c995)}
+.lh-auto .la-chip--warn {border-color:rgba(253,214,99,.35);background:rgba(253,214,99,.12);color:var(--lh-warning,#fdd663)}
 .lh-auto .la-cards {display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}
-.lh-auto .la-card {padding:16px;border:1px solid var(--lh-border,rgba(255,255,255,.09));border-radius:var(--lh-radius-lg,12px);background:var(--lh-surface-raised,#1c1c1f);overflow-wrap:anywhere;transition:border-color 140ms ease}
-.lh-auto .la-best {border-color:var(--lh-ok,#30d158);background:rgba(48,209,88,.06)}
-.lh-auto .la-num {display:block;font-size:22px;font-weight:650;color:var(--lh-ink,#f5f5f7);margin:10px 0 4px}
-.lh-auto .la-tag {display:inline-flex;font-size:11px;font-weight:600;color:var(--lh-muted,#a1a1a6);margin-bottom:4px}
-.lh-auto .la-result {border:1px solid rgba(48,209,88,.35);border-radius:var(--lh-radius-md,8px);padding:10px 14px;background:rgba(48,209,88,.1);color:var(--lh-ink,#f5f5f7);overflow-wrap:anywhere}
-.lh-auto .la-error {border:1px solid rgba(255,159,10,.38);border-radius:var(--lh-radius-md,8px);padding:10px 14px;background:rgba(255,159,10,.1);color:var(--lh-warning,#ff9f0a)}
-.lh-auto progress {width:100%;height:6px;accent-color:var(--lh-primary,#0a84ff)}
+.lh-auto .la-card {padding:16px;border:1px solid var(--lh-border,rgba(255,255,255,.08));border-radius:var(--lh-radius-lg,18px);background:var(--lh-surface-raised,#282a2c);overflow-wrap:anywhere;transition:border-color 140ms ease}
+.lh-auto .la-best {border-color:var(--lh-ok,#81c995);background:rgba(129,201,149,.07)}
+.lh-auto .la-num {display:block;font-size:22px;font-weight:600;color:var(--lh-ink,#e3e3e3);margin:10px 0 4px}
+.lh-auto .la-tag {display:inline-flex;font-size:11px;font-weight:600;color:var(--lh-muted,#c4c7c5);margin-bottom:4px}
+.lh-auto .la-result {border:1px solid rgba(129,201,149,.35);border-radius:var(--lh-radius-md,14px);padding:12px 16px;background:rgba(129,201,149,.1);color:var(--lh-ink,#e3e3e3);overflow-wrap:anywhere}
+.lh-auto .la-error {border:1px solid rgba(253,214,99,.38);border-radius:var(--lh-radius-md,14px);padding:12px 16px;background:rgba(253,214,99,.1);color:var(--lh-warning,#fdd663)}
+.lh-auto .la-sections {margin-top:18px;padding-top:16px;border-top:1px solid var(--lh-border,rgba(255,255,255,.08));display:grid;gap:12px}
+.lh-auto .la-sec-grid {display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr))}
+.lh-auto progress {width:100%;height:6px;accent-color:var(--lh-primary,#a8c7fa);border-radius:999px}
 .lh-auto .la-copy {display:block;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;line-height:1.6;margin-top:10px;font-family:var(--lh-font-mono,ui-monospace,monospace);font-size:12px}
 .lh-auto details {padding:10px 0}
-.lh-auto summary {cursor:pointer;font-weight:600;color:var(--lh-ink,#f5f5f7)}
+.lh-auto summary {cursor:pointer;font-weight:600;color:var(--lh-ink,#e3e3e3)}
 `;
 const line = (cls, text) =>
   E("div", { class: cls }, [document.createTextNode(String(text))]);
+const chip = (text, tone) =>
+  E("span", { class: "la-chip" + (tone ? " la-chip--" + tone : "") }, [
+    document.createTextNode(String(text)),
+  ]);
 const stamp = (sec) =>
   new Date(sec * 1000).toLocaleTimeString([], {
     hour: "2-digit",
     minute: "2-digit",
   });
-function renderReport(s) {
+const subsystemLabel = (sub) => {
+  if (sub.name === "gateway_media")
+    return t("Чат, аватары и украшения · TCP 443", "Chat, avatars & decorations · TCP 443");
+  if (sub.name === "youtube_443")
+    return t("YouTube Web + видео CDN · TCP 443", "YouTube Web + video CDN · TCP 443");
+  if (sub.name && sub.name.startsWith("rtc_"))
+    return t("Голос / видео / экран · TCP ", "Voice / video / screen · TCP ") + sub.port;
+  if (sub.section) return sub.section + " · TCP " + (sub.port || 443);
+  return (sub.name || "TCP") + " · " + (sub.port || 443);
+};
+
+function renderScanned(scanned) {
+  if (!scanned || typeof scanned !== "object") return null;
+  const items = [];
+  if (scanned.gateway) items.push(chip(t("Чат: ", "Chat: ") + scanned.gateway, "ok"));
+  if (scanned.media) items.push(chip(t("Украшения/CDN: ", "Decorations/CDN: ") + scanned.media, "ok"));
+  if (Array.isArray(scanned.rtc_ports)) {
+    items.push(
+      chip(
+        scanned.rtc_ports.length
+          ? t("Видео/экран RTC: TCP ", "Video/screen RTC: TCP ") + scanned.rtc_ports.join(", ")
+          : t("Видео/экран RTC: нет активного звонка", "Video/screen RTC: no active call"),
+        scanned.rtc_ports.length ? "ok" : "",
+      ),
+    );
+  }
+  if (typeof scanned.voice_udp_ok === "boolean") {
+    items.push(
+      chip(
+        t("Голос UDP: ", "Voice UDP: ") +
+          (scanned.voice_udp_ok ? t("защищён", "protected") : t("добавить STUN", "needs STUN")) +
+          (scanned.voice_udp_flows ? " (" + scanned.voice_udp_flows + ")" : ""),
+        scanned.voice_udp_ok ? "ok" : "warn",
+      ),
+    );
+  }
+  if (scanned.web) items.push(chip("Web: " + scanned.web, "ok"));
+  if (scanned.cdn) items.push(chip("CDN: " + scanned.cdn, "ok"));
+  if (scanned.host) items.push(chip(t("Хост: ", "Host: ") + scanned.host, "ok"));
+  return items.length ? E("div", { class: "la-chips" }, items) : null;
+}
+
+function renderReport(s, handlers) {
   const view = [];
   if (s.error)
     return [
@@ -168,7 +245,12 @@ function renderReport(s) {
           t("Не удалось выполнить проверку.", "Check failed."),
       ),
     ];
-  const title = [labels[s.target], phases[s.phase] || phases.idle];
+  const targetTitle =
+    labels[s.target] ||
+    (s.target && s.target.startsWith("section:")
+      ? t("Секция: ", "Section: ") + s.target.slice(8)
+      : s.target);
+  const title = [targetTitle, phases[s.phase] || phases.idle];
   if (s.target === "rtc" && s.port && s.phase !== "waiting_rtc")
     title.splice(1, 0, "TCP " + s.port);
   if (s.running && s.cycles !== 1 && s.phase !== "waiting_rtc")
@@ -178,6 +260,31 @@ function renderReport(s) {
   if (s.running && s.next_run) title.push(stamp(s.next_run));
   else if (s.updated) title.push(stamp(s.updated));
   view.push(line("la-status", title.filter(Boolean).join("  ·  ")));
+
+  const scannedEl = renderScanned(s.scanned);
+  if (scannedEl) view.push(scannedEl);
+
+  if (s.applied) {
+    view.push(
+      line(
+        "la-result",
+        t("Стратегия автоматически применена в секцию ", "Strategy automatically applied to section ") +
+          (s.section || "discord") +
+          t(" (без рестарта sing-box).", " (without restarting sing-box)."),
+      ),
+    );
+  } else if (s.apply_pending) {
+    view.push(
+      line(
+        "la-note",
+        t(
+          "Найдена лучшая стратегия — ждём окончания звонка Discord, чтобы применить без разрыва.",
+          "Better strategy found — waiting for Discord call idle before applying.",
+        ),
+      ),
+    );
+  }
+
   if (s.automatic && s.running) {
     const live = s.switched;
     if (live) {
@@ -188,13 +295,24 @@ function renderReport(s) {
         t("до ", "until ") + stamp(live.expires),
       ];
       if (live.restore_pending)
-        parts.push(t("ждёт паузу в звонке для возврата", "waiting for call idle to restore"));
+        parts.push(
+          t("ждёт паузу в звонке для возврата", "waiting for call idle to restore"),
+        );
       view.push(line("la-result", parts.join(" · ")));
-    } else {
+    } else if (!s.applied) {
       view.push(
-        line("la-note", s.confirming
-          ? t("Кандидат выиграл первую серию. Ждём подтверждения.", "First win. Waiting for confirmation.")
-          : t("Для новых подключений действует сохранённый профиль.", "New connections use the saved profile.")),
+        line(
+          "la-note",
+          s.confirming
+            ? t(
+                "Кандидат выиграл первую серию. Ждём подтверждения.",
+                "First win. Waiting for confirmation.",
+              )
+            : t(
+                "Для новых подключений действует сохранённый профиль.",
+                "New connections use the saved profile.",
+              ),
+        ),
       );
     }
   }
@@ -203,7 +321,12 @@ function renderReport(s) {
       const mins = Math.max(1, Math.ceil((q.remaining || 0) / 60));
       return q.id + " (" + mins + t("м, ур.", "m, L") + (q.strikes || 1) + ")";
     });
-    view.push(line("la-note", t("Карантин стратегий: ", "Strategy quarantine: ") + qList.join(", ")));
+    view.push(
+      line(
+        "la-note",
+        t("Карантин стратегий: ", "Strategy quarantine: ") + qList.join(", "),
+      ),
+    );
   }
   if (s.phase === "testing") {
     view.push(
@@ -224,6 +347,27 @@ function renderReport(s) {
         ),
       ),
     );
+
+  if (Array.isArray(s.subsystems) && s.subsystems.length > 1) {
+    const subCards = s.subsystems.map((sub) => {
+      const best = sub.decision === "candidate";
+      return E("div", { class: "la-card" + (best ? " la-best" : "") }, [
+        line("la-tag", subsystemLabel(sub)),
+        line("la-status", sub.winner || "—"),
+        line("la-note", (sub.hosts || []).join(", ")),
+        line(
+          "la-note",
+          sub.decision === "candidate"
+            ? t("Найден более быстрый/стабильный профиль", "Faster/more stable profile found")
+            : sub.decision === "keep"
+              ? t("Текущий профиль работает стабильно", "Current profile is healthy")
+              : t("Нет однозначного победителя", "Inconclusive"),
+        ),
+      ]);
+    });
+    view.push(E("div", { class: "la-cards" }, subCards));
+  }
+
   if (s.rows && s.rows.length) {
     const cards = s.rows.map((r, i) => {
       const best = r.id === s.winner;
@@ -261,6 +405,29 @@ function renderReport(s) {
     view.push(
       line("la-result", [action, s.winner].filter(Boolean).join(" · ")),
     );
+
+  if (
+    handlers &&
+    !s.running &&
+    !s.applied &&
+    (s.merged_strategy || s.profile) &&
+    s.decision === "candidate"
+  ) {
+    const applyBtn = E(
+      "button",
+      {
+        type: "button",
+        class: "cbi-button cbi-button-save",
+        click: () => handlers.apply(s.section || ""),
+      },
+      [
+        t("Применить стратегию в секцию", "Apply strategy to section") +
+          (s.section ? " (" + s.section + ")" : ""),
+      ],
+    );
+    view.push(E("div", { class: "la-actions" }, [applyBtn]));
+  }
+
   if (s.history && s.history.length > 1) {
     view.push(
       line(
@@ -273,7 +440,7 @@ function renderReport(s) {
       ),
     );
   }
-  if (s.profile)
+  if (s.merged_strategy || s.profile)
     view.push(
       E("details", {}, [
         E("summary", {}, [
@@ -281,44 +448,74 @@ function renderReport(s) {
         ]),
         line(
           "la-note",
-          t(
-            "Только блок для указанного порта. Остальные блоки стратегии нужно сохранить.",
-            "For this port only. Keep the other profile blocks.",
-          ),
+          s.merged_strategy
+            ? t(
+                "Полная собранная стратегия секции (включая сохранённые UDP/HTTP блоки).",
+                "Complete merged section strategy (preserving UDP/HTTP blocks).",
+              )
+            : t(
+                "Только блок для указанного порта. Остальные блоки стратегии нужно сохранить.",
+                "For this port only. Keep the other profile blocks.",
+              ),
         ),
-        line("la-copy", s.profile),
+        line("la-copy", s.merged_strategy || s.profile),
       ]),
     );
   return view;
 }
 function makeEndurance() {
-  const title = t("Демонстрация Discord · TCP 2053", "Discord streaming · TCP 2053");
+  const title = t(
+    "Демонстрация Discord · TCP 2053",
+    "Discord streaming · TCP 2053",
+  );
   const duration = E("select", {}, [
     E("option", { value: "300" }, [t("5 минут", "5 minutes")]),
     E("option", { value: "600" }, [t("10 минут", "10 minutes")]),
   ]);
-  const run = E("button", { type: "button", class: "cbi-button cbi-button-action" },
-    [t("Проверить стабильность", "Check stability")]);
-  const stop = E("button", { type: "button", class: "cbi-button cbi-button-reset" },
-    [t("Завершить тест", "Stop test")]);
+  const run = E(
+    "button",
+    { type: "button", class: "cbi-button cbi-button-action" },
+    [t("Проверить стабильность", "Check stability")],
+  );
+  const stop = E(
+    "button",
+    { type: "button", class: "cbi-button cbi-button-reset" },
+    [t("Завершить тест", "Stop test")],
+  );
   const report = E("div", { class: "la-report", "aria-live": "polite" });
   const panel = E("details", { class: "la-endurance" }, [
     E("summary", {}, [title + t(" · длительный тест", " · long test")]),
-    line("la-note", t(
-      "Запускается отдельно от автопереключения. Сначала проверяется HELLO, затем непрерывность TLS на двух адресах. Нужна активная демонстрация на 2053. Тест не меняет профиль и не проверяет картинку у зрителя.",
-      "Runs independently. Checks HELLO, then TLS continuity on two addresses. Requires a stream on port 2053. Leaves profiles unchanged and cannot verify viewer playback.",
-    )),
+    line(
+      "la-note",
+      t(
+        "Запускается отдельно от автопереключения. Сначала проверяется HELLO, затем непрерывность TLS на двух адресах. Нужна активная демонстрация на 2053. Тест не меняет профиль и не проверяет картинку у зрителя.",
+        "Runs independently. Checks HELLO, then TLS continuity on two addresses. Requires a stream on port 2053. Leaves profiles unchanged and cannot verify viewer playback.",
+      ),
+    ),
     E("div", { class: "la-tools" }, [
-      E("label", {}, [t("Длительность", "Duration"), duration]), run, stop,
+      E("label", {}, [t("Длительность", "Duration"), duration]),
+      run,
+      stop,
     ]),
     report,
   ]);
   const verdicts = {
-    candidate: t("Кандидат для проверки в реальном звонке", "Candidate for a live call"),
-    keep: t("Сохранённый профиль выдержал тест", "Saved profile passed the test"),
-    inconclusive: t("Надёжного кандидата определить не удалось", "No conclusive result"),
+    candidate: t(
+      "Кандидат для проверки в реальном звонке",
+      "Candidate for a live call",
+    ),
+    keep: t(
+      "Сохранённый профиль выдержал тест",
+      "Saved profile passed the test",
+    ),
+    inconclusive: t(
+      "Надёжного кандидата определить не удалось",
+      "No conclusive result",
+    ),
   };
-  let timer, pending = false, running = false;
+  let timer,
+    pending = false,
+    running = false;
   function controls() {
     duration.disabled = run.disabled = pending || running;
     stop.disabled = pending || !running;
@@ -328,33 +525,70 @@ function makeEndurance() {
     if (s.error) view.push(line("la-error", messages[s.error] || s.error));
     if (s.duration && s.phase !== "starting") {
       const elapsed = Math.min(s.elapsed || 0, s.duration);
-      view.push(line("la-note", elapsed + " / " + s.duration + t(" секунд", " seconds")));
-      if (s.running) view.push(E("progress", {
-        value: String(elapsed), max: String(s.duration), "aria-label": title,
-      }));
+      view.push(
+        line("la-note", elapsed + " / " + s.duration + t(" секунд", " seconds")),
+      );
+      if (s.running)
+        view.push(
+          E("progress", {
+            value: String(elapsed),
+            max: String(s.duration),
+            "aria-label": title,
+          }),
+        );
     }
     if (s.rows && s.rows.length) {
       const cards = s.rows.map((r, i) => {
         const name = i ? r.id : r.id + t(" · сохранён", " · saved");
-        const info = [line("la-status", name),
-          line("la-tag", "HELLO " + r.hello + "/" + s.addresses +
-            t(" · выдержали ", " · held ") + r.ok + "/" + s.addresses)];
+        const info = [
+          line("la-status", name),
+          line(
+            "la-tag",
+            "HELLO " +
+              r.hello +
+              "/" +
+              s.addresses +
+              t(" · выдержали ", " · held ") +
+              r.ok +
+              "/" +
+              s.addresses,
+          ),
+        ];
         for (const [j, sample] of (r.samples || []).entries()) {
           const label = formatSampleReason(sample.reason, s.running);
-          const text = [t("Адрес ", "Endpoint ") + (j + 1), label,
-            t("ответов ", "replies ") + sample.replies, "RTO " + sample.rto];
+          const text = [
+            t("Адрес ", "Endpoint ") + (j + 1),
+            label,
+            t("ответов ", "replies ") + sample.replies,
+            "RTO " + sample.rto,
+          ];
           if (sample.http) text.push("HTTP " + sample.http);
           info.push(line("la-note", text.join(" · ")));
         }
-        return E("div", { class: "la-card" + (r.id === s.winner ? " la-best" : "") }, info);
+        return E(
+          "div",
+          { class: "la-card" + (r.id === s.winner ? " la-best" : "") },
+          info,
+        );
       });
       view.push(E("div", { class: "la-cards" }, cards));
-      view.push(line("la-note", t(
-        "HTTP 403 показывает, что узел ответил на запрос без авторизации. RTO — тайм-ауты повторной передачи TCP. Доступ к видео оценивается отдельно.",
-        "HTTP 403 shows a response to an unauthenticated request. RTO indicates a TCP retransmission timeout. Playback needs a separate check.",
-      )));
+      view.push(
+        line(
+          "la-note",
+          t(
+            "HTTP 403 показывает, что узел ответил на запрос без авторизации. RTO — тайм-ауты повторной передачи TCP. Доступ к видео оценивается отдельно.",
+            "HTTP 403 shows a response to an unauthenticated request. RTO indicates a TCP retransmission timeout. Playback needs a separate check.",
+          ),
+        ),
+      );
     }
-    if (s.decision) view.push(line("la-result", [verdicts[s.decision], s.winner].filter(Boolean).join(" · ")));
+    if (s.decision)
+      view.push(
+        line(
+          "la-result",
+          [verdicts[s.decision], s.winner].filter(Boolean).join(" · "),
+        ),
+      );
     report.replaceChildren(...view);
   }
   async function request(cmd, args = []) {
@@ -373,7 +607,9 @@ function makeEndurance() {
       draw(s);
       if (running) refresh = cmd === "dpi_long_stop" ? 1000 : 5000;
     } catch (e) {
-      report.replaceChildren(line("la-error", t("Статус теста недоступен.", "Test status unavailable.")));
+      report.replaceChildren(
+        line("la-error", t("Статус теста недоступен.", "Test status unavailable.")),
+      );
       refresh = 10000;
     } finally {
       pending = false;
@@ -398,7 +634,7 @@ function makePanel() {
   const mode = E("select", {}, options(modes));
   const run = E(
     "button",
-    { type: "button", class: "cbi-button cbi-button-action" },
+    { type: "button", class: "cbi-button cbi-button-save" },
     [t("Подобрать", "Compare")],
   );
   const stop = E(
@@ -410,22 +646,23 @@ function makePanel() {
   const report = E("div", { class: "la-report", "aria-live": "polite" });
   const notice = line("la-error", "");
   notice.hidden = true;
+  const sectionsBox = E("div", { class: "la-sections" });
   const panel = E("div", { class: "lh-auto" }, [
     E("style", {}, [style]),
     E("div", { class: "la-top" }, [
       line("la-title", t("Автоподбор DPI", "DPI comparison")),
-      line("la-note", t("Без перезапуска служб", "No service restart")),
+      line("la-note", t("Без перезапуска sing-box", "No sing-box restart")),
     ]),
     line(
       "la-note",
       t(
-        "Три профиля по пять попыток. Роутер создаёт отдельные соединения. Открытые сеансы сохраняют свой профиль.",
-        "Five attempts per profile using separate connections. Open sessions keep their profile.",
+        "Сканирует живые соединения, изолированно сравнивает стратегии и при включённом Авто-режиме обновляет секцию без разрыва активных звонков и VPN.",
+        "Scans live connections, compares strategies in isolation, and updates sections in Auto mode without dropping active calls or VPN.",
       ),
     ),
     E("div", { class: "la-tools" }, [
       E("label", {}, [t("Цель", "Target"), target]),
-      E("label", {}, [t("Период", "Schedule"), mode]),
+      E("label", {}, [t("Режим", "Schedule"), mode]),
       run,
       stop,
     ]),
@@ -433,6 +670,7 @@ function makePanel() {
     E("hr"),
     notice,
     report,
+    sectionsBox,
     makeEndurance(),
   ]);
   let visible = false,
@@ -440,47 +678,186 @@ function makePanel() {
     running = false,
     timer,
     first = true;
-  function describe() {
-    const autoOption = Array.from(mode.children).find((o) => o.value === "auto");
-    autoOption.disabled = target.value === "youtube";
-    if (autoOption.disabled && mode.value === "auto") mode.value = "watch";
-    const text =
-      target.value === "youtube"
-        ? t(
-            "Проверяется начало HTML-страницы. Воспроизведение видео оценивается отдельно.",
-            "Checks initial page HTML only. Playback needs a separate test.",
-          )
-        : target.value === "gateway"
-          ? t(
-              "Проверяется первый ответ шлюза чатов Discord.",
-              "Checks chat gateway HELLO.",
-            )
-          : t(
-              "Нужен активный шлюз Discord на выбранном порту. Проверяется первый ответ HELLO. Звук и видео оцениваются отдельно.",
-              "Requires an active Discord gateway on this port. Measures HELLO only, not media quality.",
-            );
-    const hint =
-      target.value === "rtc"
-        ? t(
-            "Выбор из активных шлюзов по приоритету 2096, 2053, 2083, 2087, 8443, 443. Измеряется первый ответ HELLO.",
-            "Active gateway priority 2096, 2053, 2083, 2087, 8443, 443. Measures initial HELLO.",
-          )
-        : text;
-    if (mode.value === "auto") {
-      note.textContent = hint + " " + t(
-        "После двух побед подряд профиль включится только для новых TCP-соединений Discord к проверенным адресам на этом порту. Повторная проверка каждые 30 минут. «Остановить» вернёт новым соединениям сохранённый профиль. UDP не меняется.",
-        "After two consecutive wins, only new Discord TCP connections to tested addresses on this port switch. Rechecks every 30 minutes. Stop restores the saved profile for new connections. UDP stays unchanged.",
+
+  async function applyStrategy(sectionName) {
+    try {
+      const res = await fs.exec("/usr/bin/loghorizon", [
+        "dpi_auto_apply",
+        sectionName || "",
+      ]);
+      const data = JSON.parse(res.stdout || "{}");
+      if (data && data.ok) {
+        notice.hidden = true;
+        await request("dpi_auto_status");
+        void loadSectionsOverview();
+      } else {
+        notice.textContent = t(
+          "Не удалось применить стратегию: ",
+          "Failed to apply strategy: ",
+        ) + (data.error || "error");
+        notice.hidden = false;
+      }
+    } catch {
+      notice.textContent = t("Ошибка применения стратегии.", "Strategy apply error.");
+      notice.hidden = false;
+    }
+  }
+
+  async function rollbackStrategy(sectionName) {
+    try {
+      const res = await fs.exec("/usr/bin/loghorizon", [
+        "dpi_auto_rollback",
+        sectionName,
+      ]);
+      const data = JSON.parse(res.stdout || "{}");
+      if (data && data.ok) {
+        notice.hidden = true;
+        void loadSectionsOverview();
+      } else {
+        notice.textContent = t(
+          "Не удалось откатить стратегию: ",
+          "Failed to rollback strategy: ",
+        ) + (data.error || "error");
+        notice.hidden = false;
+      }
+    } catch {
+      notice.textContent = t("Ошибка отката стратегии.", "Rollback error.");
+      notice.hidden = false;
+    }
+  }
+
+  async function loadSectionsOverview() {
+    try {
+      const res = await fs.exec("/usr/bin/loghorizon", ["dpi_auto_sections"]);
+      if (res.code !== 0) return;
+      const data = JSON.parse(res.stdout || "{}");
+      if (!data || !Array.isArray(data.sections) || data.sections.length === 0) {
+        sectionsBox.replaceChildren();
+        return;
+      }
+      const cards = data.sections.map((sec) => {
+        const auto = sec.auto || {};
+        const secTarget =
+          sec.id === "discord"
+            ? "discord_full"
+            : sec.id === "youtube"
+              ? "youtube"
+              : "section:" + sec.id;
+        const buttons = [
+          E(
+            "button",
+            {
+              type: "button",
+              class: "cbi-button cbi-button-action",
+              click: () => request("dpi_auto_start", [secTarget, "auto"]),
+            },
+            [t("Подобрать", "Auto-tune")],
+          ),
+        ];
+        if (auto.recommended_strategy && !auto.applied) {
+          buttons.push(
+            E(
+              "button",
+              {
+                type: "button",
+                class: "cbi-button cbi-button-save",
+                click: () => void applyStrategy(sec.id),
+              },
+              [t("Применить", "Apply")],
+            ),
+          );
+        }
+        if (auto.previous_strategy) {
+          buttons.push(
+            E(
+              "button",
+              {
+                type: "button",
+                class: "cbi-button cbi-button-reset",
+                click: () => void rollbackStrategy(sec.id),
+              },
+              [t("Откатить", "Rollback")],
+            ),
+          );
+        }
+        return E("div", { class: "la-card" + (sec.dpi_autotune ? " la-best" : "") }, [
+          line(
+            "la-tag",
+            (sec.dpi_autotune
+              ? t("Автоподбор ВКЛ", "Auto-tune ON")
+              : t("Ручной режим", "Manual")) +
+              (sec.enabled ? "" : t(" · выключена", " · disabled")),
+          ),
+          line("la-status", sec.label || sec.id),
+          line(
+            "la-note",
+            auto.winner
+              ? (auto.applied ? t("Активна: ", "Applied: ") : t("Кандидат: ", "Candidate: ")) +
+                  auto.winner +
+                  (auto.updated_at ? " · " + stamp(auto.updated_at) : "")
+              : t("Ещё не проверялась", "Not checked yet"),
+          ),
+          E("div", { class: "la-actions" }, buttons),
+        ]);
+      });
+      sectionsBox.replaceChildren(
+        line("la-status", t("DPI-секции роутера", "Router DPI sections")),
+        E("div", { class: "la-sec-grid" }, cards),
       );
+    } catch {
+      // Optional overview; ignore if unavailable.
+    }
+  }
+
+  function describe() {
+    const text =
+      target.value === "discord_full"
+        ? t(
+            "Сканирует живые соединения Discord (чат Gateway, украшения/аватары CDN, активные порты видео/демонстрации экрана RTC и голос UDP), тестирует каждую подсистему и обновляет секцию без разрыва звонка.",
+            "Scans live Discord connections (Chat Gateway, CDN decorations/avatars, active voice/video/screen RTC TCP ports, and voice UDP), benchmarks each subsystem, and updates the section without dropping active calls.",
+          )
+        : target.value === "youtube"
+          ? t(
+              "Проверяет www.youtube.com и живые видео-узлы CDN (googlevideo.com / ytimg.com) на залипание 16 КБ и скорость, и автоматически обновляет секцию YouTube.",
+              "Checks www.youtube.com and live video CDN nodes (googlevideo.com / ytimg.com) for 16 KB stalls and speed, and automatically updates the YouTube section.",
+            )
+          : target.value === "all_auto"
+            ? t(
+                "По очереди проверяет все включённые секции Zapret с опцией «Автоподбор DPI» (Discord, YouTube и др.) и применяет рабочие стратегии.",
+                "Iterates through all enabled Zapret sections with DPI Auto-tune enabled (Discord, YouTube, and others) and applies verified winners.",
+              )
+            : target.value === "gateway"
+              ? t(
+                  "Проверяется первый ответ шлюза чатов Discord.",
+                  "Checks chat gateway HELLO.",
+                )
+              : target.value === "rtc"
+                ? t(
+                    "Выбор из активных шлюзов по приоритету 2096, 2053, 2083, 2087, 8443, 443. Измеряется первый ответ HELLO.",
+                    "Active gateway priority 2096, 2053, 2083, 2087, 8443, 443. Measures initial HELLO.",
+                  )
+                : t(
+                    "Нужен активный шлюз Discord на выбранном порту. Проверяется первый ответ HELLO.",
+                    "Requires an active Discord gateway on this port. Measures initial HELLO.",
+                  );
+    if (mode.value === "auto") {
+      note.textContent =
+        text +
+        " " +
+        t(
+          "Повторная проверка каждые 30 минут. Обновление секции перезапускает только её процесс nfqws (sing-box и VPN не прерываются).",
+          "Rechecks every 30 minutes. Applying updates only restarts that section's nfqws process (sing-box and VPN stay uninterrupted).",
+        );
       return;
     }
     note.textContent =
       t("Только рекомендации. ", "Recommendations only. ") +
-      hint +
+      text +
       " " +
       (mode.value === "watch"
         ? t(
-            "Работает до остановки или перезагрузки. В памяти хранятся четыре последние серии.",
-            "Runs until stopped or rebooted. Keeps four recent rounds in RAM.",
+            "Работает до остановки или перезагрузки.",
+            "Runs until stopped or rebooted.",
           )
         : mode.value === "hour"
           ? t("Интервал 15 минут.", "15 minutes apart.")
@@ -508,8 +885,13 @@ function makePanel() {
         running = !!s.running;
         if ((first || running) && labels[s.target]) {
           target.value = s.target;
-          mode.value =
-            s.automatic ? "auto" : s.cycles === 0 ? "watch" : s.cycles === 4 ? "hour" : "once";
+          mode.value = s.automatic
+            ? "auto"
+            : s.cycles === 0
+              ? "watch"
+              : s.cycles === 4
+                ? "hour"
+                : "once";
           describe();
         }
         first = false;
@@ -518,7 +900,9 @@ function makePanel() {
         else delay = 0;
       }
       notice.hidden = true;
-      report.replaceChildren(...renderReport(s));
+      report.replaceChildren(
+        ...renderReport(s, { apply: applyStrategy, rollback: rollbackStrategy }),
+      );
     } catch (e) {
       notice.textContent = t(
         "Нет ответа от модуля. Повторим запрос статуса.",
@@ -540,7 +924,10 @@ function makePanel() {
   const observer = new IntersectionObserver((entries) => {
     visible = entries.some((e) => e.isIntersecting);
     if (!visible) clearTimeout(timer);
-    else request("dpi_auto_status");
+    else {
+      request("dpi_auto_status");
+      void loadSectionsOverview();
+    }
   });
   observer.observe(panel);
   return panel;

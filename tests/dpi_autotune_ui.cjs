@@ -63,10 +63,12 @@ const panel = option.cfgvalue();
 const [start, stop] = nodes(panel).filter((n) => n.tag === "button");
 const [target, mode] = nodes(panel).filter((n) => n.tag === "select");
 assert.equal(calls.length, 0);
+// Discord FullAuto and YouTube both support auto mode now
+assert.equal(target.children[0].value, "discord_full");
 target.value = "youtube";
 mode.value = "auto";
 target.onchange();
-assert.equal(mode.value, "watch");
+assert.equal(mode.value, "auto");
 assert.equal(start.type, "button");
 assert.equal(stop.type, "button");
 (async () => {
@@ -103,27 +105,31 @@ assert.equal(stop.type, "button");
   assert.match(rendered, /5 \/ 5/);
   assert.match(rendered, /170 мс/);
   assert.match(rendered, /Оставить сохранённый/);
-  assert.deepEqual(calls, [
+  assert.deepEqual(calls.filter((c) => c[0] !== "dpi_auto_sections"), [
     ["dpi_auto_status"],
     ["dpi_auto_start", "rtc2096", "watch"],
     ["dpi_auto_stop"],
     ["dpi_auto_status"],
   ]);
   state = {
-    running: true, phase: "waiting", target: "rtc", automatic: true, cycles: 0,
+    running: true, phase: "waiting", target: "discord_full", section: "discord", automatic: true, cycles: 0,
     cycle: 2,
+    scanned: { gateway: "gateway.discord.gg", media: "cdn.discordapp.com", rtc_ports: [2096, 2053], voice_udp_ok: true, voice_udp_flows: 1 },
     switched: {id: "overlap768", port: 2096, expires: 1797600000, restore_pending: true},
     quarantine: [{id: "short", strikes: 2, remaining: 840, until_at: 1797600840}],
     rows: [{id: "overlap681", ok: 3, n: 5, slow: true, failures: {stall_16k: 2}}],
   };
-  target.value = "rtc";
+  target.value = "discord_full";
   target.onchange();
   mode.value = "auto";
   mode.onchange();
   await start.onclick();
-  assert.deepEqual(calls.at(-1), ["dpi_auto_start", "rtc", "auto"]);
+  assert.deepEqual(calls.filter((c) => c[0] !== "dpi_auto_sections").at(-1), ["dpi_auto_start", "discord_full", "auto"]);
   assert.equal(mode.value, "auto");
   const autoText = nodes(panel).map((n) => n.text).join(" ");
+  assert.match(autoText, /Украшения\/CDN: cdn\.discordapp\.com/);
+  assert.match(autoText, /Видео\/экран RTC: TCP 2096, 2053/);
+  assert.match(autoText, /Голос UDP: защищён/);
   assert.match(autoText, /Для новых подключений.*overlap768.*2096.*ждёт паузу в звонке/);
   assert.match(autoText, /Карантин стратегий:.*short \(14м, ур\.2\)/);
   assert.match(autoText, /залипание 16 КБ \(ТСПУ\) × 2/);

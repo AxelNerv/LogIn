@@ -30,9 +30,9 @@ export const styles = `
     --lgh-monitoring-divider-color: var(--lh-border, rgba(255, 255, 255, 0.09));
     --lgh-monitoring-soft-bg: var(--lh-surface-raised, rgba(255, 255, 255, 0.04));
     --lgh-monitoring-soft-bg-hover: var(--lh-elevated, rgba(255, 255, 255, 0.08));
-    --lgh-monitoring-danger-color: var(--lh-danger, var(--error-color-medium, #ff453a));
-    --lgh-monitoring-success-color: var(--lh-ok, var(--success-color-medium, #30d158));
-    --lgh-monitoring-paused-color: var(--lh-primary, var(--primary-color-high, #0a84ff));
+    --lgh-monitoring-danger-color: var(--lh-danger, var(--error-color-medium, #f28b82));
+    --lgh-monitoring-success-color: var(--lh-ok, var(--success-color-medium, #81c995));
+    --lgh-monitoring-paused-color: var(--lh-primary, var(--primary-color-high, #a8c7fa));
 
     width: 100%;
     min-width: 0;
@@ -75,8 +75,8 @@ export const styles = `
 }
 
 .lgh_monitoring-page .btn.lgh_monitoring-page__icon-button--active {
-    background: rgba(10, 132, 255, 0.16) !important;
-    color: var(--lh-primary-hover, #409cff) !important;
+    background: var(--lh-primary-soft, rgba(168, 199, 250, 0.16)) !important;
+    color: var(--lh-primary-hover, #d3e3fd) !important;
 }
 
 .lgh_monitoring-page .btn.lgh_monitoring-page__icon-button:disabled {
@@ -175,8 +175,8 @@ export const styles = `
 }
 
 .lgh_monitoring-page .btn.lgh_monitoring-page__tab--active {
-    background: var(--lh-elevated, rgba(10, 132, 255, 0.16)) !important;
-    color: var(--lh-ink, #f5f5f7) !important;
+    background: var(--lh-nav-active-bg, #004a77) !important;
+    color: var(--lh-nav-active-fg, #c2e7ff) !important;
     font-weight: 600;
 }
 
@@ -202,8 +202,8 @@ export const styles = `
 }
 
 .lgh_monitoring-page__tab--active .lgh_monitoring-page__tab-badge {
-    background: rgba(10, 132, 255, 0.22);
-    color: var(--lh-primary-hover, #409cff);
+    background: rgba(194, 231, 255, 0.18);
+    color: var(--lh-nav-active-fg, #c2e7ff);
 }
 
 .lgh_monitoring-page__filters {

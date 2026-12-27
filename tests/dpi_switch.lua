@@ -27,10 +27,9 @@ assert(#admitted(s,job,2401)==0)
 for _,change in ipairs({
     function(x) x.section_enabled=false end,
     function(x) x.port=443 end,
-    function(x) x.target="youtube" end,
     function(x) x.history[1].decision="keep" end,
     function(x) x.rows[2].ok=4 end,
-    function(x) x.rows[2].n=4 end,
+    function(x) x.rows[2].n=2 end,
     function(x) x.rows[1].id="short" end,
     function(x) x.decision="inconclusive" end,
     function(x) x.winner="overlap768" end,
@@ -39,6 +38,11 @@ for _,change in ipairs({
     change(modified)
     assert(#admitted(modified,job)==0)
 end
+
+-- YouTube Auto is now supported alongside Discord
+local yt_sample = sample()
+yt_sample.target = "youtube"
+assert(#admitted(yt_sample, job) == 2)
 local rules=m.rules({tab="lgh_pick_test",pin=987,port=2096,q=4211},common)
 local function contains(text) return rules:find(text,1,true) end
 assert(contains("meta mark 0x01000002 tcp dport 2096 ct direction original ip daddr @tested ct mark 0 ct state new ct original packets 1"))
@@ -69,6 +73,10 @@ local chain_ok = table.concat({
 }, "\n")
 local binding = m.resolve_binding(cfg_ok, chain_ok)
 assert(binding and binding.mark == "0x01000003" and binding.bypass_mark == "0x21000003" and binding.baseq == 4002)
+
+-- Dynamic binding also resolves YouTube (or any custom zapret section)
+local yt_binding = m.resolve_binding(cfg_ok, chain_ok, "youtube")
+assert(yt_binding and yt_binding.mark == "0x01000001" and yt_binding.bypass_mark == "0x21000001" and yt_binding.baseq == 4000)
 
 -- Also supports "queue num N bypass" formatting
 local chain_num = "meta mark 0x01000003 meta l4proto tcp counter queue num 4002 bypass\n"

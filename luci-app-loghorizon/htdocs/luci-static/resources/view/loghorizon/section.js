@@ -196,7 +196,43 @@ const BLOCKCHECK_HOSTS = "discord.com,www.youtube.com,telegram.org";
 const BLOCKCHECK_COUNT = "8";
 const BLOCKCHECK_SETTLE = "22";
 const DPI_PRESET_CATALOG_PATH = "/usr/lib/loghorizon/dpi-presets.json";
+const DPI_AUTO_SECTIONS_STATE_PATH = "/var/run/loghorizon/dpi-auto-sections.json";
+const DPI_PRESET_AUTO_ID = "__auto__";
 let dpiPresetCatalogPromise = null;
+let dpiAutoSectionsState = {};
+let dpiAutoSectionsStatePromise = null;
+
+function loadDpiAutoSectionsState(force) {
+  if (!force && dpiAutoSectionsStatePromise) {
+    return dpiAutoSectionsStatePromise;
+  }
+  dpiAutoSectionsStatePromise = fs
+    .read(DPI_AUTO_SECTIONS_STATE_PATH)
+    .then((raw) => {
+      const parsed = JSON.parse(raw || "{}");
+      dpiAutoSectionsState =
+        parsed && typeof parsed === "object" ? parsed : {};
+      return dpiAutoSectionsState;
+    })
+    .catch(() => {
+      dpiAutoSectionsState = {};
+      return dpiAutoSectionsState;
+    });
+  return dpiAutoSectionsStatePromise;
+}
+
+function resolveAutoTargetForSection(sectionId) {
+  const id = `${sectionId || ""}`.toLowerCase();
+  const rawCl = uci.get(UCI_PACKAGE, sectionId, "community_lists");
+  const cl = Array.isArray(rawCl) ? rawCl.join(" ").toLowerCase() : `${rawCl || ""}`.toLowerCase();
+  if (id === "discord" || cl.includes("discord")) {
+    return "discord_full";
+  }
+  if (id === "youtube" || cl.includes("youtube")) {
+    return "youtube";
+  }
+  return `section:${sectionId}`;
+}
 let activeBlockcheckPollId = 0;
 if (typeof window !== "undefined") {
   window.addEventListener("pagehide", () => {
@@ -4274,6 +4310,18 @@ function getRuleActionDisplayValue(section_id) {
   const action = getRuleResolvedAction(section_id);
 
   if (action === "zapret") {
+    const autoOn = uci.get(UCI_PACKAGE, section_id, "dpi_autotune") === "1";
+    const info = dpiAutoSectionsState && dpiAutoSectionsState[section_id];
+    const winner = info && info.winner ? `${info.winner}` : "";
+    if (autoOn && winner) {
+      return `Zapret (${_("Auto")}: ${winner})`;
+    }
+    if (autoOn) {
+      return `Zapret (${_("Auto")})`;
+    }
+    if (winner && info && info.applied) {
+      return `Zapret (${winner})`;
+    }
     return "Zapret";
   }
 
@@ -4289,6 +4337,23 @@ function getRuleActionDisplayValue(section_id) {
 }
 
 function getRuleActionDisplayMarkup(section_id) {
+  const action = getRuleResolvedAction(section_id);
+  if (action === "zapret") {
+    const autoOn = uci.get(UCI_PACKAGE, section_id, "dpi_autotune") === "1";
+    const info = dpiAutoSectionsState && dpiAutoSectionsState[section_id];
+    const winner = info && info.winner ? `${info.winner}` : "";
+    if (autoOn || (winner && info && info.applied)) {
+      const badgeText = autoOn
+        ? winner
+          ? `${_("Auto")}: ${winner}`
+          : _("Auto-tune")
+        : winner;
+      return E("span", { class: "lh-action-cell" }, [
+        E("span", {}, "Zapret"),
+        E("span", { class: "lh-dpi-auto-badge" }, badgeText),
+      ]);
+    }
+  }
   return getRuleActionDisplayValue(section_id);
 }
 
@@ -5498,6 +5563,8 @@ function createSectionContent(section) {
   let o;
   const dpiStrategyOptions = {};
   let dpiPresetOption = null;
+  let dpiAutotuneFlagOption = null;
+  loadDpiAutoSectionsState(true).catch(() => {});
 
   async function refreshDpiPresetOption(sectionId, engineOverride) {
     if (!dpiPresetOption) return "";
@@ -5513,6 +5580,12 @@ function createSectionContent(section) {
     dpiPresetOption.keylist = [];
     dpiPresetOption.vallist = [];
     dpiPresetOption.value("", _("Custom strategy"));
+    if (engine === "zapret") {
+      dpiPresetOption.value(
+        DPI_PRESET_AUTO_ID,
+        _("Auto-tune DPI (automatic strategy selection)"),
+      );
+    }
     presets.forEach((preset) =>
       dpiPresetOption.value(preset.id, dpiPresetLabel(preset)),
     );
@@ -5528,10 +5601,17 @@ function createSectionContent(section) {
         current = `${await strategyOpt.load(sectionId)}`.trim();
       }
     }
+    const autoEnabled =
+      engine === "zapret" &&
+      uci.get(UCI_PACKAGE, sectionId, "dpi_autotune") === "1";
     const matched = presets.find(
       (preset) => `${preset.strategy || ""}`.trim() === current,
     );
-    const selectedId = matched ? matched.id : "";
+    const selectedId = autoEnabled
+      ? DPI_PRESET_AUTO_ID
+      : matched
+        ? matched.id
+        : "";
     const selectEl = document.getElementById(
       `widget.${dpiPresetOption.cbid(sectionId)}`,
     );
@@ -5863,6 +5943,38 @@ function createSectionContent(section) {
       section.formvalue(sectionId, "action") ||
       uci.get(UCI_PACKAGE, sectionId, "action") ||
       "";
+    if (presetId === DPI_PRESET_AUTO_ID && engine === "zapret") {
+      if (dpiAutotuneFlagOption) {
+        const cb = document.getElementById(
+          `widget.${dpiAutotuneFlagOption.cbid(sectionId)}`,
+        );
+        if (cb && cb.type === "checkbox") {
+          cb.checked = true;
+          cb.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      }
+      ui.addNotification(
+        null,
+        E(
+          "p",
+          {},
+          _(
+            "Auto-tune enabled for this section. Save changes or click 'Auto-tune now' below to pick and apply the best strategy.",
+          ),
+        ),
+        "info",
+      );
+      return;
+    }
+    if (dpiAutotuneFlagOption && engine === "zapret") {
+      const cb = document.getElementById(
+        `widget.${dpiAutotuneFlagOption.cbid(sectionId)}`,
+      );
+      if (cb && cb.type === "checkbox" && cb.checked) {
+        cb.checked = false;
+        cb.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    }
     const presets = await loadDpiPresetCatalog();
     const preset = presets.find(
       (item) => item.id === presetId && item.engine === engine,
@@ -5889,6 +6001,155 @@ function createSectionContent(section) {
         "warning",
       );
     }
+  };
+
+  o = section.taboption(
+    "settings",
+    form.Flag,
+    "dpi_autotune",
+    _("DPI Auto-tune for this section"),
+    _(
+      "Automatically scans live connections, picks the best working strategy without restarting sing-box, and updates this section's strategy.",
+    ),
+  );
+  dpiAutotuneFlagOption = o;
+  o.depends("action", "zapret");
+  o.default = "0";
+  o.rmempty = true;
+  o.modalonly = true;
+
+  o = section.taboption(
+    "settings",
+    form.DummyValue,
+    "_dpi_autotune_status",
+    _("Auto-tune status"),
+  );
+  o.depends("action", "zapret");
+  o.modalonly = true;
+  o.rawhtml = true;
+  o.cfgvalue = function (sectionId) {
+    const info = dpiAutoSectionsState && dpiAutoSectionsState[sectionId];
+    const autoTarget = resolveAutoTargetForSection(sectionId);
+    const lines = [];
+    if (info && info.winner) {
+      const when = info.applied_at || info.updated_at;
+      const timeStr = when
+        ? new Date(Number(when) * 1000).toLocaleString()
+        : "";
+      lines.push(
+        E("div", { class: "lh-dpi-auto-note" }, [
+          `${info.applied ? _("Applied") : _("Recommended")}: `,
+          E("strong", {}, `${info.winner}`),
+          timeStr ? ` · ${timeStr}` : "",
+        ]),
+      );
+    } else {
+      lines.push(
+        E(
+          "div",
+          { class: "lh-dpi-auto-note" },
+          _("No auto-selected strategy recorded for this section yet."),
+        ),
+      );
+    }
+
+    const runBtn = E(
+      "button",
+      {
+        type: "button",
+        class: "btn cbi-button cbi-button-action",
+        click: () => {
+          runBtn.disabled = true;
+          fs.exec(BLOCKCHECK_COMMAND, ["dpi_auto_start", autoTarget, "auto"])
+            .then((res) => {
+              const data = parseCommandJson(res);
+              if (data && data.running) {
+                ui.addNotification(
+                  null,
+                  E(
+                    "p",
+                    {},
+                    _(
+                      "DPI Auto-tune started in background for this section. Track progress in the 'DPI comparison' tab.",
+                    ),
+                  ),
+                  "info",
+                );
+              } else {
+                ui.addNotification(
+                  null,
+                  E(
+                    "p",
+                    {},
+                    (data && data.error) ||
+                      _("Unable to start DPI Auto-tune for this section"),
+                  ),
+                  "warning",
+                );
+              }
+            })
+            .catch(() => {
+              ui.addNotification(
+                null,
+                E("p", {}, _("Unable to start DPI Auto-tune for this section")),
+                "error",
+              );
+            })
+            .finally(() => {
+              runBtn.disabled = false;
+            });
+        },
+      },
+      _("Auto-tune now"),
+    );
+
+    const actions = [runBtn];
+    if (info && info.previous_strategy) {
+      const rbBtn = E(
+        "button",
+        {
+          type: "button",
+          class: "btn cbi-button cbi-button-reset",
+          click: () => {
+            rbBtn.disabled = true;
+            fs.exec(BLOCKCHECK_COMMAND, ["dpi_auto_rollback", sectionId])
+              .then((res) => {
+                const data = parseCommandJson(res);
+                if (data && data.ok) {
+                  if (data.strategy && dpiStrategyOptions.zapret) {
+                    setDpiStrategyValue(
+                      dpiStrategyOptions.zapret,
+                      sectionId,
+                      data.strategy,
+                    );
+                  }
+                  ui.addNotification(
+                    null,
+                    E("p", {}, _("Previous DPI strategy has been restored.")),
+                    "info",
+                  );
+                } else {
+                  ui.addNotification(
+                    null,
+                    E("p", {}, _("Unable to restore previous DPI strategy.")),
+                    "error",
+                  );
+                }
+              })
+              .finally(() => {
+                rbBtn.disabled = false;
+              });
+          },
+        },
+        _("Restore previous"),
+      );
+      actions.push(rbBtn);
+    }
+
+    return E("div", { class: "lh-dpi-auto-box" }, [
+      ...lines,
+      E("div", { class: "lh-dpi-auto-actions" }, actions),
+    ]);
   };
 
   o = section.taboption(

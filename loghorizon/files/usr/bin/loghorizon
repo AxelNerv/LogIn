@@ -109,8 +109,11 @@ function show_help() {
     print("    service_action_status   Get background service action status\n");
     print("    latency_test_async      Start a dashboard latency test in the background\n");
     print("    latency_test_status     Get background latency test status\n");
-    print("    dpi_auto_start TARGET MODE   Compare (once, hour, watch) or switch new Discord TCP flows (auto)\n");
-    print("    dpi_auto_status              Show the latest DPI recommendation\n");
+    print("    dpi_auto_start TARGET MODE   Compare (once, hour, watch) or auto-switch/apply DPI (auto)\n");
+    print("    dpi_auto_status              Show the latest DPI recommendation and scanned map\n");
+    print("    dpi_auto_apply [SECTION]     Apply latest recommended DPI strategy to a section\n");
+    print("    dpi_auto_rollback SECTION    Restore previous DPI strategy for a section\n");
+    print("    dpi_auto_sections            Show DPI sections and their auto-tune state\n");
     print("    dpi_long_start rtc2053 SEC   Isolated Discord stability check (300 or 600)\n");
     print("    dpi_long_status              Show the stability check separately\n");
     print("    dpi_long_stop                Cancel only the stability check\n");
@@ -217,6 +220,9 @@ function command_spec(command) {
         latency_test_status: [ "service/ui.uc", "latency-test-status", 1 ],
         dpi_auto_start: [ "diagnostics/dpi_autotune.lua", "start", 2, "lua" ],
         dpi_auto_status: [ "diagnostics/dpi_autotune.lua", "status", 0, "lua" ],
+        dpi_auto_apply: [ "diagnostics/dpi_autotune.lua", "apply", 1, "lua" ],
+        dpi_auto_rollback: [ "diagnostics/dpi_autotune.lua", "rollback", 1, "lua" ],
+        dpi_auto_sections: [ "diagnostics/dpi_autotune.lua", "sections", 0, "lua" ],
         dpi_long_start: [ "diagnostics/dpi_autotune.lua", "long_start", 2, "lua" ],
         dpi_long_status: [ "diagnostics/dpi_autotune.lua", "long_status", 0, "lua" ],
         dpi_long_stop: [ "diagnostics/dpi_autotune.lua", "long_stop", 0, "lua" ],

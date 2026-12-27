@@ -7,8 +7,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: LOGHORIZON\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 14:02+0300\n"
-"PO-Revision-Date: 2026-12-26 14:02+0300\n"
+"POT-Creation-Date: 2026-12-27 15:35+0300\n"
+"PO-Revision-Date: 2026-12-27 15:35+0300\n"
 "Last-Translator: logIn\n"
 "Language-Team: none\n"
 "Language: ru\n"
@@ -158,6 +158,9 @@ msgstr "ALPN"
 msgid "Alter ID"
 msgstr "Alter ID"
 
+msgid "Applied"
+msgstr "Применено"
+
 msgid "Apply section rules only to the specified local IP addresses"
 msgstr "Применять правила секции только к указанным локальным IP-адресам"
 
@@ -167,6 +170,9 @@ msgstr "Нужно указать хотя бы один корректный д
 msgid "At least one valid IP or subnet must be specified."
 msgstr "Нужно указать хотя бы один корректный IP-адрес или подсеть."
 
+msgid "Auto"
+msgstr "Авто"
+
 msgid "Auto refresh"
 msgstr "Автообновление"
 
@@ -175,6 +181,21 @@ msgstr "Автообновление"
 
 msgid "Auto-generate HWID"
 msgstr "Авто-генерация HWID"
+
+msgid "Auto-tune"
+msgstr "Автоподбор"
+
+msgid "Auto-tune DPI (automatic strategy selection)"
+msgstr "Автоподбор DPI (автоматический выбор стратегии)"
+
+msgid "Auto-tune enabled for this section. Save changes or click 'Auto-tune now' below to pick and apply the best strategy."
+msgstr "Автоподбор включён для этой секции. Сохраните изменения или нажмите «Подобрать сейчас» ниже, чтобы найти и применить лучшую стратегию."
+
+msgid "Auto-tune now"
+msgstr "Подобрать сейчас"
+
+msgid "Auto-tune status"
+msgstr "Статус автоподбора"
 
 msgid "Automatic component update checks"
 msgstr "Автоматическая проверка обновлений компонентов"
@@ -187,6 +208,9 @@ msgstr "Автоматически добавлять текст к имени �
 
 msgid "Automatically check installed components for new versions"
 msgstr "Автоматически проверять наличие новых версий установленных компонентов"
+
+msgid "Automatically scans live connections, picks the best working strategy without restarting sing-box, and updates this section's strategy."
+msgstr "Автоматически сканирует живые соединения, подбирает лучшую рабочую стратегию без перезапуска sing-box и обновляет настройки секции."
 
 msgid "Automatically select the fastest node in the current level"
 msgstr "Автовыбор самого быстрого узла уровня"
@@ -733,6 +757,12 @@ msgstr "Скачивать через"
 
 msgid "Downloaded"
 msgstr "Загружено"
+
+msgid "DPI Auto-tune for this section"
+msgstr "Автоподбор DPI для этой секции"
+
+msgid "DPI Auto-tune started in background for this section. Track progress in the 'DPI comparison' tab."
+msgstr "Автоподбор DPI запущен в фоне для этой секции. Следите за прогрессом во вкладке «Сравнение DPI»."
 
 msgid "DPI bypass: not a VPN or encryption layer"
 msgstr "Обход DPI: не VPN и не слой шифрования"
@@ -1613,6 +1643,9 @@ msgstr "Нет активных подключений"
 msgid "No active VPN server is used by current routes"
 msgstr "Текущие маршруты не используют активный VPN-сервер"
 
+msgid "No auto-selected strategy recorded for this section yet."
+msgstr "Автоматически подобранная стратегия для этой секции ещё не записана."
+
 msgid "No closed connections"
 msgstr "Нет закрытых подключений"
 
@@ -1841,6 +1874,9 @@ msgstr "Текст префикса"
 msgid "Preserve Flow Offloading (fw4)"
 msgstr "Сохранять Flow Offloading (fw4)"
 
+msgid "Previous DPI strategy has been restored."
+msgstr "Предыдущая стратегия DPI восстановлена."
+
 msgid "Priority"
 msgstr "Приоритет"
 
@@ -1904,6 +1940,9 @@ msgstr "Reality short ID"
 msgid "Reality short ID must contain 1-8 hex digits"
 msgstr "Reality short ID должен содержать 1-8 hex-символов"
 
+msgid "Recommended"
+msgstr "Рекомендуется"
+
 msgid "Refill"
 msgstr "Сброс"
 
@@ -1954,6 +1993,9 @@ msgstr "Выбор ресурсов по IP или CIDR внутри nfqws2 зд
 
 msgid "Restart logIn"
 msgstr "Перезапустить logIn"
+
+msgid "Restore previous"
+msgstr "Откатить предыдущую"
 
 msgid "Resume updates"
 msgstr "Продолжить обновление"
@@ -2564,8 +2606,14 @@ msgstr "UDP (Незащищённый DNS)"
 msgid "Unable to apply the selected DPI preset"
 msgstr "Не удалось применить выбранный DPI-пресет"
 
+msgid "Unable to restore previous DPI strategy."
+msgstr "Не удалось восстановить предыдущую стратегию DPI."
+
 msgid "Unable to start BlockCheck"
 msgstr "Не удалось запустить BlockCheck"
+
+msgid "Unable to start DPI Auto-tune for this section"
+msgstr "Не удалось запустить автоподбор DPI для этой секции"
 
 msgid "Unable to validate the ByeDPI strategy through the backend parser."
 msgstr "Не удалось проверить стратегию ByeDPI через backend-парсер."

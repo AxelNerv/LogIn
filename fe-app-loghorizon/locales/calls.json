@@ -3,43 +3,43 @@
     "call": "-- Select --",
     "key": "-- Select --",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2114",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2473",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2811",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2826",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3024",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3039",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3328",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3480",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3490"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2150",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2509",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2847",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2862",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3060",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3075",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3364",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3516",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3526"
     ]
   },
   {
     "call": "+ Add JSON outbound",
     "key": "+ Add JSON outbound",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6084"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6345"
     ]
   },
   {
     "call": "+ Add level",
     "key": "+ Add level",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3244"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3280"
     ]
   },
   {
     "call": "+ Add priority",
     "key": "+ Add priority",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6170"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6431"
     ]
   },
   {
     "call": "+ Add URLTest",
     "key": "+ Add URLTest",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6111"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6372"
     ]
   },
   {
@@ -62,7 +62,7 @@
     "call": "Accept external proxy connections and route them with sing-box.",
     "key": "Accept external proxy connections and route them with sing-box.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:578"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:617"
     ]
   },
   {
@@ -76,8 +76,8 @@
     "call": "Action",
     "key": "Action",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5567",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5596"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5647",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5676"
     ]
   },
   {
@@ -122,21 +122,21 @@
     "call": "adapted files",
     "key": "adapted files",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:235"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:271"
     ]
   },
   {
     "call": "Add a section",
     "key": "Add a section",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:567"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:606"
     ]
   },
   {
     "call": "Add a server inbound",
     "key": "Add a server inbound",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:584"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:623"
     ]
   },
   {
@@ -150,42 +150,42 @@
     "call": "Add prefix to nodes",
     "key": "Add prefix to nodes",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2522"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2558"
     ]
   },
   {
     "call": "Add URLs or local paths to .lst lists containing domains and subnets.",
     "key": "Add URLs or local paths to .lst lists containing domains and subnets.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6602"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6863"
     ]
   },
   {
     "call": "Add URLs or local paths to .lst lists containing domains. IP entries are ignored.",
     "key": "Add URLs or local paths to .lst lists containing domains. IP entries are ignored.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6623"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6884"
     ]
   },
   {
     "call": "Add URLs or local paths to .srs / .json lists. Only domain rules are supported.",
     "key": "Add URLs or local paths to .srs / .json lists. Only domain rules are supported.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6577"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6838"
     ]
   },
   {
     "call": "Add URLs or local paths to .srs / .json lists. Subnets are ignored by default.",
     "key": "Add URLs or local paths to .srs / .json lists. Subnets are ignored by default.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6548"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6809"
     ]
   },
   {
     "call": "Add URLTest / Priority group",
     "key": "Add URLTest / Priority group",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3502"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3538"
     ]
   },
   {
@@ -199,30 +199,30 @@
     "call": "Additionally exclude servers by protocol, transport, and security. Exclude only servers matching the specified parameters.",
     "key": "Additionally exclude servers by protocol, transport, and security. Exclude only servers matching the specified parameters.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2741",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2951"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2777",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2987"
     ]
   },
   {
     "call": "Additionally filter servers by protocol, transport, and security. Add only servers matching the specified parameters.",
     "key": "Additionally filter servers by protocol, transport, and security. Add only servers matching the specified parameters.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2724",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2933"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2760",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2969"
     ]
   },
   {
     "call": "Additionally hide servers by protocol, transport, and security. Hide servers matching the specified parameters.",
     "key": "Additionally hide servers by protocol, transport, and security. Hide servers matching the specified parameters.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3402"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3438"
     ]
   },
   {
     "call": "Additionally show servers by protocol, transport, and security. Add only servers matching the specified parameters.",
     "key": "Additionally show servers by protocol, transport, and security. Add only servers matching the specified parameters.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3382"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3418"
     ]
   },
   {
@@ -236,14 +236,14 @@
     "call": "Adds filler so the size of the traffic gives less away.",
     "key": "Adds filler so the size of the traffic gives less away.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6247"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6508"
     ]
   },
   {
     "call": "Advanced",
     "key": "Advanced",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5553"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5633"
     ]
   },
   {
@@ -272,42 +272,42 @@
     "call": "All except selected",
     "key": "All except selected",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2011"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2047"
     ]
   },
   {
     "call": "All remaining except selected",
     "key": "All remaining except selected",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2021"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2057"
     ]
   },
   {
     "call": "All remaining servers",
     "key": "All remaining servers",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2019"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2055"
     ]
   },
   {
     "call": "All remaining servers means every server not already assigned to a higher-priority level.",
     "key": "All remaining servers means every server not already assigned to a higher-priority level.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2907"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2943"
     ]
   },
   {
     "call": "All servers",
     "key": "All servers",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2010"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2046"
     ]
   },
   {
     "call": "All traffic from these IP addresses will be routed through the section unconditionally, ignoring all other conditions.",
     "key": "All traffic from these IP addresses will be routed through the section unconditionally, ignoring all other conditions.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6655"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6916"
     ]
   },
   {
@@ -328,7 +328,7 @@
     "call": "Allows limiting the list of servers for URLTest",
     "key": "Allows limiting the list of servers for URLTest",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2701"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2737"
     ]
   },
   {
@@ -346,10 +346,17 @@
     ]
   },
   {
+    "call": "Applied",
+    "key": "Applied",
+    "places": [
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6041"
+    ]
+  },
+  {
     "call": "Apply section rules only to the specified local IP addresses",
     "key": "Apply section rules only to the specified local IP addresses",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6646"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6907"
     ]
   },
   {
@@ -364,6 +371,15 @@
     "key": "At least one valid IP or subnet must be specified.",
     "places": [
       "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/list_import.js:260"
+    ]
+  },
+  {
+    "call": "Auto",
+    "key": "Auto",
+    "places": [
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4317",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4320",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4348"
     ]
   },
   {
@@ -384,7 +400,42 @@
     "call": "Auto-generate HWID",
     "key": "Auto-generate HWID",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2489"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2525"
+    ]
+  },
+  {
+    "call": "Auto-tune",
+    "key": "Auto-tune",
+    "places": [
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4349"
+    ]
+  },
+  {
+    "call": "Auto-tune DPI (automatic strategy selection)",
+    "key": "Auto-tune DPI (automatic strategy selection)",
+    "places": [
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5586"
+    ]
+  },
+  {
+    "call": "Auto-tune enabled for this section. Save changes or click 'Auto-tune now' below to pick and apply the best strategy.",
+    "key": "Auto-tune enabled for this section. Save changes or click 'Auto-tune now' below to pick and apply the best strategy.",
+    "places": [
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5961"
+    ]
+  },
+  {
+    "call": "Auto-tune now",
+    "key": "Auto-tune now",
+    "places": [
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6103"
+    ]
+  },
+  {
+    "call": "Auto-tune status",
+    "key": "Auto-tune status",
+    "places": [
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6025"
     ]
   },
   {
@@ -398,14 +449,14 @@
     "call": "Automatic User-Agent selection",
     "key": "Automatic User-Agent selection",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2458"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2494"
     ]
   },
   {
     "call": "Automatically add text to the name of each server from this subscription for convenient filtering.",
     "key": "Automatically add text to the name of each server from this subscription for convenient filtering.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2523"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2559"
     ]
   },
   {
@@ -416,10 +467,17 @@
     ]
   },
   {
+    "call": "Automatically scans live connections, picks the best working strategy without restarting sing-box, and updates this section's strategy.",
+    "key": "Automatically scans live connections, picks the best working strategy without restarting sing-box, and updates this section's strategy.",
+    "places": [
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6011"
+    ]
+  },
+  {
     "call": "Automatically select the fastest node in the current level",
     "key": "Automatically select the fastest node in the current level",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3141",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3177",
       "src/loghorizon/tabs/dashboard/initController.ts:1129"
     ]
   },
@@ -473,21 +531,21 @@
     "call": "BlockCheck is still running. Reopen the section to check it later.",
     "key": "BlockCheck is still running. Reopen the section to check it later.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:296"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:332"
     ]
   },
   {
     "call": "BlockCheck result",
     "key": "BlockCheck result",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:252"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:288"
     ]
   },
   {
     "call": "BlockCheck started. Internet may briefly reconnect while the strategy is tested.",
     "key": "BlockCheck started. Internet may briefly reconnect while the strategy is tested.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:353"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:389"
     ]
   },
   {
@@ -537,14 +595,14 @@
     "call": "Built-in rule sets",
     "key": "Built-in rule sets",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6527"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6788"
     ]
   },
   {
     "call": "By flag emoji from name",
     "key": "By flag emoji from name",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2028"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2064"
     ]
   },
   {
@@ -624,7 +682,7 @@
     "call": "ByeDPI Strategy",
     "key": "ByeDPI Strategy",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5805"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5885"
     ]
   },
   {
@@ -705,21 +763,21 @@
     "call": "Cannot save settings",
     "key": "Cannot save settings",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3630"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3666"
     ]
   },
   {
     "call": "Carries several streams over one connection and pads them. Hides the shape of the traffic and cuts the number of connections. Unavailable for connections that already multiplex, and for those using an XTLS flow, which multiplexing would strip.",
     "key": "Carries several streams over one connection and pads them. Hides the shape of the traffic and cuts the number of connections. Unavailable for connections that already multiplex, and for those using an XTLS flow, which multiplexing would strip.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6218"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6479"
     ]
   },
   {
     "call": "Cascade connection",
     "key": "Cascade connection",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6258"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6519"
     ]
   },
   {
@@ -748,8 +806,8 @@
     "call": "Check interval",
     "key": "Check interval",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2629",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3092",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2665",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3128",
       "src/loghorizon/tabs/dashboard/initController.ts:1116"
     ]
   },
@@ -765,7 +823,7 @@
     "key": "Check rule path",
     "places": [
       "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/rule_path.js:627",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5937"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6198"
     ]
   },
   {
@@ -779,7 +837,7 @@
     "call": "Check timeout after which the server is considered dead",
     "key": "Check timeout after which the server is considered dead",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3105"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3141"
     ]
   },
   {
@@ -793,8 +851,8 @@
     "call": "Check URL",
     "key": "Check URL",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2655",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3079",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2691",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3115",
       "src/loghorizon/tabs/dashboard/initController.ts:1114"
     ]
   },
@@ -906,8 +964,8 @@
     "call": "Close",
     "key": "Close",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:259",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3697",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:295",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3733",
       "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/server.js:1714",
       "src/partials/modal/renderModal.ts:265",
       "src/loghorizon/tabs/dashboard/initController.ts:1007",
@@ -936,7 +994,7 @@
     "call": "Close existing connections when Priority switches server. Keep disabled to preserve healthy calls and downloads; connections on a failed route must reconnect.",
     "key": "Close existing connections when Priority switches server. Keep disabled to preserve healthy calls and downloads; connections on a failed route must reconnect.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3220"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3256"
     ]
   },
   {
@@ -979,7 +1037,7 @@
     "call": "Components",
     "key": "Components",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:643"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:682"
     ]
   },
   {
@@ -1000,7 +1058,7 @@
     "call": "Conditions",
     "key": "Conditions",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5555"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5635"
     ]
   },
   {
@@ -1014,14 +1072,14 @@
     "call": "Configure User-Agent in the item settings",
     "key": "Configure User-Agent in the item settings",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4695"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4760"
     ]
   },
   {
     "call": "Connect through",
     "key": "Connect through",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6296"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6557"
     ]
   },
   {
@@ -1042,7 +1100,7 @@
     "call": "Connection URL",
     "key": "Connection URL",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5962"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6223"
     ]
   },
   {
@@ -1110,7 +1168,7 @@
     "call": "Could not read the logIn service state. Installed components and DPI providers may be shown incorrectly. Check that the service is running.",
     "key": "Could not read the logIn service state. Installed components and DPI providers may be shown incorrectly. Check that the service is running.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:674"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:713"
     ]
   },
   {
@@ -1124,14 +1182,14 @@
     "call": "Current section cannot be used as its own transit section",
     "key": "Current section cannot be used as its own transit section",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6313"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6574"
     ]
   },
   {
     "call": "Current section cannot download its own subscription",
     "key": "Current section cannot download its own subscription",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2450"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2486"
     ]
   },
   {
@@ -1145,22 +1203,22 @@
     "call": "Custom outbound configurations in JSON format",
     "key": "Custom outbound configurations in JSON format",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6079"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6340"
     ]
   },
   {
     "call": "Custom strategy",
     "key": "Custom strategy",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5515"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5582"
     ]
   },
   {
     "call": "Dashboard",
     "key": "Dashboard",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:619",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5554"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:658",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5634"
     ]
   },
   {
@@ -1202,9 +1260,9 @@
     "call": "Detect server country",
     "key": "Detect server country",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2711",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2920",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3369"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2747",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2956",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3405"
     ]
   },
   {
@@ -1218,7 +1276,7 @@
     "call": "Device filter",
     "key": "Device filter",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6645"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6906"
     ]
   },
   {
@@ -1253,7 +1311,7 @@
     "call": "Diagnostics",
     "key": "Diagnostics",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:607"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:646"
     ]
   },
   {
@@ -1267,14 +1325,14 @@
     "call": "Direct connection",
     "key": "Direct connection",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2897"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2933"
     ]
   },
   {
     "call": "Direct route: no additional encryption",
     "key": "Direct route: no additional encryption",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5622"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5702"
     ]
   },
   {
@@ -1344,15 +1402,15 @@
     "call": "Discord test: %s",
     "key": "Discord test: %s",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:232"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:268"
     ]
   },
   {
     "call": "Display name",
     "key": "Display name",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2611",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3068"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2647",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3104"
     ]
   },
   {
@@ -1408,7 +1466,7 @@
     "call": "DNS over HTTP/3 (DoH3)",
     "key": "DNS over HTTP/3 (DoH3)",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1895",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1931",
       "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/settings.js:191"
     ]
   },
@@ -1416,7 +1474,7 @@
     "call": "DNS over HTTPS (DoH)",
     "key": "DNS over HTTPS (DoH)",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1894",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1930",
       "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/settings.js:190"
     ]
   },
@@ -1424,7 +1482,7 @@
     "call": "DNS over QUIC (DoQ)",
     "key": "DNS over QUIC (DoQ)",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1896",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1932",
       "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/settings.js:192"
     ]
   },
@@ -1432,7 +1490,7 @@
     "call": "DNS over TLS (DoT)",
     "key": "DNS over TLS (DoT)",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1897",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1933",
       "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/settings.js:193"
     ]
   },
@@ -1440,8 +1498,8 @@
     "call": "DNS protocol",
     "key": "DNS protocol",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2578",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5652"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2614",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5732"
     ]
   },
   {
@@ -1455,15 +1513,15 @@
     "call": "DNS protocol used by the resolver",
     "key": "DNS protocol used by the resolver",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2579",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5653"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2615",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5733"
     ]
   },
   {
     "call": "DNS requests through section",
     "key": "DNS requests through section",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5696",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5776",
       "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/settings.js:366"
     ]
   },
@@ -1492,15 +1550,15 @@
     "call": "DNS server",
     "key": "DNS server",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2588",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5665"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2624",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5745"
     ]
   },
   {
     "call": "DNS server address cannot be empty",
     "key": "DNS server address cannot be empty",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5674",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5754",
       "src/validators/validateDns.ts:8"
     ]
   },
@@ -1508,8 +1566,8 @@
     "call": "DNS server used by the resolver",
     "key": "DNS server used by the resolver",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2589",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5666"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2625",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5746"
     ]
   },
   {
@@ -1551,7 +1609,7 @@
     "call": "DNS through section",
     "key": "DNS through section",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5684"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5764"
     ]
   },
   {
@@ -1579,49 +1637,49 @@
     "call": "Do not switch within the same priority level unless the new route is faster by more than this many milliseconds.",
     "key": "Do not switch within the same priority level unless the new route is faster by more than this many milliseconds.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3207"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3243"
     ]
   },
   {
     "call": "Do not test servers from these countries.",
     "key": "Do not test servers from these countries.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2784"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2820"
     ]
   },
   {
     "call": "Do not test servers whose names match the expression.",
     "key": "Do not test servers whose names match the expression.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2800"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2836"
     ]
   },
   {
     "call": "Do not test servers with one of the selected protocols.",
     "key": "Do not test servers with one of the selected protocols.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2745"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2781"
     ]
   },
   {
     "call": "Do not test servers with one of the selected security types.",
     "key": "Do not test servers with one of the selected security types.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2751"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2787"
     ]
   },
   {
     "call": "Do not test servers with one of the selected transports.",
     "key": "Do not test servers with one of the selected transports.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2748"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2784"
     ]
   },
   {
     "call": "Do not test specified servers.",
     "key": "Do not test specified servers.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2792"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2828"
     ]
   },
   {
@@ -1635,28 +1693,28 @@
     "call": "Domain and IP lists",
     "key": "Domain and IP lists",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6601"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6862"
     ]
   },
   {
     "call": "Domain lists",
     "key": "Domain lists",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6622"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6883"
     ]
   },
   {
     "call": "Domain Resolver",
     "key": "Domain Resolver",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2569"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2605"
     ]
   },
   {
     "call": "Domains",
     "key": "Domains",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6488"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6749"
     ]
   },
   {
@@ -1734,21 +1792,21 @@
     "call": "Download subscription through a section",
     "key": "Download subscription through a section",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2424"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2460"
     ]
   },
   {
     "call": "Download subscriptions via the selected section",
     "key": "Download subscriptions via the selected section",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2425"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2461"
     ]
   },
   {
     "call": "Download through",
     "key": "Download through",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2433"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2469"
     ]
   },
   {
@@ -1760,31 +1818,45 @@
     ]
   },
   {
+    "call": "DPI Auto-tune for this section",
+    "key": "DPI Auto-tune for this section",
+    "places": [
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6010"
+    ]
+  },
+  {
+    "call": "DPI Auto-tune started in background for this section. Track progress in the 'DPI comparison' tab.",
+    "key": "DPI Auto-tune started in background for this section. Track progress in the 'DPI comparison' tab.",
+    "places": [
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6072"
+    ]
+  },
+  {
     "call": "DPI bypass: not a VPN or encryption layer",
     "key": "DPI bypass: not a VPN or encryption layer",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5632"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5712"
     ]
   },
   {
     "call": "DPI preset catalog is invalid",
     "key": "DPI preset catalog is invalid",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:217"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:253"
     ]
   },
   {
     "call": "DPI strategy cannot be empty",
     "key": "DPI strategy cannot be empty",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5921"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6182"
     ]
   },
   {
     "call": "DPI strategy preset",
     "key": "DPI strategy preset",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5844"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5924"
     ]
   },
   {
@@ -1798,7 +1870,7 @@
     "call": "Drag rows to change priority. The rule at the top is checked first.",
     "key": "Drag rows to change priority. The rule at the top is checked first.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:561"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:600"
     ]
   },
   {
@@ -1812,7 +1884,7 @@
     "call": "Duplicate value",
     "key": "Duplicate value",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4741"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4806"
     ]
   },
   {
@@ -1834,7 +1906,7 @@
     "call": "Enable",
     "key": "Enable",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5557",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5637",
       "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/server.js:2476"
     ]
   },
@@ -1863,7 +1935,7 @@
     "call": "Enable built-in DNS resolver for domains handled by this section",
     "key": "Enable built-in DNS resolver for domains handled by this section",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2570"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2606"
     ]
   },
   {
@@ -1877,14 +1949,14 @@
     "call": "Enable Mixed Proxy",
     "key": "Enable Mixed Proxy",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6334"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6595"
     ]
   },
   {
     "call": "Enable Mixed Proxy Authentication",
     "key": "Enable Mixed Proxy Authentication",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6375"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6636"
     ]
   },
   {
@@ -1933,53 +2005,53 @@
     "call": "Enter a complete sing-box outbound object",
     "key": "Enter a complete sing-box outbound object",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4031"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4067"
     ]
   },
   {
     "call": "Enter a display name",
     "key": "Enter a display name",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2623",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3073",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3986",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4002"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2659",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3109",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4022",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4038"
     ]
   },
   {
     "call": "Enter a level name",
     "key": "Enter a level name",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2870",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2891"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2906",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2927"
     ]
   },
   {
     "call": "Enter a valid DNS server address",
     "key": "Enter a valid DNS server address",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5677"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5757"
     ]
   },
   {
     "call": "Enter HWID",
     "key": "Enter HWID",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2507"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2543"
     ]
   },
   {
     "call": "Enter the HWID sent with subscription requests",
     "key": "Enter the HWID sent with subscription requests",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2499"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2535"
     ]
   },
   {
     "call": "Enter the subscription URL",
     "key": "Enter the subscription URL",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5989"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6250"
     ]
   },
   {
@@ -1993,27 +2065,27 @@
     "call": "Exclude by proxy parameters",
     "key": "Exclude by proxy parameters",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2740",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2950",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3401"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2776",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2986",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3437"
     ]
   },
   {
     "call": "Exclude by regular expression",
     "key": "Exclude by regular expression",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2799",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3012",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3461"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2835",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3048",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3497"
     ]
   },
   {
     "call": "Exclude countries",
     "key": "Exclude countries",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2783",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2996",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3445"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2819",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3032",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3481"
     ]
   },
   {
@@ -2034,37 +2106,37 @@
     "call": "Exclude servers",
     "key": "Exclude servers",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2791",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3004",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3453"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2827",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3040",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3489"
     ]
   },
   {
     "call": "Exclude servers with one of the selected protocols from this level.",
     "key": "Exclude servers with one of the selected protocols from this level.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2958"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2994"
     ]
   },
   {
     "call": "Exclude servers with one of the selected security types from this level.",
     "key": "Exclude servers with one of the selected security types from this level.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2964"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3000"
     ]
   },
   {
     "call": "Exclude servers with one of the selected transports from this level.",
     "key": "Exclude servers with one of the selected transports from this level.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2961"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2997"
     ]
   },
   {
     "call": "Exclude URLTest / Priority group",
     "key": "Exclude URLTest / Priority group",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3516"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3552"
     ]
   },
   {
@@ -2085,7 +2157,7 @@
     "call": "Expose this section as a local HTTP+SOCKS proxy",
     "key": "Expose this section as a local HTTP+SOCKS proxy",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6335"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6596"
     ]
   },
   {
@@ -2153,12 +2225,12 @@
     "call": "Failed to execute",
     "key": "Failed to execute",
     "places": [
+      "src/loghorizon/methods/shell/index.ts:170",
+      "src/loghorizon/methods/shell/index.ts:177",
       "src/loghorizon/tabs/updates/initController.ts:751",
       "src/loghorizon/tabs/updates/initController.ts:752",
       "src/loghorizon/tabs/updates/initController.ts:812",
-      "src/loghorizon/tabs/updates/initController.ts:963",
-      "src/loghorizon/methods/shell/index.ts:170",
-      "src/loghorizon/methods/shell/index.ts:177"
+      "src/loghorizon/tabs/updates/initController.ts:963"
     ]
   },
   {
@@ -2181,10 +2253,10 @@
     "call": "Failed to load versions",
     "key": "Failed to load versions",
     "places": [
-      "src/loghorizon/tabs/updates/initController.ts:391",
-      "src/loghorizon/tabs/updates/initController.ts:414",
       "src/loghorizon/methods/shell/index.ts:606",
-      "src/loghorizon/methods/shell/index.ts:616"
+      "src/loghorizon/methods/shell/index.ts:616",
+      "src/loghorizon/tabs/updates/initController.ts:391",
+      "src/loghorizon/tabs/updates/initController.ts:414"
     ]
   },
   {
@@ -2220,7 +2292,7 @@
     "call": "Failures before switching",
     "key": "Failures before switching",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3168"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3204"
     ]
   },
   {
@@ -2262,7 +2334,7 @@
     "call": "Faster server search interval",
     "key": "Faster server search interval",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3152",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3188",
       "src/loghorizon/tabs/dashboard/initController.ts:1135"
     ]
   },
@@ -2277,7 +2349,7 @@
     "call": "Filter the servers that will be displayed on the dashboard.",
     "key": "Filter the servers that will be displayed on the dashboard.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3358"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3394"
     ]
   },
   {
@@ -2291,7 +2363,7 @@
     "call": "Fix the highlighted fields and save again.",
     "key": "Fix the highlighted fields and save again.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3631",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3667",
       "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/server.js:2238"
     ]
   },
@@ -2299,7 +2371,7 @@
     "call": "Forced device routing",
     "key": "Forced device routing",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6654"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6915"
     ]
   },
   {
@@ -2334,14 +2406,14 @@
     "call": "General",
     "key": "General",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5552"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5632"
     ]
   },
   {
     "call": "Generate HWID from router hardware information for this subscription",
     "key": "Generate HWID from router hardware information for this subscription",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2490"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2526"
     ]
   },
   {
@@ -2425,77 +2497,77 @@
     "call": "Hide cascade connection nodes",
     "key": "Hide cascade connection nodes",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2558"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2594"
     ]
   },
   {
     "call": "Hide individual nodes that are already included in imported subscription URLTest groups",
     "key": "Hide individual nodes that are already included in imported subscription URLTest groups",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2547"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2583"
     ]
   },
   {
     "call": "Hide intermediate nodes used as detours by other subscription nodes",
     "key": "Hide intermediate nodes used as detours by other subscription nodes",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2559"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2595"
     ]
   },
   {
     "call": "Hide selected servers.",
     "key": "Hide selected servers.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3454"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3490"
     ]
   },
   {
     "call": "Hide servers from selected groups without repeating their filtering criteria.",
     "key": "Hide servers from selected groups without repeating their filtering criteria.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3517"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3553"
     ]
   },
   {
     "call": "Hide servers from the specified countries.",
     "key": "Hide servers from the specified countries.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3446"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3482"
     ]
   },
   {
     "call": "Hide servers whose names match the expression.",
     "key": "Hide servers whose names match the expression.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3462"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3498"
     ]
   },
   {
     "call": "Hide servers with one of the selected protocols.",
     "key": "Hide servers with one of the selected protocols.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3409"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3445"
     ]
   },
   {
     "call": "Hide servers with one of the selected security types.",
     "key": "Hide servers with one of the selected security types.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3413"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3449"
     ]
   },
   {
     "call": "Hide servers with one of the selected transports.",
     "key": "Hide servers with one of the selected transports.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3410"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3446"
     ]
   },
   {
     "call": "Hide URLTest group nodes",
     "key": "Hide URLTest group nodes",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2546"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2582"
     ]
   },
   {
@@ -2516,7 +2588,7 @@
     "call": "Higher-level check interval",
     "key": "Higher-level check interval",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3116",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3152",
       "src/loghorizon/tabs/dashboard/initController.ts:1121"
     ]
   },
@@ -2546,14 +2618,14 @@
     "call": "How often higher priority levels are checked while a lower level is active",
     "key": "How often higher priority levels are checked while a lower level is active",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3117"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3153"
     ]
   },
   {
     "call": "How often the currently selected server is checked",
     "key": "How often the currently selected server is checked",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3093"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3129"
     ]
   },
   {
@@ -2602,21 +2674,21 @@
     "call": "HWID",
     "key": "HWID",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2498"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2534"
     ]
   },
   {
     "call": "Hysteria2 and TUIC carry several streams of their own.",
     "key": "Hysteria2 and TUIC carry several streams of their own.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1732"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1768"
     ]
   },
   {
     "call": "Idle timeout",
     "key": "Idle timeout",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2668",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2704",
       "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/server.js:3059",
       "src/loghorizon/tabs/dashboard/initController.ts:896"
     ]
@@ -2625,14 +2697,14 @@
     "call": "Import subscription URLTest groups",
     "key": "Import subscription URLTest groups",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2537"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2573"
     ]
   },
   {
     "call": "Import URLTest groups returned by this subscription provider",
     "key": "Import URLTest groups returned by this subscription provider",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2538"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2574"
     ]
   },
   {
@@ -2660,43 +2732,43 @@
     "call": "Include by proxy parameters",
     "key": "Include by proxy parameters",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2723",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2932",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3381"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2759",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2968",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3417"
     ]
   },
   {
     "call": "Include by regular expression",
     "key": "Include by regular expression",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2775",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2988",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3437"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2811",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3024",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3473"
     ]
   },
   {
     "call": "Include countries",
     "key": "Include countries",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2759",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2972",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3421"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2795",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3008",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3457"
     ]
   },
   {
     "call": "Include IP addresses and subnets",
     "key": "Include IP addresses and subnets",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4106"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4142"
     ]
   },
   {
     "call": "Include servers",
     "key": "Include servers",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2767",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2980",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3429"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2803",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3016",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3465"
     ]
   },
   {
@@ -2790,8 +2862,8 @@
     "call": "Interrupt connections",
     "key": "Interrupt connections",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2682",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3219",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2718",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3255",
       "src/loghorizon/tabs/dashboard/initController.ts:898",
       "src/loghorizon/tabs/dashboard/initController.ts:1141"
     ]
@@ -2800,7 +2872,7 @@
     "call": "Interrupt connections when URLTest switches the selected server",
     "key": "Interrupt connections when URLTest switches the selected server",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2683"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2719"
     ]
   },
   {
@@ -2814,7 +2886,7 @@
     "call": "Invalid ByeDPI strategy",
     "key": "Invalid ByeDPI strategy",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5826"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5906"
     ]
   },
   {
@@ -2979,7 +3051,7 @@
     "call": "Invalid NFQWS2 strategy",
     "key": "Invalid NFQWS2 strategy",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5782"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5862"
     ]
   },
   {
@@ -2993,7 +3065,7 @@
     "call": "Invalid port number. Must be between 1 and 65535",
     "key": "Invalid port number. Must be between 1 and 65535",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6368",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6629",
       "src/validators/validateShadowsocksUrl.ts:91"
     ]
   },
@@ -3192,7 +3264,7 @@
     "call": "IPs",
     "key": "IPs",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6517"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6778"
     ]
   },
   {
@@ -3221,10 +3293,10 @@
     "call": "JSON outbound",
     "key": "JSON outbound",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1027",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4030",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4266",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6078"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1063",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4066",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4302",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6339"
     ]
   },
   {
@@ -3259,7 +3331,7 @@
     "call": "JSON outbound settings",
     "key": "JSON outbound settings",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4054"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4090"
     ]
   },
   {
@@ -3273,7 +3345,7 @@
     "call": "Keep Priority before latency-sorted servers",
     "key": "Keep Priority before latency-sorted servers",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3231"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3267"
     ]
   },
   {
@@ -3287,14 +3359,14 @@
     "call": "Keep the active route after an isolated failed check; switch after this many consecutive failures.",
     "key": "Keep the active route after an isolated failed check; switch after this many consecutive failures.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3169"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3205"
     ]
   },
   {
     "call": "Keep URLTest before latency-sorted servers",
     "key": "Keep URLTest before latency-sorted servers",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2692"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2728"
     ]
   },
   {
@@ -3329,18 +3401,18 @@
     "call": "Latency improvement threshold",
     "key": "Latency improvement threshold",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3206"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3242"
     ]
   },
   {
     "call": "Latency test failed",
     "key": "Latency test failed",
     "places": [
+      "src/loghorizon/methods/shell/index.ts:472",
+      "src/loghorizon/methods/shell/index.ts:493",
       "src/loghorizon/tabs/dashboard/initController.ts:702",
       "src/loghorizon/tabs/dashboard/initController.ts:706",
-      "src/loghorizon/tabs/dashboard/initController.ts:717",
-      "src/loghorizon/methods/shell/index.ts:472",
-      "src/loghorizon/methods/shell/index.ts:493"
+      "src/loghorizon/tabs/dashboard/initController.ts:717"
     ]
   },
   {
@@ -3383,14 +3455,14 @@
     "call": "Level name",
     "key": "Level name",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2886"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2922"
     ]
   },
   {
     "call": "List must be an HTTP(S) URL or a local .lst / .txt / .list path",
     "key": "List must be an HTTP(S) URL or a local .lst / .txt / .list path",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5434"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5499"
     ]
   },
   {
@@ -3626,14 +3698,14 @@
     "call": "Match destination IPs or subnets",
     "key": "Match destination IPs or subnets",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6518"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6779"
     ]
   },
   {
     "call": "Match destination ports. Use a single port or a range",
     "key": "Match destination ports. Use a single port or a range",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6666"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6927"
     ]
   },
   {
@@ -3675,21 +3747,21 @@
     "call": "Minimum latency difference in milliseconds that triggers switching to a faster server.",
     "key": "Minimum latency difference in milliseconds that triggers switching to a faster server.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2642"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2678"
     ]
   },
   {
     "call": "Minimum route hold time",
     "key": "Minimum route hold time",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3192"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3228"
     ]
   },
   {
     "call": "Minimum time before a planned recovery or latency-based switch. Emergency failover is not delayed.",
     "key": "Minimum time before a planned recovery or latency-based switch. Emergency failover is not delayed.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3193"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3229"
     ]
   },
   {
@@ -3703,21 +3775,21 @@
     "call": "Mixed Proxy Password",
     "key": "Mixed Proxy Password",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6426"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6687"
     ]
   },
   {
     "call": "Mixed Proxy Port",
     "key": "Mixed Proxy Port",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6349"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6610"
     ]
   },
   {
     "call": "Mixed Proxy Username",
     "key": "Mixed Proxy Username",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6390"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6651"
     ]
   },
   {
@@ -3731,66 +3803,66 @@
     "call": "Monitoring",
     "key": "Monitoring",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:631"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:670"
     ]
   },
   {
     "call": "Multiplex connections",
     "key": "Multiplex connections",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6217"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6478"
     ]
   },
   {
     "call": "Multiplex protocol",
     "key": "Multiplex protocol",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6232"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6493"
     ]
   },
   {
     "call": "Multiplexing drops the XTLS flow, and the server then refuses every connection.",
     "key": "Multiplexing drops the XTLS flow, and the server then refuses every connection.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1755"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1791"
     ]
   },
   {
     "call": "Must be a number in the range of 0 - 10000",
     "key": "Must be a number in the range of 0 - 10000",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2126",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2141"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2162",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2177"
     ]
   },
   {
     "call": "Name displayed on the dashboard",
     "key": "Name displayed on the dashboard",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2612",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3069"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2648",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3105"
     ]
   },
   {
     "call": "Name shown in the priority level list",
     "key": "Name shown in the priority level list",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2887"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2923"
     ]
   },
   {
     "call": "Network Interface",
     "key": "Network Interface",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1941",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6037"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1977",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6298"
     ]
   },
   {
     "call": "Network interface settings",
     "key": "Network interface settings",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3821"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3857"
     ]
   },
   {
@@ -3848,7 +3920,7 @@
     "call": "NFQWS Strategy",
     "key": "NFQWS Strategy",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5713"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5793"
     ]
   },
   {
@@ -3862,7 +3934,7 @@
     "call": "NFQWS2 Strategy",
     "key": "NFQWS2 Strategy",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5761"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5841"
     ]
   },
   {
@@ -3894,6 +3966,13 @@
     "key": "No active VPN server is used by current routes",
     "places": [
       "src/loghorizon/tabs/diagnostic/checks/runConnectivityPathCheck.ts:199"
+    ]
+  },
+  {
+    "call": "No auto-selected strategy recorded for this section yet.",
+    "key": "No auto-selected strategy recorded for this section yet.",
+    "places": [
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6051"
     ]
   },
   {
@@ -4123,58 +4202,58 @@
     "call": "Only from the specified countries.",
     "key": "Only from the specified countries.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2973"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3009"
     ]
   },
   {
     "call": "Only selected",
     "key": "Only selected",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2012",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2020"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2048",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2056"
     ]
   },
   {
     "call": "Only selected except exclusions",
     "key": "Only selected except exclusions",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2013",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2022"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2049",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2058"
     ]
   },
   {
     "call": "Only servers whose names match the expression.",
     "key": "Only servers whose names match the expression.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2989"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3025"
     ]
   },
   {
     "call": "Only servers with one of the selected protocols.",
     "key": "Only servers with one of the selected protocols.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2940"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2976"
     ]
   },
   {
     "call": "Only servers with one of the selected security types.",
     "key": "Only servers with one of the selected security types.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2944"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2980"
     ]
   },
   {
     "call": "Only servers with one of the selected transports.",
     "key": "Only servers with one of the selected transports.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2941"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2977"
     ]
   },
   {
     "call": "Only the specified servers.",
     "key": "Only the specified servers.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2981"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3017"
     ]
   },
   {
@@ -4189,7 +4268,7 @@
     "call": "Open priority settings and enter a display name",
     "key": "Open priority settings and enter a display name",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3998"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4034"
     ]
   },
   {
@@ -4212,8 +4291,8 @@
     "call": "Option \"%s\" contains an invalid input value.",
     "key": "Option \"%s\" contains an invalid input value.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1360",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5269"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1396",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5334"
     ]
   },
   {
@@ -4269,7 +4348,7 @@
     "call": "Pad multiplexed streams",
     "key": "Pad multiplexed streams",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6246"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6507"
     ]
   },
   {
@@ -4290,7 +4369,7 @@
     "call": "Password cannot be empty",
     "key": "Password cannot be empty",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6452"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6713"
     ]
   },
   {
@@ -4356,29 +4435,29 @@
     "call": "Periodically check the current level and switch to a faster server even when the current one works.",
     "key": "Periodically check the current level and switch to a faster server even when the current one works.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3142"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3178"
     ]
   },
   {
     "call": "Pin on dashboard",
     "key": "Pin on dashboard",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2691",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3230"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2727",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3266"
     ]
   },
   {
     "call": "Plain-text lists belong in Domain and IP lists, not Rule sets.",
     "key": "Plain-text lists belong in Domain and IP lists, not Rule sets.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5420"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5485"
     ]
   },
   {
     "call": "Port cannot be empty",
     "key": "Port cannot be empty",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6360"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6621"
     ]
   },
   {
@@ -4392,7 +4471,7 @@
     "call": "Port for the local mixed proxy of this section",
     "key": "Port for the local mixed proxy of this section",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6350"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6611"
     ]
   },
   {
@@ -4421,7 +4500,7 @@
     "call": "Ports",
     "key": "Ports",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6665"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6926"
     ]
   },
   {
@@ -4449,7 +4528,7 @@
     "call": "Prefix text",
     "key": "Prefix text",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2530"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2566"
     ]
   },
   {
@@ -4460,10 +4539,17 @@
     ]
   },
   {
+    "call": "Previous DPI strategy has been restored.",
+    "key": "Previous DPI strategy has been restored.",
+    "places": [
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6128"
+    ]
+  },
+  {
     "call": "Priority",
     "key": "Priority",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6164"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6425"
     ]
   },
   {
@@ -4486,31 +4572,31 @@
     "call": "Priority level settings",
     "key": "Priority level settings",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3885",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3886"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3921",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3922"
     ]
   },
   {
     "call": "Priority levels",
     "key": "Priority levels",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3239"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3275"
     ]
   },
   {
     "call": "Priority settings",
     "key": "Priority settings",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3943",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3948",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3949"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3979",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3984",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3985"
     ]
   },
   {
     "call": "Protocol",
     "key": "Protocol",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2082",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2118",
       "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/server.js:2482",
       "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/server.js:2516"
     ]
@@ -4519,7 +4605,7 @@
     "call": "Provider visibility",
     "key": "Provider visibility",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4319"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4384"
     ]
   },
   {
@@ -4533,7 +4619,7 @@
     "call": "Proxy or VPN route",
     "key": "Proxy or VPN route",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5642"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5722"
     ]
   },
   {
@@ -4615,6 +4701,13 @@
     ]
   },
   {
+    "call": "Recommended",
+    "key": "Recommended",
+    "places": [
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6041"
+    ]
+  },
+  {
     "call": "Refill",
     "key": "Refill",
     "places": [
@@ -4654,8 +4747,8 @@
     "call": "Remove",
     "key": "Remove",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1076",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1077",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1112",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1113",
       "src/loghorizon/tabs/updates/initController.ts:1043"
     ]
   },
@@ -4663,42 +4756,42 @@
     "call": "Remove servers from the specified countries from this level.",
     "key": "Remove servers from the specified countries from this level.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2997"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3033"
     ]
   },
   {
     "call": "Remove servers whose names match the expression from this level.",
     "key": "Remove servers whose names match the expression from this level.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3013"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3049"
     ]
   },
   {
     "call": "Remove the specified servers from this level.",
     "key": "Remove the specified servers from this level.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3005"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3041"
     ]
   },
   {
     "call": "Require a username and password for the local mixed proxy",
     "key": "Require a username and password for the local mixed proxy",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6376"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6637"
     ]
   },
   {
     "call": "Resolve domain names before routing so sing-box can use real destination IPs.",
     "key": "Resolve domain names before routing so sing-box can use real destination IPs.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6463"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6724"
     ]
   },
   {
     "call": "Resolve real IP for routing",
     "key": "Resolve real IP for routing",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6462"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6723"
     ]
   },
   {
@@ -4737,6 +4830,13 @@
     ]
   },
   {
+    "call": "Restore previous",
+    "key": "Restore previous",
+    "places": [
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6144"
+    ]
+  },
+  {
     "call": "Resume updates",
     "key": "Resume updates",
     "places": [
@@ -4761,7 +4861,7 @@
     "call": "Return to a preferred route only after this many consecutive successful checks.",
     "key": "Return to a preferred route only after this many consecutive successful checks.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3181"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3217"
     ]
   },
   {
@@ -4791,7 +4891,7 @@
     "call": "Route requests to this DNS server through another section.",
     "key": "Route requests to this DNS server through another section.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5685"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5765"
     ]
   },
   {
@@ -4828,29 +4928,29 @@
     "call": "Routing, subscriptions and DPI control for OpenWrt",
     "key": "Routing, subscriptions and DPI control for OpenWrt",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:200"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:253"
     ]
   },
   {
     "call": "Rule set must be an HTTP(S) URL or a local .srs / .json path",
     "key": "Rule set must be an HTTP(S) URL or a local .srs / .json path",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5425"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5490"
     ]
   },
   {
     "call": "Rule set settings",
     "key": "Rule set settings",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4113"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4149"
     ]
   },
   {
     "call": "Rule sets",
     "key": "Rule sets",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6547",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6576"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6808",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6837"
     ]
   },
   {
@@ -4914,28 +5014,28 @@
     "call": "Run BlockCheck",
     "key": "Run BlockCheck",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5908"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6169"
     ]
   },
   {
     "call": "Run check",
     "key": "Run check",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5952"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6213"
     ]
   },
   {
     "call": "Safely tests the current strategy on this section's services (Discord, YouTube or Telegram), then restores the saved strategy.",
     "key": "Safely tests the current strategy on this section's services (Discord, YouTube or Telegram), then restores the saved strategy.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5899"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6160"
     ]
   },
   {
     "call": "Save",
     "key": "Save",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3706"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3742"
     ]
   },
   {
@@ -4963,28 +5063,28 @@
     "call": "Section",
     "key": "Section",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:566"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:605"
     ]
   },
   {
     "call": "Section name",
     "key": "Section name",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5583"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5663"
     ]
   },
   {
     "call": "Sections",
     "key": "Sections",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:560"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:599"
     ]
   },
   {
     "call": "Security",
     "key": "Security",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2094",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2130",
       "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/server.js:2593"
     ]
   },
@@ -5006,28 +5106,28 @@
     "call": "Select a common client profile or enter a custom User-Agent",
     "key": "Select a common client profile or enter a custom User-Agent",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2470"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2506"
     ]
   },
   {
     "call": "Select a network interface",
     "key": "Select a network interface",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6043"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6304"
     ]
   },
   {
     "call": "Select a predefined domain list",
     "key": "Select a predefined domain list",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6528"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6789"
     ]
   },
   {
     "call": "Select a section",
     "key": "Select a section",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5706",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5786",
       "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/settings.js:82"
     ]
   },
@@ -5035,35 +5135,35 @@
     "call": "Select a section for downloading this subscription",
     "key": "Select a section for downloading this subscription",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2447"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2483"
     ]
   },
   {
     "call": "Select a transit section",
     "key": "Select a transit section",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6297"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6558"
     ]
   },
   {
     "call": "Select an existing network interface",
     "key": "Select an existing network interface",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1992"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2028"
     ]
   },
   {
     "call": "Select an existing URLTest or Priority group",
     "key": "Select an existing URLTest or Priority group",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3341"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3377"
     ]
   },
   {
     "call": "Select an intermediate section",
     "key": "Select an intermediate section",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6310"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6571"
     ]
   },
   {
@@ -5077,14 +5177,14 @@
     "call": "Select network interface for VPN connection",
     "key": "Select network interface for VPN connection",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6038"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6299"
     ]
   },
   {
     "call": "Select or enter a User-Agent",
     "key": "Select or enter a User-Agent",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2483"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2519"
     ]
   },
   {
@@ -5105,7 +5205,7 @@
     "call": "Select the fastest node",
     "key": "Select the fastest node",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3130",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3166",
       "src/loghorizon/tabs/dashboard/initController.ts:1125"
     ]
   },
@@ -5163,7 +5263,7 @@
     "call": "Selecting a preset copies it into the editable strategy field. Presets are filtered by the selected DPI engine.",
     "key": "Selecting a preset copies it into the editable strategy field. Presets are filtered by the selected DPI engine.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5845"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5925"
     ]
   },
   {
@@ -5191,36 +5291,36 @@
     "call": "Sends the TLS ClientHello in several packets so a filter cannot read the server name out of a single one. Applies to the connections of this section that use TLS.",
     "key": "Sends the TLS ClientHello in several packets so a filter cannot read the server name out of a single one. Applies to the connections of this section that use TLS.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6204"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6465"
     ]
   },
   {
     "call": "Server",
     "key": "Server",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:583"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:622"
     ]
   },
   {
     "call": "Server filtering",
     "key": "Server filtering",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2700",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2906"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2736",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2942"
     ]
   },
   {
     "call": "Server group for automatic lowest-latency selection",
     "key": "Server group for automatic lowest-latency selection",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6106"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6367"
     ]
   },
   {
     "call": "Server group for priority failover",
     "key": "Server group for priority failover",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6165"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6426"
     ]
   },
   {
@@ -5270,28 +5370,28 @@
     "call": "Servers",
     "key": "Servers",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:577"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:616"
     ]
   },
   {
     "call": "Servers on dashboard",
     "key": "Servers on dashboard",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3357"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3393"
     ]
   },
   {
     "call": "Service action failed",
     "key": "Service action failed",
     "places": [
+      "src/loghorizon/methods/shell/index.ts:393",
+      "src/loghorizon/methods/shell/index.ts:414",
       "src/loghorizon/tabs/diagnostic/initController.ts:301",
       "src/loghorizon/tabs/diagnostic/initController.ts:303",
       "src/loghorizon/tabs/diagnostic/initController.ts:306",
       "src/loghorizon/tabs/diagnostic/initController.ts:313",
       "src/loghorizon/tabs/diagnostic/initController.ts:629",
-      "src/loghorizon/tabs/diagnostic/initController.ts:640",
-      "src/loghorizon/methods/shell/index.ts:393",
-      "src/loghorizon/methods/shell/index.ts:414"
+      "src/loghorizon/tabs/diagnostic/initController.ts:640"
     ]
   },
   {
@@ -5305,7 +5405,7 @@
     "call": "Service list",
     "key": "Service list",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6531"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6792"
     ]
   },
   {
@@ -5319,71 +5419,71 @@
     "call": "Settings",
     "key": "Settings",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:595",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1104"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:634",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1140"
     ]
   },
   {
     "call": "Settings were applied, but the service state could not be re-read. The values shown may be out of date; reload the page.",
     "key": "Settings were applied, but the service state could not be re-read. The values shown may be out of date; reload the page.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:522"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:561"
     ]
   },
   {
     "call": "Show metadata on dashboard",
     "key": "Show metadata on dashboard",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2513"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2549"
     ]
   },
   {
     "call": "Show only selected servers.",
     "key": "Show only selected servers.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3430"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3466"
     ]
   },
   {
     "call": "Show only servers with one of the selected protocols.",
     "key": "Show only servers with one of the selected protocols.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3389"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3425"
     ]
   },
   {
     "call": "Show only servers with one of the selected security types.",
     "key": "Show only servers with one of the selected security types.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3395"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3431"
     ]
   },
   {
     "call": "Show only servers with one of the selected transports.",
     "key": "Show only servers with one of the selected transports.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3392"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3428"
     ]
   },
   {
     "call": "Show servers from selected groups without repeating their filtering criteria.",
     "key": "Show servers from selected groups without repeating their filtering criteria.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3503"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3539"
     ]
   },
   {
     "call": "Show servers only from the specified countries.",
     "key": "Show servers only from the specified countries.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3422"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3458"
     ]
   },
   {
     "call": "Show servers whose names match the expression.",
     "key": "Show servers whose names match the expression.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3438"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3474"
     ]
   },
   {
@@ -5398,7 +5498,7 @@
     "call": "Show subscription metadata for this source on the dashboard",
     "key": "Show subscription metadata for this source on the dashboard",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2514"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2550"
     ]
   },
   {
@@ -5489,14 +5589,14 @@
     "call": "Sort by latency",
     "key": "Sort by latency",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6322"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6583"
     ]
   },
   {
     "call": "Sorts servers in this section by lowest latency in the dashboard.",
     "key": "Sorts servers in this section by lowest latency in the dashboard.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6323"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6584"
     ]
   },
   {
@@ -5533,7 +5633,7 @@
     "call": "Split the TLS handshake",
     "key": "Split the TLS handshake",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6203"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6464"
     ]
   },
   {
@@ -5631,7 +5731,7 @@
     "call": "Stop checking when URLTest group is not used. Use sing-box duration format like 1d, 12h or 30m.",
     "key": "Stop checking when URLTest group is not used. Use sing-box duration format like 1d, 12h or 30m.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2669"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2705"
     ]
   },
   {
@@ -5645,14 +5745,14 @@
     "call": "Subnets from the list will be extracted and added to nftables",
     "key": "Subnets from the list will be extracted and added to nftables",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4107"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4143"
     ]
   },
   {
     "call": "Subscription auto update",
     "key": "Subscription auto update",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2401"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2437"
     ]
   },
   {
@@ -5674,21 +5774,21 @@
     "call": "Subscription update interval",
     "key": "Subscription update interval",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2410"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2446"
     ]
   },
   {
     "call": "Subscription URL",
     "key": "Subscription URL",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5988"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6249"
     ]
   },
   {
     "call": "Subscription URL settings",
     "key": "Subscription URL settings",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3810"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3846"
     ]
   },
   {
@@ -5702,7 +5802,7 @@
     "call": "Successful checks before recovery",
     "key": "Successful checks before recovery",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3180"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3216"
     ]
   },
   {
@@ -5786,7 +5886,7 @@
     "call": "Test DPI strategy",
     "key": "Test DPI strategy",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5898"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6159"
     ]
   },
   {
@@ -5802,42 +5902,42 @@
     "call": "Test only selected servers.",
     "key": "Test only selected servers.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2768"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2804"
     ]
   },
   {
     "call": "Test only servers with one of the selected protocols.",
     "key": "Test only servers with one of the selected protocols.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2728"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2764"
     ]
   },
   {
     "call": "Test only servers with one of the selected security types.",
     "key": "Test only servers with one of the selected security types.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2734"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2770"
     ]
   },
   {
     "call": "Test only servers with one of the selected transports.",
     "key": "Test only servers with one of the selected transports.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2731"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2767"
     ]
   },
   {
     "call": "Test servers only from the specified countries.",
     "key": "Test servers only from the specified countries.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2760"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2796"
     ]
   },
   {
     "call": "Test servers whose names match the expression.",
     "key": "Test servers whose names match the expression.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2776"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2812"
     ]
   },
   {
@@ -5881,28 +5981,28 @@
     "call": "The provider can observe the destination IP and traffic sizes and timing. DNS is visible unless an encrypted resolver is used; the server name is visible unless the application successfully uses ECH. Application TLS may still encrypt the content.",
     "key": "The provider can observe the destination IP and traffic sizes and timing. DNS is visible unless an encrypted resolver is used; the server name is visible unless the application successfully uses ECH. Application TLS may still encrypt the content.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5623"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5703"
     ]
   },
   {
     "call": "The provider can still observe the destination IP and traffic sizes and timing. A DPI strategy changes selected packets to bypass filtering; DNS and the server name have the same visibility limits as a direct route.",
     "key": "The provider can still observe the destination IP and traffic sizes and timing. A DPI strategy changes selected packets to bypass filtering; DNS and the server name have the same visibility limits as a direct route.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5633"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5713"
     ]
   },
   {
     "call": "The provider observes the proxy or VPN server IP and tunnel traffic sizes and timing. Destination DNS, server names and addresses are hidden from the provider only when both traffic and DNS use this route and no direct fallback occurs.",
     "key": "The provider observes the proxy or VPN server IP and tunnel traffic sizes and timing. Destination DNS, server names and addresses are hidden from the provider only when both traffic and DNS use this route and no direct fallback occurs.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5643"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5723"
     ]
   },
   {
     "call": "The rule applies to the domain and all its subdomains. Use full:, keyword:, or regex: prefixes for exact match, keyword match, or regular expression. exitlag.com also includes the ExitLag client domain exitlag.net; game relay IPs may still require IP rules.",
     "key": "The rule applies to the domain and all its subdomains. Use full:, keyword:, or regex: prefixes for exact match, keyword match, or regular expression. exitlag.com also includes the ExitLag client domain exitlag.net; game relay IPs may still require IP rules.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6489"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6750"
     ]
   },
   {
@@ -5916,7 +6016,7 @@
     "call": "The XHTTP and gRPC transports already multiplex over HTTP/2.",
     "key": "The XHTTP and gRPC transports already multiplex over HTTP/2.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1750"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1786"
     ]
   },
   {
@@ -5998,7 +6098,7 @@
     "call": "This Flowseal preset uses replacement fake files available on OpenWrt. Test it before regular use.",
     "key": "This Flowseal preset uses replacement fake files available on OpenWrt. Test it before regular use.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5885"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5997"
     ]
   },
   {
@@ -6070,7 +6170,7 @@
     "call": "Tolerance",
     "key": "Tolerance",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2641",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2677",
       "src/loghorizon/tabs/dashboard/initController.ts:895"
     ]
   },
@@ -6078,7 +6178,7 @@
     "call": "Top level has the highest priority; lower levels are used as fallback",
     "key": "Top level has the highest priority; lower levels are used as fallback",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3240"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3276"
     ]
   },
   {
@@ -6100,7 +6200,7 @@
     "call": "Traffic for this level goes directly.",
     "key": "Traffic for this level goes directly.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2898"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2934"
     ]
   },
   {
@@ -6121,7 +6221,7 @@
     "call": "Transport",
     "key": "Transport",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2088",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2124",
       "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/server.js:2760"
     ]
   },
@@ -6157,7 +6257,7 @@
     "call": "Try compatible User-Agent profiles automatically when downloading this subscription",
     "key": "Try compatible User-Agent profiles automatically when downloading this subscription",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2459"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2495"
     ]
   },
   {
@@ -6194,15 +6294,30 @@
     "call": "Unable to apply the selected DPI preset",
     "key": "Unable to apply the selected DPI preset",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5874"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5986"
+    ]
+  },
+  {
+    "call": "Unable to restore previous DPI strategy.",
+    "key": "Unable to restore previous DPI strategy.",
+    "places": [
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6134"
     ]
   },
   {
     "call": "Unable to start BlockCheck",
     "key": "Unable to start BlockCheck",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:345",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:364"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:381",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:400"
+    ]
+  },
+  {
+    "call": "Unable to start DPI Auto-tune for this section",
+    "key": "Unable to start DPI Auto-tune for this section",
+    "places": [
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6085",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6094"
     ]
   },
   {
@@ -6217,8 +6332,8 @@
     "key": "Unable to validate the NFQWS strategy through the backend parser.",
     "places": [
       "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/advanced_validation.js:355",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5333",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5740"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5398",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5820"
     ]
   },
   {
@@ -6226,14 +6341,14 @@
     "key": "Unable to validate the NFQWS2 strategy through the backend parser.",
     "places": [
       "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/advanced_validation.js:756",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5342"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5407"
     ]
   },
   {
     "call": "Unavailability timeout",
     "key": "Unavailability timeout",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3104",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3140",
       "src/loghorizon/tabs/dashboard/initController.ts:1119"
     ]
   },
@@ -6285,6 +6400,7 @@
     "call": "unknown",
     "key": "unknown",
     "places": [
+      "src/loghorizon/helpers/singBoxVariant.ts:28",
       "src/loghorizon/services/systemInfo.service.ts:10",
       "src/loghorizon/services/systemInfo.service.ts:11",
       "src/loghorizon/services/systemInfo.service.ts:12",
@@ -6294,7 +6410,6 @@
       "src/loghorizon/services/systemInfo.service.ts:22",
       "src/loghorizon/services/systemInfo.service.ts:25",
       "src/loghorizon/services/systemInfo.service.ts:26",
-      "src/loghorizon/helpers/singBoxVariant.ts:28",
       "src/loghorizon/tabs/updates/initController.ts:557",
       "src/loghorizon/tabs/diagnostic/checks/runInboundsCheck.ts:25"
     ]
@@ -6312,7 +6427,7 @@
     "call": "Unknown country",
     "key": "Unknown country",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:525"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:561"
     ]
   },
   {
@@ -6413,7 +6528,7 @@
     "call": "Update this subscription automatically",
     "key": "Update this subscription automatically",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2402"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2438"
     ]
   },
   {
@@ -6450,21 +6565,21 @@
     "call": "URL used to check whether a server is alive",
     "key": "URL used to check whether a server is alive",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3080"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3116"
     ]
   },
   {
     "call": "URL used to test server latency",
     "key": "URL used to test server latency",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2656"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2692"
     ]
   },
   {
     "call": "URLTest",
     "key": "URLTest",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6105"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6366"
     ]
   },
   {
@@ -6487,8 +6602,8 @@
     "call": "URLTest settings",
     "key": "URLTest settings",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3842",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3843"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3878",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3879"
     ]
   },
   {
@@ -6555,7 +6670,7 @@
     "call": "Use another section as an intermediate hop to connect to servers in this section. Does not apply to network interfaces or JSON outbounds.",
     "key": "Use another section as an intermediate hop to connect to servers in this section. Does not apply to network interfaces or JSON outbounds.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6259"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6520"
     ]
   },
   {
@@ -6597,12 +6712,12 @@
     "call": "Use sing-box duration format like 1d, 12h or 30m",
     "key": "Use sing-box duration format like 1d, 12h or 30m",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2411",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2630",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3153",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4668",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4675",
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4682",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2447",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2666",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3189",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4733",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4740",
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4747",
       "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/settings.js:573",
       "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/settings.js:595",
       "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/settings.js:602",
@@ -6621,7 +6736,7 @@
     "call": "User-Agent",
     "key": "User-Agent",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2469"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2505"
     ]
   },
   {
@@ -6635,7 +6750,7 @@
     "call": "Username cannot be empty",
     "key": "Username cannot be empty",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6416"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6677"
     ]
   },
   {
@@ -6666,7 +6781,7 @@
     "call": "Validation errors:",
     "key": "Validation errors:",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4737"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4802"
     ]
   },
   {
@@ -6694,7 +6809,7 @@
     "call": "Via country.is",
     "key": "Via country.is",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2029"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2065"
     ]
   },
   {
@@ -6709,7 +6824,7 @@
     "call": "Visible name of this section",
     "key": "Visible name of this section",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5584"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5664"
     ]
   },
   {
@@ -6723,7 +6838,7 @@
     "call": "vless://, vmess://, ss://, trojan://, socks4/5://, hy2/hysteria2:// links",
     "key": "vless://, vmess://, ss://, trojan://, socks4/5://, hy2/hysteria2:// links",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5963"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6224"
     ]
   },
   {
@@ -6744,14 +6859,14 @@
     "call": "What logIn should do when this section matches",
     "key": "What logIn should do when this section matches",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5597"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5677"
     ]
   },
   {
     "call": "When switching to another level, test every server and select the fastest instead of the first working one.",
     "key": "When switching to another level, test every server and select the fastest instead of the first working one.",
     "places": [
-      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3131"
+      "../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3167"
     ]
   },
   {
