@@ -101,7 +101,47 @@ const messages = {
     "Не удалось открыть канал процесса проверки.",
     "Could not open worker pipe.",
   ),
+  udp_only: t(
+    "Секция работает только с UDP (например, голос Discord) — TCP-автоподбор не требуется.",
+    "UDP-only section (e.g. Discord voice) — TCP auto-tune does not apply.",
+  ),
+  no_strategy: t(
+    "Нет новой рекомендованной стратегии для применения.",
+    "No recommended strategy available to apply.",
+  ),
+  no_backup: t(
+    "Нет сохранённой предыдущей стратегии для отката.",
+    "No previous strategy backup available for rollback.",
+  ),
+  nfqws_dry_run_failed: t(
+    "Стратегия не прошла проверку nfqws --dry-run.",
+    "Strategy failed nfqws --dry-run check.",
+  ),
+  invalid_strategy: t(
+    "Валидатор отклонил стратегию.",
+    "Strategy rejected by validator.",
+  ),
+  restart_rule_failed: t(
+    "Не удалось перезапустить nfqws для секции — выполнен автоматический откат.",
+    "Failed to hot-restart section nfqws — automatically rolled back.",
+  ),
+  uci_commit_failed: t(
+    "Не удалось сохранить изменения в UCI.",
+    "Failed to commit UCI changes.",
+  ),
+  invalid_section: t("Некорректное имя секции.", "Invalid section name."),
+  not_zapret: t(
+    "Применение поддерживается только для секций Zapret.",
+    "Applying strategies is only supported for Zapret sections.",
+  ),
 };
+function isWritable() {
+  return (
+    typeof L === "undefined" ||
+    typeof L.hasViewPermission !== "function" ||
+    !!L.hasViewPermission()
+  );
+}
 const sampleReasons = {
   held: t("готово", "passed"),
   timeout: t("тайм-аут", "timeout"),
@@ -515,10 +555,15 @@ function makeEndurance() {
   };
   let timer,
     pending = false,
-    running = false;
+    running = false,
+    panelVisible = true;
   function controls() {
-    duration.disabled = run.disabled = pending || running;
-    stop.disabled = pending || !running;
+    const canWrite = isWritable();
+    duration.disabled = pending || running || !canWrite;
+    run.disabled = pending || running || !canWrite;
+    stop.disabled = pending || !running || !canWrite;
+    run.hidden = !canWrite;
+    stop.hidden = !canWrite;
   }
   function draw(s) {
     const view = [line("la-status", phases[s.phase] || phases.idle)];
@@ -614,16 +659,24 @@ function makeEndurance() {
     } finally {
       pending = false;
       controls();
-      if (refresh && panel.isConnected && panel.open)
+      if (refresh && panelVisible && panel.isConnected && panel.open)
         timer = setTimeout(() => request("dpi_long_status"), refresh);
     }
   }
   run.onclick = () => request("dpi_long_start", ["rtc2053", duration.value]);
   stop.onclick = () => request("dpi_long_stop");
   panel.ontoggle = () => {
-    if (panel.open) request("dpi_long_status");
+    if (panel.open && panelVisible) request("dpi_long_status");
     else clearTimeout(timer);
   };
+  if (typeof IntersectionObserver === "function") {
+    const obs = new IntersectionObserver((entries) => {
+      panelVisible = entries.some((e) => e.isIntersecting);
+      if (!panelVisible) clearTimeout(timer);
+      else if (panel.open) request("dpi_long_status");
+    });
+    obs.observe(panel);
+  }
   controls();
   return panel;
 }
@@ -676,53 +729,105 @@ function makePanel() {
   let visible = false,
     pending = false,
     running = false,
+    busyAction = false,
+    queuedCmd = null,
     timer,
     first = true;
 
+  function showNotice(text, isError) {
+    notice.className = isError ? "la-error" : "la-result";
+    notice.textContent = text;
+    notice.hidden = !text;
+  }
+
+  function syncActionButtons() {
+    const canWrite = isWritable();
+    const locked = pending || running || busyAction || !canWrite;
+    if (typeof sectionsBox.querySelectorAll === "function") {
+      sectionsBox.querySelectorAll("button").forEach((btn) => {
+        btn.disabled = locked;
+        btn.hidden = !canWrite;
+      });
+    }
+    if (typeof report.querySelectorAll === "function") {
+      report.querySelectorAll("button").forEach((btn) => {
+        btn.disabled = locked;
+        btn.hidden = !canWrite;
+      });
+    }
+  }
+
   async function applyStrategy(sectionName) {
+    if (!isWritable() || busyAction || running) return;
+    busyAction = true;
+    controls();
     try {
       const res = await fs.exec("/usr/bin/loghorizon", [
         "dpi_auto_apply",
         sectionName || "",
       ]);
       const data = JSON.parse(res.stdout || "{}");
-      if (data && data.ok) {
-        notice.hidden = true;
+      if (res.code === 0 && data && data.ok) {
+        showNotice(
+          t(
+            "Стратегия применена в секцию без перезапуска sing-box.",
+            "Strategy applied to section without restarting sing-box.",
+          ),
+          false,
+        );
         await request("dpi_auto_status");
         void loadSectionsOverview();
       } else {
-        notice.textContent = t(
-          "Не удалось применить стратегию: ",
-          "Failed to apply strategy: ",
-        ) + (data.error || "error");
-        notice.hidden = false;
+        const errCode = (data && data.error) || "error";
+        showNotice(
+          t("Не удалось применить стратегию: ", "Failed to apply strategy: ") +
+            (messages[errCode] || errCode),
+          true,
+        );
       }
     } catch {
-      notice.textContent = t("Ошибка применения стратегии.", "Strategy apply error.");
-      notice.hidden = false;
+      showNotice(
+        t("Ошибка применения стратегии.", "Strategy apply error."),
+        true,
+      );
+    } finally {
+      busyAction = false;
+      controls();
     }
   }
 
   async function rollbackStrategy(sectionName) {
+    if (!isWritable() || busyAction || running) return;
+    busyAction = true;
+    controls();
     try {
       const res = await fs.exec("/usr/bin/loghorizon", [
         "dpi_auto_rollback",
         sectionName,
       ]);
       const data = JSON.parse(res.stdout || "{}");
-      if (data && data.ok) {
-        notice.hidden = true;
+      if (res.code === 0 && data && data.ok) {
+        showNotice(
+          t(
+            "Предыдущая стратегия секции восстановлена.",
+            "Previous section strategy restored.",
+          ),
+          false,
+        );
         void loadSectionsOverview();
       } else {
-        notice.textContent = t(
-          "Не удалось откатить стратегию: ",
-          "Failed to rollback strategy: ",
-        ) + (data.error || "error");
-        notice.hidden = false;
+        const errCode = (data && data.error) || "error";
+        showNotice(
+          t("Не удалось откатить стратегию: ", "Failed to rollback strategy: ") +
+            (messages[errCode] || errCode),
+          true,
+        );
       }
     } catch {
-      notice.textContent = t("Ошибка отката стратегии.", "Rollback error.");
-      notice.hidden = false;
+      showNotice(t("Ошибка отката стратегии.", "Rollback error."), true);
+    } finally {
+      busyAction = false;
+      controls();
     }
   }
 
@@ -735,6 +840,7 @@ function makePanel() {
         sectionsBox.replaceChildren();
         return;
       }
+      const canWrite = isWritable();
       const cards = data.sections.map((sec) => {
         const auto = sec.auto || {};
         const secTarget =
@@ -743,42 +849,45 @@ function makePanel() {
             : sec.id === "youtube"
               ? "youtube"
               : "section:" + sec.id;
-        const buttons = [
-          E(
-            "button",
-            {
-              type: "button",
-              class: "cbi-button cbi-button-action",
-              click: () => request("dpi_auto_start", [secTarget, "auto"]),
-            },
-            [t("Подобрать", "Auto-tune")],
-          ),
-        ];
-        if (auto.recommended_strategy && !auto.applied) {
+        const buttons = [];
+        if (canWrite) {
           buttons.push(
             E(
               "button",
               {
                 type: "button",
-                class: "cbi-button cbi-button-save",
-                click: () => void applyStrategy(sec.id),
+                class: "cbi-button cbi-button-action",
+                click: () => request("dpi_auto_start", [secTarget, "auto"]),
               },
-              [t("Применить", "Apply")],
+              [t("Подобрать", "Auto-tune")],
             ),
           );
-        }
-        if (auto.previous_strategy) {
-          buttons.push(
-            E(
-              "button",
-              {
-                type: "button",
-                class: "cbi-button cbi-button-reset",
-                click: () => void rollbackStrategy(sec.id),
-              },
-              [t("Откатить", "Rollback")],
-            ),
-          );
+          if (auto.recommended_strategy && !auto.applied) {
+            buttons.push(
+              E(
+                "button",
+                {
+                  type: "button",
+                  class: "cbi-button cbi-button-save",
+                  click: () => void applyStrategy(sec.id),
+                },
+                [t("Применить", "Apply")],
+              ),
+            );
+          }
+          if (auto.previous_strategy) {
+            buttons.push(
+              E(
+                "button",
+                {
+                  type: "button",
+                  class: "cbi-button cbi-button-reset",
+                  click: () => void rollbackStrategy(sec.id),
+                },
+                [t("Откатить", "Rollback")],
+              ),
+            );
+          }
         }
         return E("div", { class: "la-card" + (sec.dpi_autotune ? " la-best" : "") }, [
           line(
@@ -795,15 +904,18 @@ function makePanel() {
               ? (auto.applied ? t("Активна: ", "Applied: ") : t("Кандидат: ", "Candidate: ")) +
                   auto.winner +
                   (auto.updated_at ? " · " + stamp(auto.updated_at) : "")
-              : t("Ещё не проверялась", "Not checked yet"),
+              : auto.rolled_back
+                ? t("Откачена на предыдущую", "Rolled back to previous")
+                : t("Ещё не проверялась", "Not checked yet"),
           ),
-          E("div", { class: "la-actions" }, buttons),
+          ...(buttons.length ? [E("div", { class: "la-actions" }, buttons)] : []),
         ]);
       });
       sectionsBox.replaceChildren(
         line("la-status", t("DPI-секции роутера", "Router DPI sections")),
         E("div", { class: "la-sec-grid" }, cards),
       );
+      syncActionButtons();
     } catch {
       // Optional overview; ignore if unavailable.
     }
@@ -863,15 +975,47 @@ function makePanel() {
           ? t("Интервал 15 минут.", "15 minutes apart.")
           : "");
   }
+  function ensureTargetOption(targetId) {
+    if (!targetId) return;
+    if (labels[targetId]) {
+      target.value = targetId;
+      return;
+    }
+    if (String(targetId).startsWith("section:")) {
+      const secName = String(targetId).slice(8);
+      let existing =
+        typeof target.querySelector === "function"
+          ? target.querySelector(`option[value="${targetId}"]`)
+          : null;
+      if (!existing) {
+        existing = E("option", { value: targetId }, [
+          t("Секция: ", "Section: ") + secName,
+        ]);
+        target.appendChild(existing);
+      }
+      target.value = targetId;
+    }
+  }
   function controls() {
-    target.disabled = mode.disabled = run.disabled = pending || running;
-    stop.disabled = pending || !running;
+    const canWrite = isWritable();
+    target.disabled = mode.disabled = pending || running || busyAction || !canWrite;
+    run.disabled = pending || running || busyAction || !canWrite;
+    stop.disabled = pending || !running || busyAction || !canWrite;
+    run.hidden = !canWrite;
+    stop.hidden = !canWrite;
+    syncActionButtons();
   }
   async function request(cmd, args = []) {
-    if (pending) return;
+    if (pending) {
+      if (cmd !== "dpi_auto_status") {
+        queuedCmd = { cmd, args };
+      }
+      return;
+    }
     clearTimeout(timer);
     pending = true;
     controls();
+    const wasRunning = running;
     let delay = 15000;
     try {
       const res = await fs.exec("/usr/bin/loghorizon", [cmd, ...args]);
@@ -883,8 +1027,8 @@ function makePanel() {
         delay = 500;
       } else {
         running = !!s.running;
-        if ((first || running) && labels[s.target]) {
-          target.value = s.target;
+        if ((first || running) && s.target) {
+          ensureTargetOption(s.target);
           mode.value = s.automatic
             ? "auto"
             : s.cycles === 0
@@ -899,21 +1043,34 @@ function makePanel() {
         else if (running) delay = s.next_run ? 10000 : 1800;
         else delay = 0;
       }
-      notice.hidden = true;
+      if (cmd !== "dpi_auto_status") notice.hidden = true;
       report.replaceChildren(
-        ...renderReport(s, { apply: applyStrategy, rollback: rollbackStrategy }),
+        ...renderReport(s, {
+          apply: isWritable() ? applyStrategy : null,
+          rollback: isWritable() ? rollbackStrategy : null,
+        }),
       );
+      if (wasRunning && !running) {
+        void loadSectionsOverview();
+      }
     } catch (e) {
-      notice.textContent = t(
-        "Нет ответа от модуля. Повторим запрос статуса.",
-        "No response. Retrying status.",
+      showNotice(
+        t(
+          "Нет ответа от модуля. Повторим запрос статуса.",
+          "No response. Retrying status.",
+        ),
+        true,
       );
-      notice.hidden = false;
     } finally {
       pending = false;
       controls();
-      if (delay && visible && panel.isConnected)
+      if (queuedCmd) {
+        const next = queuedCmd;
+        queuedCmd = null;
+        void request(next.cmd, next.args);
+      } else if (delay && visible && panel.isConnected) {
         timer = setTimeout(() => request("dpi_auto_status"), delay);
+      }
     }
   }
   target.onchange = mode.onchange = describe;

@@ -219,7 +219,7 @@ while [ "$#" -gt 0 ]; do
   case "$1" in
     -o) out="$2"; shift 2 ;;
     -w) write_code=1; shift 2 ;;
-    -x|-m|--connect-timeout|--proto-redir) shift 2 ;;
+    -x|-m|--connect-timeout|--proto|--proto-redir) shift 2 ;;
     -*) shift ;;
     *) url="$1"; shift ;;
   esac

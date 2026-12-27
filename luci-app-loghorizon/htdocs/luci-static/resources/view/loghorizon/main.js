@@ -3221,7 +3221,9 @@ var LogHorizonShellMethods = {
     logIn.AvailableMethods.COMPONENT_UPDATE_CHECK_CACHE
   ),
   waitComponentActionJob: async (jobId, component, action, expectedLatestVersion) => {
+    const selfUpdateDeadline = Date.now() + 3e5;
     let selfUpdateVersionMatchedAt = 0;
+    let selfUpdateConsecutiveFailures = 0;
     let lastStatusRefreshAt = 0;
     const transientRpc = createTransientRpcGraceTracker(
       COMPONENT_ACTION_TRANSIENT_RPC_GRACE_MS
@@ -3262,6 +3264,7 @@ var LogHorizonShellMethods = {
           continue;
         }
         if (component === "loghorizon" && action === "install") {
+          selfUpdateConsecutiveFailures += 1;
           const installedVersion = expectedLatestVersion ? await readLogHorizonVersion() : "";
           if (expectedLatestVersion && installedVersion === expectedLatestVersion) {
             if (!selfUpdateVersionMatchedAt) {
@@ -3283,11 +3286,15 @@ var LogHorizonShellMethods = {
               };
             }
           }
+          if (Date.now() >= selfUpdateDeadline || selfUpdateConsecutiveFailures >= 60) {
+            return failure;
+          }
           continue;
         }
         return failure;
       }
       transientRpc.reset();
+      selfUpdateConsecutiveFailures = 0;
       if (parsedResponse.running) {
         continue;
       }
@@ -14032,6 +14039,7 @@ function createEmptyVersionPickerState() {
     open: false,
     loading: false,
     loaded: false,
+    requestSeq: 0,
     variant: "",
     versions: [],
     selectedTag: "",
@@ -14041,6 +14049,20 @@ function createEmptyVersionPickerState() {
     message: "",
     error: ""
   };
+}
+function safeGitHubReleaseUrl(url) {
+  const value = (url || "").trim();
+  if (!/^https:\/\/github\.com\/[^\s"'<>]+$/i.test(value)) {
+    return "";
+  }
+  return value;
+}
+function isUpdatesViewWritable() {
+  const luci = globalThis.L;
+  if (!luci || typeof luci.hasViewPermission !== "function") {
+    return true;
+  }
+  return Boolean(luci.hasViewPermission());
 }
 var versionPickers = {
   loghorizon: createEmptyVersionPickerState(),
@@ -14233,6 +14255,8 @@ async function loadComponentVersions(component, forceRefresh = false, explicitVa
     optionParts.push("refresh");
   }
   state.variant = variant;
+  state.requestSeq += 1;
+  const reqSeq = state.requestSeq;
   state.loading = true;
   state.error = "";
   renderUpdatesComponents();
@@ -14241,6 +14265,9 @@ async function loadComponentVersions(component, forceRefresh = false, explicitVa
       component,
       optionParts.join(":") || void 0
     );
+    if (reqSeq !== state.requestSeq) {
+      return;
+    }
     if (!response.success) {
       state.loading = false;
       state.loaded = true;
@@ -14262,6 +14289,9 @@ async function loadComponentVersions(component, forceRefresh = false, explicitVa
     state.message = data.message || "";
     state.error = data.success ? "" : data.message || _("No compatible releases found");
   } catch (error) {
+    if (reqSeq !== state.requestSeq) {
+      return;
+    }
     state.loading = false;
     state.loaded = true;
     state.error = getErrorMessage(error, _("Failed to load versions"));
@@ -14490,7 +14520,8 @@ async function applyCompletedComponentAction({
   patchSystemInfoAfterMutation(result);
   setActionLoading(key, false);
   if (versionPickers[result.component]?.loaded) {
-    void loadComponentVersions(result.component, false);
+    const nextVariant = result.component === "sing_box" ? result.action === "install_extended_compressed" ? "extended-compressed" : result.action === "install_extended" ? "extended" : void 0 : void 0;
+    void loadComponentVersions(result.component, false, nextVariant);
   }
   if (result.component === "loghorizon" && result.action === "install") {
     if (notify && result.message) {
@@ -14558,7 +14589,7 @@ async function followComponentActionState(state) {
       jobId,
       state.component,
       state.action,
-      state.latest_version || void 0
+      state.target_version || state.latest_version || void 0
     ) : {
       success: true,
       data: state
@@ -14902,13 +14933,14 @@ function renderComponentCard(card) {
     if (checkResult.status === "outdated") {
       labelText = _("Update is available:");
       const versionToShow = checkResult.latest_version || card.latestVersion || card.version;
-      if (checkResult.release_url) {
+      const safeUrl = safeGitHubReleaseUrl(checkResult.release_url);
+      if (safeUrl) {
         latestValueNodes.push(
           E(
             "a",
             {
               class: "lgh_updates-page__component__release-version-link",
-              href: checkResult.release_url,
+              href: safeUrl,
               target: "_blank",
               rel: "noopener noreferrer"
             },
@@ -14923,13 +14955,14 @@ function renderComponentCard(card) {
     } else if (checkResult.status === "dev") {
       labelText = `${_("Installed version is newer than release")}. ${_("Latest version:")}`;
       const versionToShow = checkResult.latest_version || card.latestVersion;
-      if (checkResult.release_url) {
+      const safeDevUrl = safeGitHubReleaseUrl(checkResult.release_url);
+      if (safeDevUrl) {
         latestValueNodes.push(
           E(
             "a",
             {
               class: "lgh_updates-page__component__release-version-link",
-              href: checkResult.release_url,
+              href: safeDevUrl,
               target: "_blank",
               rel: "noopener noreferrer"
             },
@@ -15128,13 +15161,15 @@ function renderComponentCard(card) {
         versionPicker.selectedTag = selectEl.value;
         renderUpdatesComponents();
       };
+      const writable = isUpdatesViewWritable();
       const installSelectedButton = renderButton({
         classNames: selectedItem.relation === "older" ? ["lgh_updates-page__component__version-rollback"] : ["cbi-button-save"],
         text: versionAction.text,
         icon: versionAction.icon,
         loading: versionActionLoading,
-        disabled: selectedItem.installable === false || systemInfoLoading || serviceRuntimeActionLoading || anyActionLoading && !versionActionLoading,
+        disabled: !writable || selectedItem.installable === false || systemInfoLoading || serviceRuntimeActionLoading || anyActionLoading && !versionActionLoading,
         onClick: () => {
+          if (!writable) return;
           if (selectedItem.relation === "older" && typeof window !== "undefined" && typeof window.confirm === "function" && !window.confirm(
             `${_("Rollback")} ${card.title} -> ${selectedItem.version}?`
           )) {
@@ -15155,18 +15190,19 @@ function renderComponentCard(card) {
       pickerChildren.push(
         E("div", { class: "lgh_updates-page__component__version-controls" }, [
           selectEl,
-          installSelectedButton,
+          ...writable ? [installSelectedButton] : [],
           refreshVersionsButton
         ])
       );
       const metaNodes = [];
-      if (selectedItem.release_url) {
+      const safeItemUrl = safeGitHubReleaseUrl(selectedItem.release_url);
+      if (safeItemUrl) {
         metaNodes.push(
           E(
             "a",
             {
               class: "lgh_updates-page__component__release-version-link",
-              href: selectedItem.release_url,
+              href: safeItemUrl,
               target: "_blank",
               rel: "noopener noreferrer"
             },
@@ -15210,6 +15246,23 @@ function renderComponentCard(card) {
           )
         );
       }
+    } else {
+      pickerChildren.push(
+        E("div", { class: "lgh_updates-page__component__version-controls" }, [
+          E(
+            "span",
+            { class: "lgh_updates-page__component__version-note" },
+            _("No compatible releases found")
+          ),
+          renderButton({
+            classNames: ["lgh_updates-page__component__version-refresh"],
+            text: _("Refresh versions"),
+            icon: renderRotateCcwIcon24,
+            disabled: versionPicker.loading || anyActionLoading,
+            onClick: () => void loadComponentVersions(card.component, true)
+          })
+        ])
+      );
     }
     actionElements.push(
       E(
@@ -16011,7 +16064,7 @@ ${PartialStyles}
     align-items: center;
     gap: 12px 20px;
     margin: 0 0 18px;
-    padding: 12px 196px 12px 18px;
+    padding: 12px 224px 12px 18px;
     border: 1px solid var(--lh-border);
     border-radius: var(--lh-radius-lg);
 }
@@ -16043,6 +16096,19 @@ ${PartialStyles}
     border-color: rgba(194, 231, 255, 0.28);
     color: var(--lh-active-ink);
     text-decoration: none;
+}
+
+@media (max-width: 900px) {
+    .lh-brand-header {
+        grid-template-columns: 1fr;
+        align-items: start;
+        padding: 12px 16px;
+    }
+
+    .lh-shell > .lc-mode {
+        position: static;
+        margin: -6px 0 14px;
+    }
 }
 
 /* Argon paints a bar over every <header> with a pseudo-element, absolutely
@@ -16240,6 +16306,7 @@ ${PartialStyles}
     line-height: 1;
 }
 
+.lh-shell .cbi-tabmenu li.cbi-tab-disabled > a,
 .lh-shell .cbi-tabmenu li a,
 .lh-shell .cbi-tabmenu > li > a {
     height: auto;
@@ -16251,7 +16318,8 @@ ${PartialStyles}
     align-items: center;
     padding: 8px 15px;
     border-radius: var(--lh-radius-pill);
-    color: var(--lh-muted);
+    color: var(--lh-muted) !important;
+    background: transparent !important;
     font-size: 13px;
     font-weight: 500;
     text-decoration: none;
@@ -16260,20 +16328,20 @@ ${PartialStyles}
 
 .lh-shell .cbi-tabmenu li a:hover,
 .lh-shell .cbi-tabmenu li a:focus-visible {
-    color: var(--lh-ink);
-    background: var(--lh-surface-hover);
+    color: var(--lh-ink) !important;
+    background: var(--lh-surface-hover) !important;
     outline: 0;
 }
 
 .lh-shell .cbi-tabmenu li.cbi-tab a,
 .lh-shell .cbi-tabmenu li.cbi-tab a:hover {
-    color: var(--lh-active-ink);
-    background: var(--lh-active-pill);
+    color: var(--lh-active-ink) !important;
+    background: var(--lh-active-pill) !important;
     font-weight: 600;
     outline: 0;
 }
 
-@media (min-width: 960px) {
+@media (min-width: 1180px) {
     .lh-shell .lh-tachyon-grid {
         display: grid !important;
         grid-template-columns: 224px minmax(0, 1fr);
@@ -16284,7 +16352,7 @@ ${PartialStyles}
 
     .lh-shell .lh-tachyon-grid > .cbi-tabmenu {
         grid-column: 1;
-        grid-row: 1 / span 12;
+        grid-row: 1 / -1;
         flex-direction: column;
         align-items: stretch;
         position: sticky;
@@ -16305,8 +16373,7 @@ ${PartialStyles}
     }
 
     .lh-shell .lh-tachyon-grid > .cbi-section,
-    .lh-shell .lh-tachyon-grid > [data-tab],
-    .lh-shell .lh-tachyon-grid > .cbi-page-actions {
+    .lh-shell .lh-tachyon-grid > [data-tab] {
         grid-column: 2;
         min-width: 0;
     }
@@ -16346,13 +16413,18 @@ ${PartialStyles}
     gap: 10px;
     padding: 12px 14px;
     border-radius: 14px;
-    border: 1px solid var(--lh-border, rgba(255, 255, 255, 0.1));
-    background: var(--lh-surface-raised, #282a2c);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: #282a2c;
+    color: #e3e3e3;
 }
 
 .lh-dpi-auto-note {
     font-size: 13px;
-    color: var(--lh-muted, #c4c7c5);
+    color: #c4c7c5;
+}
+
+.lh-dpi-auto-note strong {
+    color: #e3e3e3;
 }
 
 .lh-dpi-auto-actions {
@@ -16365,6 +16437,21 @@ ${PartialStyles}
 .lh-shell .table {
     color: var(--lh-ink);
     background: transparent;
+}
+
+.lh-shell .cbi-rowstyle-1 {
+    background: transparent !important;
+    color: var(--lh-ink) !important;
+}
+
+.lh-shell .cbi-rowstyle-2 {
+    background: rgba(255, 255, 255, 0.025) !important;
+    color: var(--lh-ink) !important;
+}
+
+.lh-shell .cbi-section-table .tr:not(.table-titles):hover,
+.lh-shell .table .tr:not(.table-titles):hover {
+    background: rgba(255, 255, 255, 0.05) !important;
 }
 
 .lh-shell th,
@@ -16433,10 +16520,10 @@ ${PartialStyles}
 .lh-shell input,
 .lh-shell select,
 .lh-shell textarea {
-    border: 1px solid var(--lh-border-strong);
+    border: 1px solid var(--lh-border-strong) !important;
     border-radius: var(--lh-radius-sm);
-    color: var(--lh-ink);
-    background: var(--lh-canvas);
+    color: var(--lh-ink) !important;
+    background: var(--lh-canvas) !important;
 }
 
 .lh-shell input::placeholder,
@@ -16551,18 +16638,18 @@ ${PartialStyles}
 .lh-shell .cbi-button-add,
 .lh-shell .cbi-button-apply,
 .lh-shell .cbi-button-save {
-    border-color: var(--lh-primary-fill);
-    color: var(--lh-primary-ink);
-    background: var(--lh-primary-fill);
+    border-color: var(--lh-primary-fill) !important;
+    color: var(--lh-primary-ink) !important;
+    background: var(--lh-primary-fill) !important;
 }
 
 .lh-shell .cbi-button-positive:hover:not(:disabled),
 .lh-shell .cbi-button-add:hover:not(:disabled),
 .lh-shell .cbi-button-apply:hover:not(:disabled),
 .lh-shell .cbi-button-save:hover:not(:disabled) {
-    border-color: var(--lh-primary-hover);
-    background: var(--lh-primary-hover);
-    color: var(--lh-primary-ink);
+    border-color: var(--lh-primary-hover) !important;
+    background: var(--lh-primary-hover) !important;
+    color: var(--lh-primary-ink) !important;
 }
 
 /* A theme may claim the danger buttons with !important, as Argon does:

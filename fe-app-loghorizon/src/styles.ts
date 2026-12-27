@@ -340,7 +340,7 @@ ${PartialStyles}
     align-items: center;
     gap: 12px 20px;
     margin: 0 0 18px;
-    padding: 12px 196px 12px 18px;
+    padding: 12px 224px 12px 18px;
     border: 1px solid var(--lh-border);
     border-radius: var(--lh-radius-lg);
 }
@@ -372,6 +372,19 @@ ${PartialStyles}
     border-color: rgba(194, 231, 255, 0.28);
     color: var(--lh-active-ink);
     text-decoration: none;
+}
+
+@media (max-width: 900px) {
+    .lh-brand-header {
+        grid-template-columns: 1fr;
+        align-items: start;
+        padding: 12px 16px;
+    }
+
+    .lh-shell > .lc-mode {
+        position: static;
+        margin: -6px 0 14px;
+    }
 }
 
 /* Argon paints a bar over every <header> with a pseudo-element, absolutely
@@ -569,6 +582,7 @@ ${PartialStyles}
     line-height: 1;
 }
 
+.lh-shell .cbi-tabmenu li.cbi-tab-disabled > a,
 .lh-shell .cbi-tabmenu li a,
 .lh-shell .cbi-tabmenu > li > a {
     height: auto;
@@ -580,7 +594,8 @@ ${PartialStyles}
     align-items: center;
     padding: 8px 15px;
     border-radius: var(--lh-radius-pill);
-    color: var(--lh-muted);
+    color: var(--lh-muted) !important;
+    background: transparent !important;
     font-size: 13px;
     font-weight: 500;
     text-decoration: none;
@@ -589,20 +604,20 @@ ${PartialStyles}
 
 .lh-shell .cbi-tabmenu li a:hover,
 .lh-shell .cbi-tabmenu li a:focus-visible {
-    color: var(--lh-ink);
-    background: var(--lh-surface-hover);
+    color: var(--lh-ink) !important;
+    background: var(--lh-surface-hover) !important;
     outline: 0;
 }
 
 .lh-shell .cbi-tabmenu li.cbi-tab a,
 .lh-shell .cbi-tabmenu li.cbi-tab a:hover {
-    color: var(--lh-active-ink);
-    background: var(--lh-active-pill);
+    color: var(--lh-active-ink) !important;
+    background: var(--lh-active-pill) !important;
     font-weight: 600;
     outline: 0;
 }
 
-@media (min-width: 960px) {
+@media (min-width: 1180px) {
     .lh-shell .lh-tachyon-grid {
         display: grid !important;
         grid-template-columns: 224px minmax(0, 1fr);
@@ -613,7 +628,7 @@ ${PartialStyles}
 
     .lh-shell .lh-tachyon-grid > .cbi-tabmenu {
         grid-column: 1;
-        grid-row: 1 / span 12;
+        grid-row: 1 / -1;
         flex-direction: column;
         align-items: stretch;
         position: sticky;
@@ -634,8 +649,7 @@ ${PartialStyles}
     }
 
     .lh-shell .lh-tachyon-grid > .cbi-section,
-    .lh-shell .lh-tachyon-grid > [data-tab],
-    .lh-shell .lh-tachyon-grid > .cbi-page-actions {
+    .lh-shell .lh-tachyon-grid > [data-tab] {
         grid-column: 2;
         min-width: 0;
     }
@@ -675,13 +689,18 @@ ${PartialStyles}
     gap: 10px;
     padding: 12px 14px;
     border-radius: 14px;
-    border: 1px solid var(--lh-border, rgba(255, 255, 255, 0.1));
-    background: var(--lh-surface-raised, #282a2c);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: #282a2c;
+    color: #e3e3e3;
 }
 
 .lh-dpi-auto-note {
     font-size: 13px;
-    color: var(--lh-muted, #c4c7c5);
+    color: #c4c7c5;
+}
+
+.lh-dpi-auto-note strong {
+    color: #e3e3e3;
 }
 
 .lh-dpi-auto-actions {
@@ -694,6 +713,21 @@ ${PartialStyles}
 .lh-shell .table {
     color: var(--lh-ink);
     background: transparent;
+}
+
+.lh-shell .cbi-rowstyle-1 {
+    background: transparent !important;
+    color: var(--lh-ink) !important;
+}
+
+.lh-shell .cbi-rowstyle-2 {
+    background: rgba(255, 255, 255, 0.025) !important;
+    color: var(--lh-ink) !important;
+}
+
+.lh-shell .cbi-section-table .tr:not(.table-titles):hover,
+.lh-shell .table .tr:not(.table-titles):hover {
+    background: rgba(255, 255, 255, 0.05) !important;
 }
 
 .lh-shell th,
@@ -762,10 +796,10 @@ ${PartialStyles}
 .lh-shell input,
 .lh-shell select,
 .lh-shell textarea {
-    border: 1px solid var(--lh-border-strong);
+    border: 1px solid var(--lh-border-strong) !important;
     border-radius: var(--lh-radius-sm);
-    color: var(--lh-ink);
-    background: var(--lh-canvas);
+    color: var(--lh-ink) !important;
+    background: var(--lh-canvas) !important;
 }
 
 .lh-shell input::placeholder,
@@ -880,18 +914,18 @@ ${PartialStyles}
 .lh-shell .cbi-button-add,
 .lh-shell .cbi-button-apply,
 .lh-shell .cbi-button-save {
-    border-color: var(--lh-primary-fill);
-    color: var(--lh-primary-ink);
-    background: var(--lh-primary-fill);
+    border-color: var(--lh-primary-fill) !important;
+    color: var(--lh-primary-ink) !important;
+    background: var(--lh-primary-fill) !important;
 }
 
 .lh-shell .cbi-button-positive:hover:not(:disabled),
 .lh-shell .cbi-button-add:hover:not(:disabled),
 .lh-shell .cbi-button-apply:hover:not(:disabled),
 .lh-shell .cbi-button-save:hover:not(:disabled) {
-    border-color: var(--lh-primary-hover);
-    background: var(--lh-primary-hover);
-    color: var(--lh-primary-ink);
+    border-color: var(--lh-primary-hover) !important;
+    background: var(--lh-primary-hover) !important;
+    color: var(--lh-primary-ink) !important;
 }
 
 /* A theme may claim the danger buttons with !important, as Argon does:

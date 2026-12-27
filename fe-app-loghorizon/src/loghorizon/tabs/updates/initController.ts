@@ -62,6 +62,7 @@ interface VersionPickerState {
   open: boolean;
   loading: boolean;
   loaded: boolean;
+  requestSeq: number;
   variant: string;
   versions: logIn.ComponentVersionItem[];
   selectedTag: string;
@@ -77,6 +78,7 @@ function createEmptyVersionPickerState(): VersionPickerState {
     open: false,
     loading: false,
     loaded: false,
+    requestSeq: 0,
     variant: '',
     versions: [],
     selectedTag: '',
@@ -86,6 +88,22 @@ function createEmptyVersionPickerState(): VersionPickerState {
     message: '',
     error: '',
   };
+}
+
+function safeGitHubReleaseUrl(url?: string): string {
+  const value = (url || '').trim();
+  if (!/^https:\/\/github\.com\/[^\s"'<>]+$/i.test(value)) {
+    return '';
+  }
+  return value;
+}
+
+function isUpdatesViewWritable(): boolean {
+  const luci = (globalThis as { L?: { hasViewPermission?: () => boolean } }).L;
+  if (!luci || typeof luci.hasViewPermission !== 'function') {
+    return true;
+  }
+  return Boolean(luci.hasViewPermission());
 }
 
 const versionPickers: Record<logIn.ComponentName, VersionPickerState> = {
@@ -375,6 +393,8 @@ async function loadComponentVersions(
   }
 
   state.variant = variant;
+  state.requestSeq += 1;
+  const reqSeq = state.requestSeq;
   state.loading = true;
   state.error = '';
   renderUpdatesComponents();
@@ -384,6 +404,10 @@ async function loadComponentVersions(
       component,
       optionParts.join(':') || undefined,
     );
+
+    if (reqSeq !== state.requestSeq) {
+      return;
+    }
 
     if (!response.success) {
       state.loading = false;
@@ -409,6 +433,9 @@ async function loadComponentVersions(
       ? ''
       : data.message || _('No compatible releases found');
   } catch (error) {
+    if (reqSeq !== state.requestSeq) {
+      return;
+    }
     state.loading = false;
     state.loaded = true;
     state.error = getErrorMessage(error, _('Failed to load versions'));
@@ -706,7 +733,15 @@ async function applyCompletedComponentAction({
   setActionLoading(key, false);
 
   if (versionPickers[result.component]?.loaded) {
-    void loadComponentVersions(result.component, false);
+    const nextVariant =
+      result.component === 'sing_box'
+        ? result.action === 'install_extended_compressed'
+          ? 'extended-compressed'
+          : result.action === 'install_extended'
+            ? 'extended'
+            : undefined
+        : undefined;
+    void loadComponentVersions(result.component, false, nextVariant);
   }
 
   if (result.component === 'loghorizon' && result.action === 'install') {
@@ -798,7 +833,7 @@ async function followComponentActionState(state: logIn.ComponentActionResult) {
           jobId,
           state.component,
           state.action,
-          state.latest_version || undefined,
+          state.target_version || state.latest_version || undefined,
         )
       : ({
           success: true,
@@ -1239,13 +1274,14 @@ function renderComponentCard(card: ComponentCard) {
       const versionToShow =
         checkResult.latest_version || card.latestVersion || card.version;
 
-      if (checkResult.release_url) {
+      const safeUrl = safeGitHubReleaseUrl(checkResult.release_url);
+      if (safeUrl) {
         latestValueNodes.push(
           E(
             'a',
             {
               class: 'lgh_updates-page__component__release-version-link',
-              href: checkResult.release_url,
+              href: safeUrl,
               target: '_blank',
               rel: 'noopener noreferrer',
             },
@@ -1261,13 +1297,14 @@ function renderComponentCard(card: ComponentCard) {
       labelText = `${_('Installed version is newer than release')}. ${_('Latest version:')}`;
       const versionToShow = checkResult.latest_version || card.latestVersion;
 
-      if (checkResult.release_url) {
+      const safeDevUrl = safeGitHubReleaseUrl(checkResult.release_url);
+      if (safeDevUrl) {
         latestValueNodes.push(
           E(
             'a',
             {
               class: 'lgh_updates-page__component__release-version-link',
-              href: checkResult.release_url,
+              href: safeDevUrl,
               target: '_blank',
               rel: 'noopener noreferrer',
             },
@@ -1514,6 +1551,7 @@ function renderComponentCard(card: ComponentCard) {
         renderUpdatesComponents();
       };
 
+      const writable = isUpdatesViewWritable();
       const installSelectedButton = renderButton({
         classNames:
           selectedItem.relation === 'older'
@@ -1523,11 +1561,13 @@ function renderComponentCard(card: ComponentCard) {
         icon: versionAction.icon,
         loading: versionActionLoading,
         disabled:
+          !writable ||
           selectedItem.installable === false ||
           systemInfoLoading ||
           serviceRuntimeActionLoading ||
           (anyActionLoading && !versionActionLoading),
         onClick: () => {
+          if (!writable) return;
           if (
             selectedItem.relation === 'older' &&
             typeof window !== 'undefined' &&
@@ -1555,19 +1595,20 @@ function renderComponentCard(card: ComponentCard) {
       pickerChildren.push(
         E('div', { class: 'lgh_updates-page__component__version-controls' }, [
           selectEl,
-          installSelectedButton,
+          ...(writable ? [installSelectedButton] : []),
           refreshVersionsButton,
         ]),
       );
 
       const metaNodes: Node[] = [];
-      if (selectedItem.release_url) {
+      const safeItemUrl = safeGitHubReleaseUrl(selectedItem.release_url);
+      if (safeItemUrl) {
         metaNodes.push(
           E(
             'a',
             {
               class: 'lgh_updates-page__component__release-version-link',
-              href: selectedItem.release_url,
+              href: safeItemUrl,
               target: '_blank',
               rel: 'noopener noreferrer',
             },
@@ -1615,6 +1656,23 @@ function renderComponentCard(card: ComponentCard) {
           ),
         );
       }
+    } else {
+      pickerChildren.push(
+        E('div', { class: 'lgh_updates-page__component__version-controls' }, [
+          E(
+            'span',
+            { class: 'lgh_updates-page__component__version-note' },
+            _('No compatible releases found'),
+          ),
+          renderButton({
+            classNames: ['lgh_updates-page__component__version-refresh'],
+            text: _('Refresh versions'),
+            icon: renderRotateCcwIcon24,
+            disabled: versionPicker.loading || anyActionLoading,
+            onClick: () => void loadComponentVersions(card.component, true),
+          }),
+        ]),
+      );
     }
 
     actionElements.push(

@@ -39,8 +39,9 @@ local function decode(blob)
 end
 local function trim(s) return (tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", "")) end
 local function save(path, data)
-    check(fs.writefile(path..".tmp", data), "storage")
-    check(fs.rename(path..".tmp", path), "storage")
+    local tmp = path .. "." .. tostring(n.getpid()) .. ".tmp"
+    check(fs.writefile(tmp, data), "storage")
+    check(fs.rename(tmp, path), "storage")
 end
 local function token() return n.bin.hexlify(fs.readfile("/dev/urandom",6)) end
 local function sink(out, err)
@@ -96,17 +97,22 @@ local function capture(cmd, seconds, cap, uid, accept)
                 break
             end
             total = total + #part
-            if total > cap then break end
             chunks[#chunks+1] = part
             if accept then
                 local parsed, value = pcall(accept, table.concat(chunks))
                 if parsed and value then result=value; ms=now()-start; break end
             end
+            if total > cap then break end
         end
     end
     rd:close()
     if pid then reap(pid) end
-    return table.concat(chunks), code, result, ms
+    local full = table.concat(chunks)
+    if not result and accept and total > cap then
+        local parsed, value = pcall(accept, full)
+        if parsed and value then result = value; ms = now() - start end
+    end
+    return full, code, result, ms
 end
 local function run(cmd, failure, limit)
     local output, status = capture(cmd, 5, limit or 65536)
@@ -186,12 +192,16 @@ local function scan_discord_connections(data, section_name)
                             if not rtc_by_port[dport] then rtc_by_port[dport] = host end
                         end
                     elseif dport == 443 then
-                        if host:match("cdn%.discordapp%.com$") or host:match("media%.discordapp%.net$") or host:match("images%-ext%-%d+%.discordapp%.net$") or host:match("%.discordapp%.net$") then
+                        if host == "cdn.discordapp.com" or host:match("media%.discordapp%.net$") or host:match("images%-ext%-%d+%.discordapp%.net$") or host:match("%.discordapp%.net$") then
                             if not media_seen[host] then
                                 media_seen[host] = true
-                                media_hosts[#media_hosts + 1] = host
+                                if host == "cdn.discordapp.com" then
+                                    table.insert(media_hosts, 1, host)
+                                else
+                                    media_hosts[#media_hosts + 1] = host
+                                end
                             end
-                        elseif host:match("^gateway") or host == "discord.com" or host == "discordapp.com" then
+                        elseif host:match("^gateway[^%.]*%.discord%.gg$") then
                             if not gateway_seen[host] then
                                 gateway_seen[host] = true
                                 gateway_hosts[#gateway_hosts + 1] = host
@@ -257,11 +267,18 @@ local function scan_youtube_connections(data, section_name)
     }
 end
 
+-- Normalize space-separated --filter-tcp <val> to --filter-tcp=<val>.
+local function normalize_filter_syntax(block)
+    if type(block) ~= "string" then return "" end
+    return (block:gsub("%-%-filter%-tcp%s+([%d,%-]+)", "--filter-tcp=%1"))
+end
+
 -- Check whether a single nfqws --new block's --filter-tcp=... covers 'port'.
 local function block_matches_port(block, port)
     port = tonumber(port)
     if not port or type(block) ~= "string" then return false end
-    for list in block:gmatch("%-%-filter%-tcp=([%d,%-]+)") do
+    local norm = normalize_filter_syntax(block)
+    for list in norm:gmatch("%-%-filter%-tcp=([%d,%-]+)") do
         for token_item in list:gmatch("[^,]+") do
             local a, b = token_item:match("^(%d+)%-(%d+)$")
             if a and b then
@@ -276,10 +293,12 @@ end
 
 local function strip_port_from_tcp_filter(block, port)
     port = tonumber(port)
-    if not port then return block, false end
+    if not port then return block, false, false end
+    local norm = normalize_filter_syntax(block)
+    local has_udp = norm:find("%-%-filter%-udp[=%s]") ~= nil
     local changed = false
     local removed_all = false
-    local updated = block:gsub("(%-%-filter%-tcp=)([%d,%-]+)", function(prefix, list)
+    local updated = norm:gsub("(%-%-filter%-tcp=)([%d,%-]+)", function(prefix, list)
         local kept = {}
         local matched = false
         for item in list:gmatch("[^,]+") do
@@ -306,7 +325,7 @@ local function strip_port_from_tcp_filter(block, port)
         if not matched then return prefix .. list end
         changed = true
         if #kept == 0 then
-            removed_all = true
+            if not has_udp then removed_all = true end
             return ""
         end
         return prefix .. table.concat(kept, ",")
@@ -315,7 +334,7 @@ local function strip_port_from_tcp_filter(block, port)
 end
 
 -- Merge a winning TCP port block into an existing multi-block nfqws_opt string
--- while preserving untouched blocks (HTTP 80, QUIC UDP 443, Discord Voice UDP, etc.).
+-- while preserving untouched blocks (HTTP 80, QUIC UDP 443, Discord Voice UDP, L7 unknown, etc.).
 local function merge_nfqws_block(existing_opt, port, new_block)
     new_block = trim(tostring(new_block or ""):gsub("%s+", " "))
     if new_block == "" then return trim(existing_opt or "") end
@@ -327,7 +346,8 @@ local function merge_nfqws_block(existing_opt, port, new_block)
         for part in (src .. " --new "):gmatch("(.-) %-%-new ") do
             local block = trim(part:gsub("%s+", " "))
             if block ~= "" then
-                if block_matches_port(block, port) then
+                local is_l7_unknown = block:find("%-%-filter%-l7[=%s]unknown") ~= nil
+                if not is_l7_unknown and block_matches_port(block, port) then
                     local remainder, _, removed_all = strip_port_from_tcp_filter(block, port)
                     if removed_all then
                         if not replaced then
@@ -356,14 +376,20 @@ local function target_host(target, port)
     return select_rtc(data,port)
 end
 local function addresses(host)
-    local data=run({"/usr/bin/dig","-p","12053","@127.0.0.42",host,"A","+short","+timeout=2","+tries=1"},"dns")
     local ips, seen = {}, {}
-    for ip in data:gmatch("%S+") do
-        if public(ip) and not seen[ip] then
-            seen[ip]=true
-            ips[#ips+1]=ip
-            if #ips==3 then break end
+    -- Port 12053 is bound when >1 DNS server is configured; port 10054 is always bound (bootstrap health inbound).
+    for _, dns_port in ipairs({"12053", "10054"}) do
+        local data, rc = capture({"/usr/bin/dig","-p",dns_port,"@127.0.0.42",host,"A","+short","+timeout=2","+tries=1"}, 4, 16384)
+        if rc == 0 and data and data ~= "" then
+            for ip in data:gmatch("%S+") do
+                if public(ip) and not seen[ip] then
+                    seen[ip]=true
+                    ips[#ips+1]=ip
+                    if #ips==3 then break end
+                end
+            end
         end
+        if #ips > 0 then break end
     end
     check(#ips>0,"dns")
     return ips
@@ -374,11 +400,20 @@ local function catalog(port)
     local prefix="--filter-tcp="..port.." "
     local google_fake="/opt/zapret/files/fake/tls_clienthello_www_google_com.bin"
     local max_fake="/opt/zapret/files/fake/tls_clienthello_max_ru.bin"
-    local tls_fake = (fs and fs.stat and fs.stat(max_fake)) and max_fake or google_fake
+    local has_google = fs and fs.stat and fs.stat(google_fake) ~= nil
+    local has_max = fs and fs.stat and fs.stat(max_fake) ~= nil
+    local tls_fake = has_max and max_fake or (has_google and google_fake or nil)
     local function overlap(length, pos)
-        return prefix.."--dpi-desync=multisplit --dpi-desync-split-pos="..pos..
-            " --dpi-desync-split-seqovl="..length..
-            " --dpi-desync-split-seqovl-pattern="..google_fake
+        local base = prefix.."--dpi-desync=multisplit --dpi-desync-split-pos="..pos..
+            " --dpi-desync-split-seqovl="..length
+        if has_google then
+            return base.." --dpi-desync-split-seqovl-pattern="..google_fake
+        end
+        return base
+    end
+    local hfs = prefix.."--dpi-desync=fake,hostfakesplit --dpi-desync-fooling=ts --dpi-desync-hostfakesplit-mod=host=mail.ru,altorder=1 --dpi-desync-hostfakesplit-midhost=midsld --dpi-desync-repeats=5"
+    if tls_fake then
+        hfs = hfs.." --dpi-desync-fake-tls="..tls_fake
     end
     return {
         overlap681=overlap(681,"1"),
@@ -386,57 +421,88 @@ local function catalog(port)
         two_splits=overlap(681,"1,midsld"),
         short=prefix.."--dpi-desync=multisplit --dpi-desync-split-pos=midsld --dpi-desync-split-seqovl=3 --dpi-desync-cutoff=n4",
         video=prefix.."--dpi-desync=fake,multisplit --dpi-desync-split-pos=1,midsld --dpi-desync-split-seqovl=681 --dpi-desync-fooling=badseq --dpi-desync-repeats=6",
-        hostfakesplit=prefix.."--dpi-desync=fake,hostfakesplit --dpi-desync-fooling=ts --dpi-desync-hostfakesplit-mod=host=mail.ru,altorder=1 --dpi-desync-hostfakesplit-midhost=midsld --dpi-desync-repeats=5 --dpi-desync-fake-tls="..tls_fake,
+        hostfakesplit=hfs,
         disorder=prefix.."--dpi-desync=fake,multidisorder --dpi-desync-split-pos=1,midsld --dpi-desync-fooling=badseq --dpi-desync-repeats=6"
     }
 end
 
+local ZAPRET_DEFAULT_OPT = "--filter-tcp=80 --dpi-desync=fake,fakedsplit --dpi-desync-autottl=2 --dpi-desync-fooling=badsum --new --filter-tcp=443 --dpi-desync=fake,multidisorder --dpi-desync-split-pos=1,midsld --dpi-desync-repeats=11 --dpi-desync-fooling=badsum --dpi-desync-fake-tls-mod=rnd,dupsid,sni=www.google.com --new --filter-udp=443 --dpi-desync=fake --dpi-desync-repeats=11 --dpi-desync-fake-quic=/opt/zapret/files/fake/quic_initial_www_google_com.bin"
+
 local function normalize_block_for_port(block, port)
-    local normalized = trim(block:gsub("%s+", " "))
+    local normalized = trim(normalize_filter_syntax(block):gsub("%s+", " "))
     return normalized:gsub("%-%-filter%-tcp=[%d,%-]+", "--filter-tcp="..port, 1)
+end
+
+local function nfqws_block_supported(block)
+    if type(block) ~= "string" or trim(block) == "" then return false end
+    local dry = {nf, "--dry-run", "--qnum=4298", "--dpi-desync-fwmark=0x40000000"}
+    for _, a in ipairs(split(block)) do dry[#dry + 1] = a end
+    local _, rc = capture(dry, 4, 8192)
+    return rc == 0
+end
+
+local function effective_section_nfqws_opt(raw_opt)
+    raw_opt = trim(raw_opt or "")
+    if raw_opt == "" or raw_opt:find("<HOSTLIST>", 1, true) or raw_opt:find("<HOSTLIST_NOAUTO>", 1, true) then
+        return ZAPRET_DEFAULT_OPT
+    end
+    return raw_opt
+end
+
+local function uci_get_opt(section, key)
+    local out, status = capture({"/sbin/uci", "-q", "get", "loghorizon." .. section .. "." .. key}, 3, 16384)
+    if status == 0 then return trim(out) end
+    return ""
 end
 
 local function profiles(target, port, section_override)
     local section = section_override or (target=="youtube" and "youtube" or "discord")
-    local function option(key)
-        return run({"/sbin/uci","-q","get","loghorizon."..section.."."..key},"unsupported")
-    end
-    check(option("action")=="zapret","unsupported")
-    local enabled = option("enabled")=="1"
+    check(uci_get_opt(section, "action")=="zapret","unsupported")
+    local enabled = uci_get_opt(section, "enabled") ~= "0"
     local all = catalog(port)
     local saved, saved_block
-    local opt_str = option("nfqws_opt")
+    local opt_str = effective_section_nfqws_opt(uci_get_opt(section, "nfqws_opt"))
     for part in (opt_str.." --new "):gmatch("(.-) %-%-new ") do
         local normalized = trim(part:gsub("%s+", " "))
-        if block_matches_port(normalized, port) then
+        if normalized:find("%-%-filter%-l7[=%s]unknown") == nil and block_matches_port(normalized, port) then
             local single_port_block = normalize_block_for_port(normalized, port)
-            saved_block = single_port_block
-            for id, text in pairs(all) do
-                if trim(text:gsub("%s+", " ")) == single_port_block then
-                    saved = id
-                    break
+            if nfqws_block_supported(single_port_block) then
+                saved_block = single_port_block
+                for id, text in pairs(all) do
+                    if trim(text:gsub("%s+", " ")) == single_port_block then
+                        saved = id
+                        break
+                    end
                 end
+                if not saved then
+                    saved = "saved"
+                    all.saved = single_port_block
+                end
+                break
             end
-            if not saved then
-                saved = "saved"
-                all.saved = single_port_block
-            end
-            break
         end
-    end
-    if not saved then
-        saved = port == 443 and "video" or "overlap681"
-        saved_block = all[saved]
     end
     local order
     if port == 443 and (target == "youtube" or target == "https" or target == "discord_full") then
-        order = {"video", "hostfakesplit", "overlap681", "two_splits", "disorder", "overlap768"}
+        order = {"video", "hostfakesplit", "overlap681", "two_splits", "disorder", "overlap768", "short"}
     else
-        order = {"overlap681", "overlap768", "two_splits", "short", "video"}
+        order = {"overlap681", "overlap768", "two_splits", "short", "video", "disorder"}
+    end
+    if not saved then
+        for _, id in ipairs(order) do
+            if all[id] and nfqws_block_supported(all[id]) then
+                saved = id
+                saved_block = all[id]
+                break
+            end
+        end
+        check(saved, "unsupported")
     end
     local choice = {saved}
     for _, id in ipairs(order) do
-        if id ~= saved and #choice < 3 then choice[#choice + 1] = id end
+        if id ~= saved and #choice < 3 and all[id] and nfqws_block_supported(all[id]) then
+            choice[#choice + 1] = id
+        end
     end
     return choice, all, enabled, saved_block
 end
@@ -448,16 +514,22 @@ local function parse_response(target, data)
     local body=data:sub(boundary+4)
     if target=="youtube" then
         if status~="200" then return "http" end
-        if #body>=8192 and body:lower():find("<html",1,true)
+        -- Require >20 KB body so 16 KB TSPU stalls are genuinely detected before returning ok.
+        if #body>=20480 and body:lower():find("<html",1,true)
             and body:lower():find("youtube",1,true) then return "ok" end
+        return
+    end
+    if target=="youtube_cdn_bulk" then
+        local code = tonumber(status)
+        if not code then return "http" end
+        if code == 200 and #body >= 20480 then return "ok" end
+        if code >= 400 then return "http" end
         return
     end
     if target=="https" or target=="cdn" or target=="youtube_cdn" then
         local code = tonumber(status)
         if not code then return "http" end
         if code >= 200 and code < 500 then
-            -- Any completed HTTP header+response proves TLS handshake + DPI bypass worked.
-            -- If a 16 KB TSPU stall occurs on large bodies, capture() times out before completion.
             if #body >= 512 or code == 204 or code == 301 or code == 302 or code == 403 or code == 404 then
                 return "ok"
             end
@@ -500,22 +572,33 @@ local function probe(target, host, port, ip, sport, uid, path_override)
     local cmd={"/usr/bin/curl","-q","-4","--noproxy","*","--http1.1","-s","-i","-N",
         "--connect-timeout","3","--max-time","5","--local-port",tostring(sport),
         "--resolve",host..":"..port..":"..ip}
-    if target~="youtube" and target~="https" and target~="cdn" and target~="youtube_cdn" then
+    if target=="youtube" then
+        -- Bypass EU/NL consent.youtube.com 302 redirect so full YouTube HTML (>20 KB) is returned.
+        cmd[#cmd+1]="-H"; cmd[#cmd+1]="Cookie: SOCS=CAI"
+    elseif target~="https" and target~="cdn" and target~="youtube_cdn" and target~="youtube_cdn_bulk" then
         for _,header in ipairs({"Upgrade: websocket","Connection: Upgrade","Sec-WebSocket-Version: 13",
                 "Sec-WebSocket-Key: "..n.bin.b64encode(fs.readfile("/dev/urandom",16))}) do
             cmd[#cmd+1]="-H";cmd[#cmd+1]=header
         end
     end
-    local path = path_override or (
-        target=="youtube" and "/" or
-        target=="cdn" and "/embed/avatars/0.png" or
-        target=="youtube_cdn" and "/vi/dQw4w9WgXcQ/hqdefault.jpg" or
-        target=="https" and "/" or
-        target=="gateway" and "/?v=10&encoding=json" or
-        "/?v=8"
-    )
+    local parse_target = target
+    local path = path_override
+    if not path then
+        if target=="youtube" then path="/"
+        elseif target=="cdn" then path="/embed/avatars/0.png"
+        elseif target=="youtube_cdn" then
+            if tostring(host or ""):lower():match("%.googlevideo%.com$") then
+                path="/generate_204"
+            else
+                path="/vi/dQw4w9WgXcQ/maxresdefault.jpg"
+                parse_target="youtube_cdn_bulk"
+            end
+        elseif target=="https" then path="/"
+        elseif target=="gateway" then path="/?v=10&encoding=json"
+        else path="/?v=8" end
+    end
     cmd[#cmd+1]="https://"..host..":"..port..path
-    local raw,code,result,ms=capture(cmd,6,131072,uid,function(buf) return parse_response(target,buf) end)
+    local raw,code,result,ms=capture(cmd,6,131072,uid,function(buf) return parse_response(parse_target,buf) end)
     if result then return result,ms end
     if code==45 or code==126 or code==127 then error("isolation",0) end
     return classify_probe_failure(code, raw and #raw or 0)
@@ -569,7 +652,14 @@ local function summarize(s)
     end
     s.winner,s.decision=rank(totals, per_cycle * #s.history)
     if s.winner then
-        s.profile = (s.port and catalog(s.port)[s.winner]) or s.profile
+        if s.winner == "saved" and s.saved_block then
+            s.profile = s.saved_block
+        elseif s.port then
+            s.profile = catalog(s.port)[s.winner] or s.profile
+        end
+        if s.profile and s.section and s.port then
+            s.merged_strategy = merge_nfqws_block(effective_section_nfqws_opt(uci_get_opt(s.section, "nfqws_opt")), s.port, s.profile)
+        end
     end
 end
 local function queue_ok(q,pid)
@@ -687,9 +777,7 @@ local function cancelled(s)
 end
 
 local function uci_get(section, key)
-    local out, status = capture({"/sbin/uci", "-q", "get", "loghorizon." .. section .. "." .. key}, 3, 16384)
-    if status == 0 then return trim(out) end
-    return ""
+    return uci_get_opt(section, key)
 end
 
 local function read_sections_state()
@@ -700,6 +788,21 @@ end
 local function write_sections_state(tbl)
     fs.mkdir("/var/run/loghorizon", "755")
     save(sections_state_file, json.stringify(tbl))
+end
+
+local function unescape_uci_show_value(v)
+    v = trim(v or "")
+    -- UCI list lines look like: 'item1' 'item2'
+    if v:match("^'.*' '.*'$") then
+        local items = {}
+        for token_str in v:gmatch("'([^']*)'") do
+            items[#items + 1] = token_str
+        end
+        return table.concat(items, " ")
+    end
+    if v:sub(1, 1) == "'" then v = v:sub(2) end
+    if v:sub(-1) == "'" then v = v:sub(1, -2) end
+    return (v:gsub("'\\''", "'"))
 end
 
 local function list_zapret_sections()
@@ -714,8 +817,7 @@ local function list_zapret_sections()
         end
         local s2, k, v = line:match("^loghorizon%.([A-Za-z0-9_%-]+)%.([A-Za-z0-9_%-]+)=(.*)$")
         if s2 and found[s2] then
-            v = v:gsub("^'", ""):gsub("'$", "")
-            found[s2][k] = v
+            found[s2][k] = unescape_uci_show_value(v)
         end
     end
     local out = {}
@@ -737,6 +839,23 @@ local function list_zapret_sections()
     return out
 end
 
+local function list_has_token(text, needle)
+    text = tostring(text or ""):lower()
+    for tok in text:gmatch("%S+") do
+        if tok == needle then return true end
+    end
+    return false
+end
+
+local function is_udp_only_section(section_name)
+    if section_name == "discord_voice" then return true end
+    local opt = uci_get(section_name, "nfqws_opt")
+    if opt ~= "" and opt:find("%-%-filter%-udp[=%s]") and not opt:find("%-%-filter%-tcp[=%s]") then
+        return true
+    end
+    return false
+end
+
 local function detect_section_probe_host(section_name, conn_data)
     local out_tag = section_name .. "-out"
     for _, conn in ipairs(type(conn_data) == "table" and type(conn_data.connections) == "table" and conn_data.connections or {}) do
@@ -752,14 +871,15 @@ local function detect_section_probe_host(section_name, conn_data)
     for _, key in ipairs({"domain", "domain_suffix"}) do
         local raw = uci_get(section_name, key)
         for item in raw:gmatch("%S+") do
-            local host = item:gsub("^'", ""):gsub("'$", ""):gsub("^full:", ""):gsub("^domain:", "")
+            local host = item:gsub("^'", ""):gsub("'$", "")
+                :gsub("^full:", ""):gsub("^domain:", ""):gsub("^suffix:", ""):gsub("^%*%.", "")
             if safe_hostname(host) then return host:lower() end
         end
     end
     local cl = uci_get(section_name, "community_lists"):lower()
-    if cl:find("youtube", 1, true) then return "www.youtube.com" end
-    if cl:find("discord", 1, true) then return "gateway.discord.gg" end
-    if cl:find("telegram", 1, true) then return "web.telegram.org" end
+    if list_has_token(cl, "youtube") then return "www.youtube.com" end
+    if list_has_token(cl, "discord") then return "gateway.discord.gg" end
+    if list_has_token(cl, "telegram") then return "web.telegram.org" end
     return nil
 end
 
@@ -777,14 +897,38 @@ local function validate_full_nfqws_strategy(strategy)
     return true
 end
 
-local function record_section_auto_state(section_name, entry)
+local function record_section_auto_state(section_name, entry, clear_keys)
+    fs.mkdir("/var/run/loghorizon", "755")
+    local lck = n.open("/var/run/loghorizon/dpi-auto-sections.lock", "w", "600")
+    if lck then pcall(function() lck:lock("lock") end) end
     local all = read_sections_state()
     local prev = type(all[section_name]) == "table" and all[section_name] or {}
+    if type(clear_keys) == "table" then
+        for _, k in ipairs(clear_keys) do prev[k] = nil end
+    end
     for k, v in pairs(entry) do prev[k] = v end
     prev.updated_at = os.time()
     all[section_name] = prev
-    write_sections_state(all)
+    pcall(write_sections_state, all)
+    if lck then lck:close() end
 end
+
+local function mark_internal_uci_change()
+    -- Prevent procd on_config_change from restarting all Zapret/sing-box sections after our per-rule hot swap.
+    local config_path = os.getenv("LOGHORIZON_CONFIG_FILE") or "/etc/config/loghorizon"
+    local md5_out, rc = capture({"/usr/bin/md5sum", config_path}, 3, 256)
+    if rc == 0 then
+        local hash = md5_out:match("^([0-9a-fA-F]+)")
+        if hash then
+            pcall(save, "/var/run/loghorizon.internal-config-change", tostring(os.time()) .. "\n" .. hash .. "\n")
+        end
+    end
+    if fs.stat("/var/run/loghorizon/reload-state") then
+        capture({"/usr/bin/ucode", "-L", lib_dir, lib_dir .. "/service/state.uc", "write-current-reload-state", "/var/run/loghorizon/reload-state", "1"}, 5, 4096)
+    end
+end
+
+local PREV_UNSET_SENTINEL = "__UNSET__"
 
 local function apply_section_strategy(section_name, merged_opt, meta)
     if type(section_name) ~= "string" or not section_name:match("^[A-Za-z0-9_%-]+$") then
@@ -793,32 +937,56 @@ local function apply_section_strategy(section_name, merged_opt, meta)
     if uci_get(section_name, "action") ~= "zapret" then
         return false, "not_zapret"
     end
-    local valid_ok, why = validate_full_nfqws_strategy(merged_opt)
+    local is_rollback = meta and meta.is_rollback == true
+    local valid_ok, why = true, nil
+    if not (is_rollback and merged_opt == PREV_UNSET_SENTINEL) then
+        valid_ok, why = validate_full_nfqws_strategy(merged_opt)
+    end
     if not valid_ok then
         return false, why or "invalid_strategy"
     end
     local prev_opt = uci_get(section_name, "nfqws_opt")
-    if trim(prev_opt:gsub("%s+", " ")) == trim(merged_opt:gsub("%s+", " ")) then
-        record_section_auto_state(section_name, {
-            winner = meta and meta.winner or nil,
-            strategy = merged_opt,
-            applied = true,
-            applied_at = os.time(),
-            target = meta and meta.target or nil,
-            scanned = meta and meta.scanned or nil,
-            subsystems = meta and meta.subsystems or nil,
-        })
+    if meta and meta.expected_prev_opt ~= nil then
+        if trim(prev_opt:gsub("%s+", " ")) ~= trim(tostring(meta.expected_prev_opt):gsub("%s+", " ")) then
+            return false, "changed"
+        end
+    end
+    if not (is_rollback and merged_opt == PREV_UNSET_SENTINEL) and
+       trim(prev_opt:gsub("%s+", " ")) == trim(merged_opt:gsub("%s+", " ")) then
+        if not is_rollback then
+            record_section_auto_state(section_name, {
+                winner = meta and meta.winner or nil,
+                strategy = merged_opt,
+                applied = true,
+                applied_at = os.time(),
+                apply_pending = false,
+                target = meta and meta.target or nil,
+                scanned = meta and meta.scanned or nil,
+                subsystems = meta and meta.subsystems or nil,
+            }, { "rolled_back" })
+        end
         return true, "unchanged"
     end
     fs.mkdir("/var/run/loghorizon", "755")
-    if prev_opt ~= "" then
-        save("/var/run/loghorizon/dpi-prev-" .. section_name .. ".opt", prev_opt)
+    local prev_file = "/var/run/loghorizon/dpi-prev-" .. section_name .. ".opt"
+    if not is_rollback then
+        local st_prev = fs.lstat(prev_file)
+        if st_prev and st_prev.type == "lnk" then fs.unlink(prev_file) end
+        save(prev_file, prev_opt ~= "" and prev_opt or PREV_UNSET_SENTINEL)
     end
-    local _, set_rc = capture({"/sbin/uci", "set", "loghorizon." .. section_name .. ".nfqws_opt=" .. merged_opt}, 4, 4096)
+    local set_rc
+    if is_rollback and merged_opt == PREV_UNSET_SENTINEL then
+        local _, drc = capture({"/sbin/uci", "-q", "delete", "loghorizon." .. section_name .. ".nfqws_opt"}, 4, 4096)
+        set_rc = (drc == 0 or drc == 1) and 0 or drc
+    else
+        local _, src = capture({"/sbin/uci", "set", "loghorizon." .. section_name .. ".nfqws_opt=" .. merged_opt}, 4, 4096)
+        set_rc = src
+    end
     local _, com_rc = capture({"/sbin/uci", "commit", "loghorizon"}, 4, 4096)
     if set_rc ~= 0 or com_rc ~= 0 then
         return false, "uci_commit_failed"
     end
+    mark_internal_uci_change()
     local enabled = uci_get(section_name, "enabled") ~= "0"
     if enabled then
         local _, rr_rc = capture({"/usr/bin/ucode", "-L", lib_dir, lib_dir .. "/providers/zapret/runtime.uc", "restart-rule", section_name}, 12, 16384)
@@ -826,22 +994,38 @@ local function apply_section_strategy(section_name, merged_opt, meta)
             -- Immediate rollback if hot-restarting this rule's nfqws failed.
             if prev_opt ~= "" then
                 capture({"/sbin/uci", "set", "loghorizon." .. section_name .. ".nfqws_opt=" .. prev_opt}, 4, 4096)
-                capture({"/sbin/uci", "commit", "loghorizon"}, 4, 4096)
-                capture({"/usr/bin/ucode", "-L", lib_dir, lib_dir .. "/providers/zapret/runtime.uc", "restart-rule", section_name}, 12, 16384)
+            else
+                capture({"/sbin/uci", "-q", "delete", "loghorizon." .. section_name .. ".nfqws_opt"}, 4, 4096)
             end
+            capture({"/sbin/uci", "commit", "loghorizon"}, 4, 4096)
+            mark_internal_uci_change()
+            capture({"/usr/bin/ucode", "-L", lib_dir, lib_dir .. "/providers/zapret/runtime.uc", "restart-rule", section_name}, 12, 16384)
             return false, "restart_rule_failed"
         end
     end
-    record_section_auto_state(section_name, {
-        winner = meta and meta.winner or nil,
-        strategy = merged_opt,
-        previous_strategy = prev_opt ~= "" and prev_opt or nil,
-        applied = true,
-        applied_at = os.time(),
-        target = meta and meta.target or nil,
-        scanned = meta and meta.scanned or nil,
-        subsystems = meta and meta.subsystems or nil,
-    })
+    if is_rollback then
+        fs.unlink(prev_file)
+        record_section_auto_state(section_name, {
+            strategy = merged_opt == PREV_UNSET_SENTINEL and "" or merged_opt,
+            applied = false,
+            apply_pending = false,
+            rolled_back = true,
+            rolled_back_at = os.time(),
+            target = meta and meta.target or nil,
+        }, { "winner", "previous_strategy", "recommended_strategy" })
+    else
+        record_section_auto_state(section_name, {
+            winner = meta and meta.winner or nil,
+            strategy = merged_opt,
+            previous_strategy = prev_opt ~= "" and prev_opt or PREV_UNSET_SENTINEL,
+            applied = true,
+            applied_at = os.time(),
+            apply_pending = false,
+            target = meta and meta.target or nil,
+            scanned = meta and meta.scanned or nil,
+            subsystems = meta and meta.subsystems or nil,
+        }, { "rolled_back" })
+    end
     return true, "applied"
 end
 
@@ -850,18 +1034,23 @@ local function rollback_section_strategy(section_name)
         return { ok = false, error = "invalid_section" }
     end
     local state = read_sections_state()[section_name]
-    local prev = trim(read("/var/run/loghorizon/dpi-prev-" .. section_name .. ".opt"))
+    local prev_file = "/var/run/loghorizon/dpi-prev-" .. section_name .. ".opt"
+    local st_prev = fs.lstat(prev_file)
+    local prev = (st_prev and st_prev.type == "reg") and trim(read(prev_file)) or ""
     if prev == "" and type(state) == "table" and type(state.previous_strategy) == "string" then
         prev = trim(state.previous_strategy)
     end
     if prev == "" then
         return { ok = false, error = "no_backup" }
     end
-    local ok_apply, reason = apply_section_strategy(section_name, prev, { winner = "rollback", target = state and state.target or nil })
+    local ok_apply, reason = apply_section_strategy(section_name, prev, {
+        is_rollback = true,
+        target = state and state.target or nil,
+    })
     if not ok_apply then
         return { ok = false, error = reason }
     end
-    return { ok = true, section = section_name, strategy = prev }
+    return { ok = true, section = section_name, strategy = prev == PREV_UNSET_SENTINEL and "" or prev }
 end
 
 -- Run a single isolated port/probe-set benchmark.
@@ -886,6 +1075,7 @@ local function benchmark_multi(s, job, section_name, port, probe_specs, attempts
     end
     check(#resolved_specs > 0 and #all_ips > 0, "dns")
     local total_per_id = #resolved_specs * attempts_per_spec
+    local stage_probes = total_per_id * #ids
     job.host = resolved_specs[1].host
     job.ips = resolved_specs[1].ips
     job.ports_per_child = total_per_id
@@ -893,6 +1083,7 @@ local function benchmark_multi(s, job, section_name, port, probe_specs, attempts
     s.section_enabled = enabled
     s.saved_block = saved_block
     s.addresses = #all_ips
+    s.total = (s.done or 0) + stage_probes
     local rows = {}
     for i, id in ipairs(ids) do
         rows[i] = { id = id, ok = 0, n = 0, times = {}, failures = {} }
@@ -985,11 +1176,12 @@ local function discord_has_voice_udp_opt(section_name)
     return false
 end
 
-local function benchmark_discord_full(s, section_name, controller)
+local function benchmark_discord_full(s, section_name, controller, pending_out)
     section_name = section_name or "discord"
     local conn_data = nil
     local ok_conn, raw_conn = pcall(run, {cli, "clash_api", "get_connections"}, "no_rtc", 2097152)
     if ok_conn then conn_data = decode(raw_conn) end
+    local conn_ok = ok_conn and type(conn_data) == "table"
     local scan = scan_discord_connections(conn_data, section_name)
     local voice_udp_ok = discord_has_voice_udp_opt(section_name)
 
@@ -1016,7 +1208,8 @@ local function benchmark_discord_full(s, section_name, controller)
     s.done = 0
     publish(s)
 
-    local existing_opt = uci_get(section_name, "nfqws_opt")
+    local raw_prev_opt = uci_get(section_name, "nfqws_opt")
+    local existing_opt = effective_section_nfqws_opt(raw_prev_opt)
     local merged_opt = existing_opt
     local any_candidate = false
 
@@ -1048,35 +1241,46 @@ local function benchmark_discord_full(s, section_name, controller)
     for idx, ep in ipairs(scan.rtc_endpoints) do
         if idx > 3 then break end
         if ep.port ~= 443 then
-            local stage_rtc, job_rtc = run_multi_job(s, section_name, ep.port, {
+            local ok_ep, stage_rtc, job_rtc = pcall(run_multi_job, s, section_name, ep.port, {
                 { kind = "rtc", host = ep.host },
             }, 3, "drtc" .. ep.port)
-            last_rtc_job = job_rtc
-            s.subsystems[#s.subsystems + 1] = {
-                name = "rtc_" .. ep.port,
-                port = ep.port,
-                hosts = { ep.host },
-                winner = stage_rtc.winner,
-                decision = stage_rtc.decision,
-                rows = stage_rtc.rows,
-            }
-            if stage_rtc.decision == "candidate" and stage_rtc.profile then
-                merged_opt = merge_nfqws_block(merged_opt, ep.port, stage_rtc.profile)
-                any_candidate = true
+            if not ok_ep then
+                if stage_rtc == "cancelled" or stage_rtc == "isolation" or stage_rtc == "cleanup" then
+                    error(stage_rtc, 0)
+                end
+            else
+                last_rtc_job = job_rtc
+                s.subsystems[#s.subsystems + 1] = {
+                    name = "rtc_" .. ep.port,
+                    port = ep.port,
+                    hosts = { ep.host },
+                    winner = stage_rtc.winner,
+                    decision = stage_rtc.decision,
+                    rows = stage_rtc.rows,
+                }
+                if stage_rtc.decision == "candidate" and stage_rtc.profile then
+                    merged_opt = merge_nfqws_block(merged_opt, ep.port, stage_rtc.profile)
+                    any_candidate = true
+                end
+                publish(s)
             end
-            publish(s)
         end
     end
 
     -- Ensure Discord voice UDP STUN block is present if neither discord nor discord_voice has it
     if not voice_udp_ok then
-        local udp_block = "--filter-udp=19294-19344,50000-65535 --dpi-desync=fake --dpi-desync-any-protocol=1 --dpi-desync-repeats=2 --dpi-desync-cutoff=d6 --dpi-desync-fake-unknown-udp=/opt/zapret/files/fake/stun.bin"
+        local stun_fake = "/opt/zapret/files/fake/stun.bin"
+        local udp_block = "--filter-udp=19294-19344,50000-65535 --dpi-desync=fake --dpi-desync-any-protocol=1 --dpi-desync-repeats=2 --dpi-desync-cutoff=d6"
+        if fs.stat(stun_fake) then
+            udp_block = udp_block .. " --dpi-desync-fake-unknown-udp=" .. stun_fake
+        end
         if merged_opt == "" then merged_opt = udp_block
         else merged_opt = merged_opt .. " --new " .. udp_block end
         any_candidate = true
     end
 
-    s.merged_strategy = merged_opt
+    s.total = math.max(s.total or 0, s.done or 0)
+    s.merged_strategy = any_candidate and merged_opt or nil
     if any_candidate then
         s.decision = "candidate"
         s.profile = merged_opt
@@ -1085,19 +1289,28 @@ local function benchmark_discord_full(s, section_name, controller)
     local applied_now = false
     local apply_deferred = false
     if s.automatic and any_candidate and s.section_enabled then
-        local flows_busy = scan.voice_udp_flows > 0 or #scan.rtc_endpoints > 0
+        -- Fail closed when Clash API is unreachable so an active voice/screen call is never interrupted.
+        local flows_busy = (not conn_ok) or scan.voice_udp_flows > 0 or #scan.rtc_endpoints > 0
+        local apply_meta = {
+            winner = s.winner or "fullauto",
+            target = "discord_full",
+            scanned = s.scanned,
+            subsystems = s.subsystems,
+            expected_prev_opt = raw_prev_opt,
+        }
         if not flows_busy then
-            local ok_ap = apply_section_strategy(section_name, merged_opt, {
-                winner = s.winner or "fullauto",
-                target = "discord_full",
-                scanned = s.scanned,
-                subsystems = s.subsystems,
-            })
+            local ok_ap = apply_section_strategy(section_name, merged_opt, apply_meta)
             applied_now = ok_ap
         else
             -- Never disrupt an active voice/screen call: defer UCI hot-swap until idle.
             apply_deferred = true
             s.apply_pending = true
+            if type(pending_out) == "table" then
+                pending_out.section = section_name
+                pending_out.strategy = merged_opt
+                pending_out.meta = apply_meta
+                pending_out.idle_since = nil
+            end
         end
     end
     s.applied = applied_now
@@ -1105,13 +1318,13 @@ local function benchmark_discord_full(s, section_name, controller)
         record_section_auto_state(section_name, {
             winner = s.winner,
             decision = s.decision,
-            recommended_strategy = merged_opt,
+            recommended_strategy = any_candidate and merged_opt or nil,
             applied = false,
             apply_pending = apply_deferred,
             target = "discord_full",
             scanned = s.scanned,
             subsystems = s.subsystems,
-        })
+        }, any_candidate and {} or { "recommended_strategy" })
     end
     return last_rtc_job or job443
 end
@@ -1135,6 +1348,8 @@ local function benchmark_youtube_full(s, section_name)
     s.done = 0
     publish(s)
 
+    local raw_prev_opt = uci_get(section_name, "nfqws_opt")
+    local existing_opt = effective_section_nfqws_opt(raw_prev_opt)
     local res, job = run_multi_job(s, section_name, 443, {
         { kind = "youtube", host = scan.web_host },
         { kind = "youtube_cdn", host = scan.cdn_hosts[1] },
@@ -1153,20 +1368,18 @@ local function benchmark_youtube_full(s, section_name)
         rows = res.rows,
     }}
 
-    local existing_opt = uci_get(section_name, "nfqws_opt")
-    local merged_opt = existing_opt
-    if res.decision == "candidate" and res.profile then
-        merged_opt = merge_nfqws_block(existing_opt, 443, res.profile)
-    end
-    s.merged_strategy = merged_opt
+    local is_cand = res.decision == "candidate" and res.profile ~= nil
+    local merged_opt = is_cand and merge_nfqws_block(existing_opt, 443, res.profile) or existing_opt
+    s.merged_strategy = is_cand and merged_opt or nil
 
     local applied_now = false
-    if s.automatic and res.decision == "candidate" and res.profile and s.section_enabled then
+    if s.automatic and is_cand and s.section_enabled then
         local ok_ap = apply_section_strategy(section_name, merged_opt, {
             winner = res.winner,
             target = "youtube",
             scanned = s.scanned,
             subsystems = s.subsystems,
+            expected_prev_opt = raw_prev_opt,
         })
         applied_now = ok_ap
     end
@@ -1175,25 +1388,26 @@ local function benchmark_youtube_full(s, section_name)
         record_section_auto_state(section_name, {
             winner = res.winner,
             decision = res.decision,
-            recommended_strategy = merged_opt,
+            recommended_strategy = is_cand and merged_opt or nil,
             applied = false,
             target = "youtube",
             scanned = s.scanned,
             subsystems = s.subsystems,
-        })
+        }, is_cand and {} or { "recommended_strategy" })
     end
     return job
 end
 
-local function benchmark_generic_section(s, section_name)
+local function benchmark_generic_section(s, section_name, pending_out)
+    check(not is_udp_only_section(section_name), "udp_only")
     local conn_data = nil
     local ok_conn, raw_conn = pcall(run, {cli, "clash_api", "get_connections"}, "no_rtc", 2097152)
     if ok_conn then conn_data = decode(raw_conn) end
     local cl = uci_get(section_name, "community_lists"):lower()
-    if section_name == "discord" or cl:find("discord", 1, true) then
-        return benchmark_discord_full(s, section_name)
+    if section_name == "discord" or list_has_token(cl, "discord") then
+        return benchmark_discord_full(s, section_name, nil, pending_out)
     end
-    if section_name == "youtube" or cl:find("youtube", 1, true) then
+    if section_name == "youtube" or list_has_token(cl, "youtube") then
         return benchmark_youtube_full(s, section_name)
     end
     local host = detect_section_probe_host(section_name, conn_data)
@@ -1204,6 +1418,8 @@ local function benchmark_generic_section(s, section_name)
     s.total = 3 * 3
     s.done = 0
     publish(s)
+    local raw_prev_opt = uci_get(section_name, "nfqws_opt")
+    local existing_opt = effective_section_nfqws_opt(raw_prev_opt)
     local res, job = run_multi_job(s, section_name, 443, {
         { kind = "https", host = host },
     }, 3, "sec_" .. section_name)
@@ -1219,17 +1435,17 @@ local function benchmark_generic_section(s, section_name)
         decision = res.decision,
         rows = res.rows,
     }}
-    local existing_opt = uci_get(section_name, "nfqws_opt")
-    local merged_opt = (res.decision == "candidate" and res.profile)
-        and merge_nfqws_block(existing_opt, 443, res.profile) or existing_opt
-    s.merged_strategy = merged_opt
+    local is_cand = res.decision == "candidate" and res.profile ~= nil
+    local merged_opt = is_cand and merge_nfqws_block(existing_opt, 443, res.profile) or existing_opt
+    s.merged_strategy = is_cand and merged_opt or nil
     local applied_now = false
-    if s.automatic and res.decision == "candidate" and res.profile and s.section_enabled then
+    if s.automatic and is_cand and s.section_enabled then
         applied_now = apply_section_strategy(section_name, merged_opt, {
             winner = res.winner,
             target = "section:" .. section_name,
             scanned = s.scanned,
             subsystems = s.subsystems,
+            expected_prev_opt = raw_prev_opt,
         })
     end
     s.applied = applied_now
@@ -1237,12 +1453,12 @@ local function benchmark_generic_section(s, section_name)
         record_section_auto_state(section_name, {
             winner = res.winner,
             decision = res.decision,
-            recommended_strategy = merged_opt,
+            recommended_strategy = is_cand and merged_opt or nil,
             applied = false,
             target = "section:" .. section_name,
             scanned = s.scanned,
             subsystems = s.subsystems,
-        })
+        }, is_cand and {} or { "recommended_strategy" })
     end
     return job
 end
@@ -1337,6 +1553,7 @@ local function session(s,controller)
         return
     end
     local cycle=0
+    local pending_apply = nil
     while s.cycles==0 or cycle<s.cycles do
         cycle=cycle+1
         local started=uptime()
@@ -1354,8 +1571,9 @@ local function session(s,controller)
         publish(s)
 
         local success, why, job
+        local next_pending = {}
         if s.target == "discord_full" then
-            success, why = pcall(benchmark_discord_full, s, "discord", controller)
+            success, why = pcall(benchmark_discord_full, s, "discord", controller, next_pending)
         elseif s.target == "youtube" then
             success, why = pcall(benchmark_youtube_full, s, "youtube")
         elseif s.target == "all_auto" then
@@ -1363,7 +1581,7 @@ local function session(s,controller)
                 local secs = list_zapret_sections()
                 local queue_list = {}
                 for _, sec in ipairs(secs) do
-                    if sec.enabled and sec.dpi_autotune then
+                    if sec.enabled and sec.dpi_autotune and not is_udp_only_section(sec.id) then
                         queue_list[#queue_list + 1] = sec.id
                     end
                 end
@@ -1376,21 +1594,32 @@ local function session(s,controller)
                 end
                 check(#queue_list > 0, "no_auto_sections")
                 local summary_subs = {}
+                local ok_count = 0
+                local last_err = nil
                 for _, sec_id in ipairs(queue_list) do
                     check(not cancelled(s), "cancelled")
-                    local ok_sec = pcall(benchmark_generic_section, s, sec_id)
-                    if ok_sec and type(s.subsystems) == "table" then
-                        for _, sub in ipairs(s.subsystems) do
-                            sub.section = sec_id
-                            summary_subs[#summary_subs + 1] = sub
+                    local ok_sec, err_sec = pcall(benchmark_generic_section, s, sec_id, next_pending)
+                    if not ok_sec then
+                        if err_sec == "cancelled" or err_sec == "isolation" or err_sec == "cleanup" then
+                            error(err_sec, 0)
+                        end
+                        last_err = err_sec
+                    else
+                        ok_count = ok_count + 1
+                        if type(s.subsystems) == "table" then
+                            for _, sub in ipairs(s.subsystems) do
+                                sub.section = sec_id
+                                summary_subs[#summary_subs + 1] = sub
+                            end
                         end
                     end
                 end
                 s.subsystems = summary_subs
+                check(ok_count > 0, last_err or "no_auto_sections")
             end)
         elseif s.target:sub(1, 8) == "section:" then
             local sec_id = s.target:sub(9)
-            success, why = pcall(benchmark_generic_section, s, sec_id)
+            success, why = pcall(benchmark_generic_section, s, sec_id, next_pending)
         else
             job = new_job(s, cycle)
             success, why = pcall(benchmark, s, job)
@@ -1411,6 +1640,12 @@ local function session(s,controller)
             end
         end
 
+        if next_pending.section and next_pending.strategy then
+            pending_apply = next_pending
+        else
+            pending_apply = nil
+        end
+
         if not success then
             if why ~= "no_rtc" or s.cycles ~= 0 then
                 error(why, 0)
@@ -1423,14 +1658,45 @@ local function session(s,controller)
         end
 
         if s.cycles==0 or cycle<s.cycles then
-            local interval=(not success or s.confirming or s.apply_pending) and 60 or s.cycles==0 and 1800 or 900
+            local interval=(not success or s.confirming) and 60 or s.cycles==0 and 1800 or 900
             local remaining=math.max(1,started+interval-uptime())
             s.phase=success and "waiting" or "waiting_rtc"
             s.next_run=os.time()+remaining
             publish(s)
+            local last_idle_poll = 0
             for _=1,remaining do
                 check(not cancelled(s),"cancelled")
                 if controller and controller.tick(s) then publish(s) end
+                -- Poll Clash API every 15s while a deferred Discord call strategy waits for idle.
+                if pending_apply and (uptime() - last_idle_poll) >= 15 then
+                    last_idle_poll = uptime()
+                    local ok_c, raw_c = pcall(run, {cli, "clash_api", "get_connections"}, "no_rtc", 2097152)
+                    local cdata = ok_c and decode(raw_c) or nil
+                    if type(cdata) == "table" then
+                        local sc = scan_discord_connections(cdata, pending_apply.section)
+                        local busy = sc.voice_udp_flows > 0 or #sc.rtc_endpoints > 0
+                        if busy then
+                            pending_apply.idle_since = nil
+                        elseif not pending_apply.idle_since then
+                            pending_apply.idle_since = uptime()
+                        elseif (uptime() - pending_apply.idle_since) >= 30 then
+                            local ok_ap = apply_section_strategy(pending_apply.section, pending_apply.strategy, pending_apply.meta)
+                            if ok_ap then
+                                s.applied = true
+                                s.apply_pending = false
+                                pending_apply = nil
+                                publish(s)
+                            else
+                                -- Drop deferred apply if user edited UCI in the meantime or apply failed.
+                                s.apply_pending = false
+                                pending_apply = nil
+                                publish(s)
+                            end
+                        end
+                    else
+                        pending_apply.idle_since = nil
+                    end
+                end
                 sleep(1000)
             end
         end
@@ -1511,24 +1777,30 @@ local function cmd_apply(section_arg)
         sec = s.target == "youtube" and "youtube" or "discord"
     end
     local sec_state = read_sections_state()[sec]
-    local strat = (s.section == sec and type(s.merged_strategy) == "string" and s.merged_strategy ~= "")
+    local same_sec = s.section == sec
+    local strat = (same_sec and type(s.merged_strategy) == "string" and s.merged_strategy ~= "")
         and s.merged_strategy
         or (type(sec_state) == "table" and type(sec_state.recommended_strategy) == "string" and sec_state.recommended_strategy)
         or ""
-    if strat == "" and s.profile and s.port then
-        strat = merge_nfqws_block(uci_get(sec, "nfqws_opt"), s.port, s.profile)
+    if strat == "" and same_sec and s.profile and s.port then
+        strat = merge_nfqws_block(effective_section_nfqws_opt(uci_get(sec, "nfqws_opt")), s.port, s.profile)
     end
     if strat == "" then
         return { ok = false, error = "no_strategy" }
     end
     local ok_ap, reason = apply_section_strategy(sec, strat, {
-        winner = s.winner or (sec_state and sec_state.winner) or "manual",
-        target = s.target or (sec_state and sec_state.target) or nil,
-        scanned = s.scanned or (sec_state and sec_state.scanned) or nil,
-        subsystems = s.subsystems or (sec_state and sec_state.subsystems) or nil,
+        winner = (same_sec and s.winner) or (sec_state and sec_state.winner) or "manual",
+        target = (same_sec and s.target) or (sec_state and sec_state.target) or nil,
+        scanned = (same_sec and s.scanned) or (sec_state and sec_state.scanned) or nil,
+        subsystems = (same_sec and s.subsystems) or (sec_state and sec_state.subsystems) or nil,
     })
     if not ok_ap then
         return { ok = false, error = reason, section = sec }
+    end
+    if same_sec and not s.running and fs.stat(statefile) then
+        s.applied = true
+        s.apply_pending = false
+        pcall(publish, s)
     end
     return { ok = true, section = sec, status = reason, strategy = strat }
 end
@@ -1544,15 +1816,17 @@ local function main()
     n.umask("077")
     if endurance then arg[1]=arg[1]:sub(6) end
     if arg[1] == "sections" then return cmd_sections() end
-    if arg[1] == "apply" then return cmd_apply(arg[2]) end
     if arg[1] == "rollback" then return rollback_section_strategy(arg[2]) end
     local st=fs.lstat(dir)
     if not st then
         if arg[1]=="status" or arg[1]=="stop" then return {running=false,phase="idle"} end
+        if arg[1]=="apply" then return cmd_apply(arg[2]) end
         fs.mkdir(dir,"700")
         st=fs.lstat(dir)
     end
+    -- Verify ownership and strict 0700 mode on dir before trusting status.json (incl. apply).
     check(st and st.type=="dir" and st.uid==0 and st.modestr=="rwx------","storage")
+    if arg[1] == "apply" then return cmd_apply(arg[2]) end
     if arg[1]=="status" then return running() end
     if arg[1]=="stop" then
         local s=running()

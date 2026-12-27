@@ -2757,6 +2757,8 @@ function file_has_gzip_magic(path) {
     return header != null && length(header) >= 2 && ord(header, 0) == 0x1f && ord(header, 1) == 0x8b;
 }
 
+const MAX_GZIP_DECODED_BYTES = 16777216;
+
 function gzip_decode_file(input_file, output_file) {
     if (as_string(input_file) == "" || as_string(output_file) == "" || !fs.stat(input_file))
         return false;
@@ -2769,14 +2771,33 @@ function gzip_decode_file(input_file, output_file) {
         if (!pipe)
             continue;
 
-        let data = pipe.read("all");
-        let status = pipe.close();
-        if (status == 0 && data != null && data != "") {
-            if (fs.writefile(output_file, data))
-                return true;
-            fs.unlink(output_file);
+        let out = fs.open(output_file, "wx", 0600);
+        if (!out) {
+            pipe.close();
             return false;
         }
+
+        let total = 0;
+        let overflow = false;
+        let write_ok = true;
+        while (true) {
+            let chunk = pipe.read(32768);
+            if (chunk == null || chunk == "")
+                break;
+            total += length(chunk);
+            if (total > MAX_GZIP_DECODED_BYTES) {
+                overflow = true;
+                break;
+            }
+            if (!out.write(chunk)) {
+                write_ok = false;
+                break;
+            }
+        }
+        out.close();
+        let status = pipe.close();
+        if (!overflow && write_ok && status == 0 && total > 0)
+            return true;
         fs.unlink(output_file);
     }
 
@@ -2784,7 +2805,14 @@ function gzip_decode_file(input_file, output_file) {
 }
 
 function try_decode_gzip_content_file(input_file) {
-    let tmp = temp_path("loghorizon-subscription-gzip");
+    let dir_end = rindex(as_string(input_file), "/");
+    let parent = dir_end > 0 ? substr(as_string(input_file), 0, dir_end) : "/tmp";
+    let stamp = clock();
+    let stat_line = trim(as_string(fs.readfile("/proc/self/stat") || ""));
+    let space = index(stat_line, " ");
+    let pid = space > 0 ? substr(stat_line, 0, space) : "0";
+    parser_temp_seq++;
+    let tmp = sprintf("%s/.loghorizon-subscription-gzip.%s.%d.%d.%d", parent, pid, stamp[0], stamp[1], parser_temp_seq);
     if (!gzip_decode_file(input_file, tmp)) {
         fs.unlink(tmp);
         return false;

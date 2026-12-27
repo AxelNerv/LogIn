@@ -53,7 +53,10 @@ assert(test.parse("gateway",response)=="frame")
 assert(not test.parse("rtc",response:sub(1,-2)))
 assert(test.parse("rtc","HTTP/1.1 200 OK\r\n\r\n"..msg)=="upgrade")
 assert(test.parse("rtc",head..string.char(129,126,0,#msg)..msg)=="ok")
-assert(test.parse("youtube","HTTP/1.1 200 OK\r\n\r\n<html>YouTube"..string.rep("x",8192))=="ok")
+assert(not test.parse("youtube","HTTP/1.1 200 OK\r\n\r\n<html>YouTube"..string.rep("x",16000)))
+assert(test.parse("youtube","HTTP/1.1 200 OK\r\n\r\n<html>YouTube"..string.rep("x",20480))=="ok")
+assert(not test.parse("youtube_cdn_bulk","HTTP/1.1 200 OK\r\n\r\n"..string.rep("J",16000)))
+assert(test.parse("youtube_cdn_bulk","HTTP/1.1 200 OK\r\n\r\n"..string.rep("J",20480))=="ok")
 local function row(id,success,ms)
     local times={}
     for i=1,success do times[i]=ms end
@@ -85,10 +88,12 @@ local w_slow, d_slow = test.rank(slow_rows)
 assert(w_slow == "overlap768" and d_slow == "candidate" and slow_rows[1].slow == true and slow_rows[2].slow == false)
 
 -- Discord FullAuto scanner: Chat/Gateway, CDN/Decorations, multiple RTC ports, Voice UDP
+-- Note: discord.com must NEVER be picked as a WebSocket gateway host; cdn.discordapp.com comes first.
 local full_conns = { connections = {
+    connection("discord.com", "443", "tcp", "discord-out"),
+    connection("media.discordapp.net", "443", "tcp", "discord-out"),
     connection("gateway.discord.gg", "443", "tcp", "discord-out"),
     connection("cdn.discordapp.com", "443", "tcp", "discord-out"),
-    connection("media.discordapp.net", "443", "tcp", "discord-out"),
     connection("c-arn02-12345.discord.media", "2096", "tcp", "discord-out"),
     connection("c-fra01-99999.discord.media", "2053", "tcp", "discord-out"),
     connection("latency.discord.media", "443", "tcp", "discord-out"),
@@ -96,10 +101,10 @@ local full_conns = { connections = {
     { metadata = { host = "", destinationPort = "19305", network = "udp" }, chains = { "discord-out" } },
 }}
 local dscan = test.scan_discord(full_conns, "discord")
-assert(dscan.gateway_hosts[1] == "gateway.discord.gg")
+assert(dscan.gateway_hosts[1] == "gateway.discord.gg" and #dscan.gateway_hosts == 1)
 assert(dscan.media_hosts[1] == "cdn.discordapp.com" and dscan.media_hosts[2] == "media.discordapp.net")
 assert(#dscan.rtc_endpoints == 2 and dscan.rtc_endpoints[1].port == 2096 and dscan.rtc_endpoints[2].port == 2053)
-assert(dscan.voice_udp_flows == 2 and dscan.total_flows == 8)
+assert(dscan.voice_udp_flows == 2 and dscan.total_flows == 9)
 
 -- YouTube scanner: detects live googlevideo.com CDN nodes + falls back cleanly to i.ytimg.com
 local yt_conns = { connections = {
@@ -117,15 +122,22 @@ assert(test.parse("https", "HTTP/1.1 502 Bad Gateway\r\n\r\n") == "http")
 
 -- Multi-port block matching & safe nfqws_opt merging (preserves HTTP 80, QUIC UDP 443, Voice UDP!)
 assert(test.block_matches_port("--filter-tcp=80,443 --dpi-desync=fake", 443) == true)
+assert(test.block_matches_port("--filter-tcp 443 --dpi-desync=fake", 443) == true)
 assert(test.block_matches_port("--filter-tcp=2053,2083,2087,2096,8443 --dpi-desync=multisplit", 2096) == true)
 assert(test.block_matches_port("--filter-tcp=2050-2099 --dpi-desync=multisplit", 2083) == true)
 assert(test.block_matches_port("--filter-udp=443 --dpi-desync=fake", 443) == false)
 
-local orig_opt = "--filter-tcp=80,443 --dpi-desync=fake --new --filter-udp=19294-19344,50000-65535 --dpi-desync=fake --dpi-desync-any-protocol=1"
+local orig_opt = "--filter-tcp=80,443 --dpi-desync=fake --new --filter-tcp=80,443,5222 --filter-l7=unknown --dpi-desync=multisplit --new --filter-udp=19294-19344,50000-65535 --dpi-desync=fake --dpi-desync-any-protocol=1"
 local merged = test.merge_nfqws_block(orig_opt, 443, "--filter-tcp=443 --dpi-desync=multisplit --dpi-desync-split-pos=1")
 assert(merged:find("--filter-tcp=80 --dpi-desync=fake", 1, true))
+assert(merged:find("--filter-tcp=80,443,5222 --filter-l7=unknown", 1, true))
 assert(merged:find("--filter-udp=19294-19344,50000-65535", 1, true))
 assert(merged:find("--filter-tcp=443 --dpi-desync=multisplit --dpi-desync-split-pos=1", 1, true))
-assert(not merged:find("--filter-tcp=80,443", 1, true))
+assert(not merged:find("--filter-tcp=80,443 ", 1, true))
+
+-- Mixed TCP+UDP block must keep its UDP filter when TCP 443 is replaced
+local mixed = test.merge_nfqws_block("--filter-tcp=443 --filter-udp=443 --dpi-desync=fake", 443, "--filter-tcp=443 --dpi-desync=multisplit")
+assert(mixed:find("--filter-udp=443 --dpi-desync=fake", 1, true))
+assert(mixed:find("--filter-tcp=443 --dpi-desync=multisplit", 1, true))
 
 print("DPI autotune response, address, FullAuto scan, merge, stall and scoring checks passed")

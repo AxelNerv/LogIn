@@ -757,11 +757,13 @@ function check_proxy() {
 
     cleanup_check_proxy_dir(check_proxy_dir);
     ensure_dir(check_proxy_dir);
+    command_success_from_args([ "chmod", "700", check_proxy_dir ]);
     if (!status_success([ "prepare-check-proxy-config", sing_box_config_path, check_proxy_config, check_proxy_cache ], null)) {
         nolog("Failed to prepare temporary configuration");
         cleanup_check_proxy_dir(check_proxy_dir);
         return 1;
     }
+    command_success_from_args([ "chmod", "600", check_proxy_config ]);
 
     let outbound_tag = replace(status_output(
         [ "check-proxy-outbound-tag", check_proxy_config, CHECK_PROXY_IP_DOMAIN ],

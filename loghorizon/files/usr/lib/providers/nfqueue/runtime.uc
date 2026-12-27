@@ -736,6 +736,114 @@ function start_rule(cfg, section, index_value) {
     }
 }
 
+function queue_owned_in_proc(queue) {
+    let data = fs.readfile("/proc/net/netfilter/nfnetlink_queue");
+    if (data == null || data == "")
+        return false;
+    let needle = "" + int(queue);
+    for (let line in split(data, "\n")) {
+        let fields = split(trim(as_string(line)), /[ \t]+/);
+        if (length(fields) >= 2 && as_string(fields[0]) == needle)
+            return true;
+    }
+    return false;
+}
+
+function resolve_live_rule_queue(cfg, target_name, mangle_output) {
+    let config_path = option(uci_settings(), "config_path", "/etc/sing-box/config.json");
+    let raw_cfg = fs.readfile(config_path);
+    if (raw_cfg == null || raw_cfg == "")
+        return null;
+    let parsed = null;
+    try { parsed = json(raw_cfg); } catch (e) { return null; }
+    let tag_name = runtime_constants.tag(target_name, "out");
+    let mark_num = null;
+    for (let outbound in array_or_empty(parsed && parsed.outbounds)) {
+        if (type(outbound) == "object" && outbound.type == "direct" && outbound.tag == tag_name && outbound.routing_mark != null) {
+            mark_num = int(outbound.routing_mark);
+            break;
+        }
+    }
+    if (mark_num == null)
+        return null;
+    let mark_hex = sprintf("0x%08x", mark_num);
+    let mark_short = sprintf("0x%x", mark_num);
+    for (let line in split(as_string(mangle_output), "\n")) {
+        if (index(line, mark_hex) < 0 && index(line, mark_short) < 0)
+            continue;
+        let m = match(line, /queue[^0-9]*([0-9]+)/);
+        if (m != null)
+            return int(m[1], 10);
+    }
+    return null;
+}
+
+function kill_rule_processes(cfg, target_name, queue, pidfile, child_pidfile) {
+    let sup_pid = file_first_line(pidfile);
+    let child_pid = file_first_line(child_pidfile);
+    let to_kill_sup = {};
+    let to_kill_child = {};
+
+    if (sup_pid != "" && pid_matches_expected(sup_pid, "supervisor"))
+        to_kill_sup[sup_pid] = true;
+    if (child_pid != "" && pid_matches_expected(child_pid, cfg.binary_name))
+        to_kill_child[child_pid] = true;
+
+    let dir = fs.opendir("/proc");
+    if (dir) {
+        let me = self_pid();
+        let sup_needle = as_string(cfg.runtime_path) + " supervisor " + target_name + " ";
+        let bin_q_needle = "--qnum=" + as_string(queue);
+        let entry;
+        let procs = [];
+        while ((entry = dir.read()) != null) {
+            if (entry != me && match(entry, /^[0-9]+$/) != null) {
+                let cmd = read_proc_cmdline(entry);
+                if (cmd != null && cmd != "")
+                    push(procs, { pid: entry, ppid: proc_ppid(entry), cmdline: cmd });
+            }
+        }
+        dir.close();
+
+        for (let p in procs) {
+            if (index(p.cmdline, sup_needle) >= 0)
+                to_kill_sup[p.pid] = true;
+        }
+        for (let p in procs) {
+            if (to_kill_sup[p.ppid])
+                to_kill_child[p.pid] = true;
+            if (index(p.cmdline, cfg.binary_name) >= 0 && index(p.cmdline, bin_q_needle) >= 0)
+                to_kill_child[p.pid] = true;
+        }
+    }
+
+    let sent = false;
+    for (let pid in keys(to_kill_sup)) {
+        kill_pid_checked(pid, "", "supervisor");
+        sent = true;
+    }
+    for (let pid in keys(to_kill_child)) {
+        kill_pid_checked(pid, "", "");
+        sent = true;
+    }
+    if (sent) {
+        sleep(300);
+        for (let pid in keys(to_kill_sup))
+            kill_pid_checked(pid, "9", "supervisor");
+        for (let pid in keys(to_kill_child))
+            kill_pid_checked(pid, "9", "");
+    }
+
+    for (let attempt = 0; attempt < 20; attempt++) {
+        if (!queue_owned_in_proc(queue))
+            break;
+        sleep(100);
+    }
+
+    try { fs.unlink(pidfile); } catch (e) {}
+    try { fs.unlink(child_pidfile); } catch (e) {}
+}
+
 function restart_rule(cfg, target_name) {
     target_name = as_string(target_name);
     if (target_name == "") {
@@ -766,26 +874,39 @@ function restart_rule(cfg, target_name) {
         exit(1);
     }
 
+    let expected_queue = queue_number(cfg, found_index);
+    let raw_opt = expand_strategy(cfg, raw_strategy(cfg, found_section));
+    validate_strategy_or_exit(cfg, target_name, expected_queue, raw_opt);
+
+    // Never spawn orphan nfqws processes when logIn runtime / nftables table is not active.
+    let mangle_output = command_output_from_args([ "nft", "list", "chain", "inet", NFT_TABLE_NAME, "mangle_output" ]);
+    if (trim(mangle_output) == "") {
+        log_message("logIn runtime is not active; validated " + cfg.binary_name + " strategy for rule '" + target_name + "' without starting process", "info");
+        return;
+    }
+
+    // Verify active queue from live sing-box config + nftables to prevent queue drift or collision.
+    let live_queue = resolve_live_rule_queue(cfg, target_name, mangle_output);
+    if (live_queue == null) {
+        log_message("Rule '" + target_name + "' has no active NFQUEUE binding yet; strategy saved and will apply on next reload", "info");
+        return;
+    }
+    let effective_index = live_queue - int(cfg.queue_base) + 1;
+    if (effective_index < 1 || effective_index > int(cfg.queue_range_size)) {
+        log_message("Live queue " + live_queue + " for rule '" + target_name + "' is outside configured range", "error");
+        exit(1);
+    }
+
     if (!ensure_runtime_dirs(cfg)) {
         log_message("Failed to prepare the logIn " + cfg.status_label + " state directory in " + cfg.state_dir + ". Aborted.", "fatal");
         exit(1);
     }
 
-    let queue = queue_number(cfg, found_index);
-    let raw_opt = expand_strategy(cfg, raw_strategy(cfg, found_section));
-    validate_strategy_or_exit(cfg, target_name, queue, raw_opt);
-
     let pidfile = cfg.pid_dir + "/" + target_name + ".pid";
     let child_pidfile = cfg.child_pid_dir + "/" + target_name + ".pid";
-    kill_pidfile_process(pidfile, "", "supervisor");
-    kill_pidfile_process(child_pidfile, "", cfg.binary_name);
-    sleep(300);
-    kill_pidfile_process(pidfile, "9", "supervisor");
-    kill_pidfile_process(child_pidfile, "9", cfg.binary_name);
-    try { fs.unlink(pidfile); } catch (e) {}
-    try { fs.unlink(child_pidfile); } catch (e) {}
+    kill_rule_processes(cfg, target_name, live_queue, pidfile, child_pidfile);
 
-    start_rule(cfg, found_section, found_index);
+    start_rule(cfg, found_section, effective_index);
 }
 
 function start_runtime(cfg) {

@@ -649,7 +649,9 @@ export const LogHorizonShellMethods = {
     action: logIn.ComponentAction,
     expectedLatestVersion?: string,
   ) => {
+    const selfUpdateDeadline = Date.now() + 300_000;
     let selfUpdateVersionMatchedAt = 0;
+    let selfUpdateConsecutiveFailures = 0;
     let lastStatusRefreshAt = 0;
     const transientRpc = createTransientRpcGraceTracker(
       COMPONENT_ACTION_TRANSIENT_RPC_GRACE_MS,
@@ -703,6 +705,7 @@ export const LogHorizonShellMethods = {
         }
 
         if (component === 'loghorizon' && action === 'install') {
+          selfUpdateConsecutiveFailures += 1;
           const installedVersion = expectedLatestVersion
             ? await readLogHorizonVersion()
             : '';
@@ -735,6 +738,13 @@ export const LogHorizonShellMethods = {
             }
           }
 
+          if (
+            Date.now() >= selfUpdateDeadline ||
+            selfUpdateConsecutiveFailures >= 60
+          ) {
+            return failure;
+          }
+
           continue;
         }
 
@@ -742,6 +752,7 @@ export const LogHorizonShellMethods = {
       }
 
       transientRpc.reset();
+      selfUpdateConsecutiveFailures = 0;
       if (parsedResponse.running) {
         continue;
       }

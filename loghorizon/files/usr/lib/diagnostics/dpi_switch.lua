@@ -388,6 +388,9 @@ function M.controller(e)
                 cached_flows_active = M.has_active_discord_flows(data, port)
                 return cached_flows_active
             end
+            -- Fail closed when Clash API is temporarily unreachable so an active call is never dropped.
+            cached_flows_active = true
+            return true
         end
         cached_flows_active = false
         return false

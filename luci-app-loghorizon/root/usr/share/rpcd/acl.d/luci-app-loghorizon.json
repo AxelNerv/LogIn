@@ -7,6 +7,7 @@
           "exec"
         ],
         "/var/run/loghorizon/list-update.timestamp": [ "read" ],
+        "/var/run/loghorizon/dpi-auto-sections.json": [ "read" ],
         "/var/run/loghorizon/section-cache/*": [
           "read"
         ],

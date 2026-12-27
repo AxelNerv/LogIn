@@ -48,7 +48,7 @@ function read(key) {
   }
 }
 
-function overview(serverNames) {
+function overview(serverNames, writable) {
   const api = main.LogHorizonShellMethods;
   const stats = h("div", { class: "lc-stats" });
   const updated = note("");
@@ -60,6 +60,12 @@ function overview(serverNames) {
     lastUpdate,
     probe,
     clashMode = "rule";
+  try {
+    const savedMode = window.sessionStorage?.getItem("login.center.clash_mode");
+    if (savedMode === "rule" || savedMode === "global" || savedMode === "direct") {
+      clashMode = savedMode;
+    }
+  } catch {}
   const modeLabels = {
     rule: t("Обычный (правила)", "Normal (rules)"),
     global: t("Всё через VPN", "All via VPN"),
@@ -68,6 +74,7 @@ function overview(serverNames) {
   const modeStatus = note("");
   const modeButtons = ["rule", "global", "direct"].map((modeKey) => {
     const btn = button(modeLabels[modeKey], async () => {
+      if (!writable) return;
       modeButtons.forEach((b) => (b.disabled = true));
       modeStatus.textContent = t("Переключаем профиль…", "Switching profile…");
       try {
@@ -75,6 +82,9 @@ function overview(serverNames) {
         const data = JSON.parse((res.stdout || "").trim().split("\n").pop() || "{}");
         if (res.code || !data.ok) throw new Error("failed");
         clashMode = data.mode || modeKey;
+        try {
+          window.sessionStorage?.setItem("login.center.clash_mode", clashMode);
+        } catch {}
         updateModeButtons();
         modeStatus.textContent =
           t("Активный профиль (0 мс): ", "Active profile (0 ms): ") +
@@ -85,10 +95,11 @@ function overview(serverNames) {
           "Could not switch mode (check Clash API / sing-box).",
         );
       } finally {
-        modeButtons.forEach((b) => (b.disabled = false));
+        modeButtons.forEach((b) => (b.disabled = !writable));
       }
     });
     btn.setAttribute("data-mode", modeKey);
+    if (!writable) btn.disabled = true;
     return btn;
   });
   function updateModeButtons() {
@@ -153,6 +164,11 @@ function overview(serverNames) {
       api.getClashApiProxies(),
     ]);
     service = state.value?.success ? state.value.data?.service : null;
+    const reportedMode = service?.sing_box?.clash_mode || state.value?.data?.clash_mode;
+    if (reportedMode === "rule" || reportedMode === "global" || reportedMode === "direct") {
+      clashMode = reportedMode;
+      updateModeButtons();
+    }
     const active = live.value?.data?.connections;
     count = live.value?.success && Array.isArray(active) ? active.length : null;
     const proxies = selectors.value?.success ? selectors.value.data?.proxies : null;
@@ -245,7 +261,7 @@ async function render(safetyPanel) {
   const rules = routes.rules(rows);
   const servers = routes.connections(rows, now());
   const serverNames = new Map();
-  const status = overview(serverNames);
+  const status = overview(serverNames, writable);
   const favorites = new Set(read("favorites"));
   let saving = false;
   function warn(text) {
@@ -816,18 +832,28 @@ async function render(safetyPanel) {
   try {
     collapsed = window.localStorage.getItem("login.center.sidebar_collapsed") === "1";
   } catch {}
+  function syncCollapseButton() {
+    const label = collapsed
+      ? t("Развернуть меню", "Expand menu")
+      : t("Свернуть меню", "Collapse menu");
+    collapseBtn.textContent = collapsed ? "»" : t("Свернуть меню", "Collapse");
+    collapseBtn.setAttribute("aria-label", label);
+    collapseBtn.setAttribute("title", label);
+    collapseBtn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+  }
   const collapseBtn = button(
-    collapsed ? "»" : t("Свернуть меню", "Collapse"),
+    "",
     () => {
       collapsed = !collapsed;
       try {
         window.localStorage.setItem("login.center.sidebar_collapsed", collapsed ? "1" : "0");
       } catch {}
       root.setAttribute("class", collapsed ? "lc-center lc-collapsed" : "lc-center");
-      collapseBtn.textContent = collapsed ? "»" : t("Свернуть меню", "Collapse");
+      syncCollapseButton();
     },
     "lc-collapse-btn",
   );
+  syncCollapseButton();
   const sidebar = h("aside", { class: "lc-sidebar" }, nav, h("div", { class: "lc-sidebar-foot" }, collapseBtn));
   const mainCol = h("div", { class: "lc-main" }, notice, statusNote, ...Object.values(panels));
   const root = h(
@@ -858,7 +884,7 @@ async function render(safetyPanel) {
 }
 
 const css = `
-.lh-shell .lc-mode, .lc-center nav a, .lc-center button {
+.lc-center nav a, .lc-center button {
   display:inline-flex; align-items:center; justify-content:center; gap:10px; min-height:40px;
   padding:8px 16px; border:1px solid var(--lh-border-strong); border-radius:var(--lh-radius-pill,999px);
   background:var(--lh-surface-raised); color:var(--lh-ink); font:inherit; font-size:13.5px; font-weight:500;

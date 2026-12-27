@@ -518,7 +518,7 @@ function createSettingsContent(section, capabilities) {
     form.Flag,
     "enable_yacd",
     _("Enable YACD"),
-    `<a href="${main.getClashUIUrl()}" target="_blank">${main.getClashUIUrl()}</a>`,
+    `<a href="${main.getClashUIUrl()}" target="_blank" rel="noopener noreferrer">${main.getClashUIUrl()}</a>`,
   );
   o.default = "0";
   o.rmempty = false;

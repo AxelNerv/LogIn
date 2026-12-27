@@ -404,7 +404,7 @@ function pkg_install_files_command(files) {
 }
 
 function pkg_install_files_version_command(files) {
-    let args = is_apk() ? [ "apk", "add", "--allow-untrusted" ] : [ "opkg", "install", "--force-overwrite", "--force-reinstall", "--force-downgrade" ];
+    let args = is_apk() ? [ "apk", "add", "--allow-untrusted", "--no-network", "--force-overwrite" ] : [ "opkg", "install", "--force-overwrite", "--force-reinstall", "--force-downgrade" ];
     for (let file in files)
         push(args, file);
     return command_from_args(args) + " </dev/null";
@@ -519,7 +519,7 @@ function http_get_once(url, output_path, proxy_address, timeout) {
     timeout = as_string(timeout || "30");
 
     if (command_exists("curl")) {
-        let args = [ "curl", "--connect-timeout", "5", "-m", timeout, "-fsSL", "--proto-redir", "=https" ];
+        let args = [ "curl", "--connect-timeout", "5", "-m", timeout, "-fsSL", "--proto", "=https", "--proto-redir", "=https" ];
         if (proxy_address != "") {
             push(args, "-x");
             push(args, "http://" + proxy_address);
@@ -589,6 +589,59 @@ function download_with_retry(url, output_path, label) {
     return false;
 }
 
+function safe_asset_filename(name) {
+    let base = path_basename(as_string(name || ""));
+    if (base == "" || base == "." || base == ".." || match(base, /^[A-Za-z0-9][A-Za-z0-9._-]{0,180}$/) == null)
+        return "";
+    return base;
+}
+
+function safe_github_download_url(url, owner, repo) {
+    url = as_string(url || "");
+    let prefix = "https://github.com/" + as_string(owner) + "/" + as_string(repo) + "/releases/download/";
+    if (substr(url, 0, length(prefix)) != prefix)
+        return "";
+    if (match(url, /[ \t\r\n"'<>]/) != null)
+        return "";
+    return url;
+}
+
+function safe_github_release_url(url) {
+    url = as_string(url || "");
+    if (substr(url, 0, 19) != "https://github.com/" || match(url, /[ \t\r\n"'<>]/) != null)
+        return "";
+    return url;
+}
+
+function extract_asset_sha256(asset) {
+    if (type(asset) != "object")
+        return "";
+    let d = as_string(asset.digest || "");
+    if (substr(d, 0, 7) != "sha256:")
+        return "";
+    let hex = lc(substr(d, 7));
+    return match(hex, /^[0-9a-f]{64}$/) != null ? hex : "";
+}
+
+function verify_optional_asset_integrity(path, expected_sha256, expected_size) {
+    let st = fs.stat(as_string(path));
+    if (st == null || int(st.size || 0) <= 0)
+        return false;
+    if (expected_size != null && int(expected_size) > 0 && int(st.size) != int(expected_size)) {
+        updates_log("Downloaded file size mismatch for " + path_basename(path), "error");
+        return false;
+    }
+    expected_sha256 = lc(trim(as_string(expected_sha256 || "")));
+    if (expected_sha256 != "" && match(expected_sha256, /^[0-9a-f]{64}$/) != null) {
+        let actual = lc(substr(command_output_from_args([ "sha256sum", path ]), 0, 64));
+        if (actual != expected_sha256) {
+            updates_log("SHA-256 verification failed for " + path_basename(path), "error");
+            return false;
+        }
+    }
+    return true;
+}
+
 function http_get_raw_once(url, output_path, proxy_address, timeout) {
     url = as_string(url);
     output_path = as_string(output_path);
@@ -596,7 +649,7 @@ function http_get_raw_once(url, output_path, proxy_address, timeout) {
     timeout = as_string(timeout || "30");
 
     if (command_exists("curl")) {
-        let args = [ "curl", "--connect-timeout", "5", "-m", timeout, "-sSL", "--proto-redir", "=https", "-w", "%{http_code}" ];
+        let args = [ "curl", "--connect-timeout", "5", "-m", timeout, "-sSL", "--proto", "=https", "--proto-redir", "=https", "-w", "%{http_code}" ];
         if (proxy_address != "") {
             push(args, "-x");
             push(args, "http://" + proxy_address);
@@ -1189,9 +1242,11 @@ function resolve_zapret_release(arch, target_version) {
                     for (let asset in (type(rel.assets) == "array" ? rel.assets : [])) {
                         if (type(asset) != "object")
                             continue;
-                        let name = as_string(asset.name || "");
-                        let url = as_string(asset.browser_download_url || "");
-                        if (url == "" || !str_ends_with(name, suffix))
+                        let name = safe_asset_filename(asset.name || "");
+                        let url = safe_github_download_url(asset.browser_download_url || "", "remittor", "zapret-openwrt");
+                        if (name == "" || url == "" ||
+                            !(str_starts_with(name, "zapret_") || str_starts_with(name, "zapret-")) ||
+                            !str_ends_with(name, suffix))
                             continue;
                         let ver = extract_bundle_ver_local(name, [ "zapret_v", "zapret_" ]);
                         if (ver == "")
@@ -1202,7 +1257,9 @@ function resolve_zapret_release(arch, target_version) {
                                 arch: cand,
                                 bundle_name: name,
                                 bundle_url: url,
-                                release_url: as_string(rel.html_url || ""),
+                                release_url: safe_github_release_url(rel.html_url || ""),
+                                sha256: extract_asset_sha256(asset),
+                                size: int(asset.size || 0),
                                 version: ver
                             };
                         }
@@ -1211,14 +1268,19 @@ function resolve_zapret_release(arch, target_version) {
             }
         }
         let cached = find_cached_version_entry("zapret", target_version);
-        if (cached && as_string(cached.asset_url || "") != "") {
-            return {
-                arch: as_string(cached.arch || arch.target),
-                bundle_name: as_string(cached.asset_name || path_basename(cached.asset_url)),
-                bundle_url: as_string(cached.asset_url),
-                release_url: as_string(cached.release_url || ""),
-                version: as_string(cached.version || target_version)
-            };
+        if (cached && safe_github_download_url(cached.asset_url || "", "remittor", "zapret-openwrt") != "") {
+            let cname = safe_asset_filename(cached.asset_name || path_basename(cached.asset_url));
+            if (cname != "") {
+                return {
+                    arch: as_string(cached.arch || arch.target),
+                    bundle_name: cname,
+                    bundle_url: as_string(cached.asset_url),
+                    release_url: safe_github_release_url(cached.release_url || ""),
+                    sha256: as_string(cached.sha256 || ""),
+                    size: int(cached.size || 0),
+                    version: as_string(cached.version || target_version)
+                };
+            }
         }
         return null;
     }
@@ -1230,14 +1292,18 @@ function resolve_zapret_release(arch, target_version) {
     let fields = split(resolved, "\t");
     if (length(fields) < 4)
         return null;
-    let version = extract_zapret_bundle_version(fields[1]);
+    let bname = safe_asset_filename(fields[1]);
+    let burl = safe_github_download_url(fields[2], "remittor", "zapret-openwrt");
+    if (bname == "" || burl == "")
+        return null;
+    let version = extract_zapret_bundle_version(bname);
     if (version == "")
-        version = trim(helper_output("string-remove-suffix", [ fields[1], ".zip" ]));
+        version = trim(helper_output("string-remove-suffix", [ bname, ".zip" ]));
     return {
         arch: fields[0],
-        bundle_name: fields[1],
-        bundle_url: fields[2],
-        release_url: fields[3],
+        bundle_name: bname,
+        bundle_url: burl,
+        release_url: safe_github_release_url(fields[3]),
         version
     };
 }
@@ -1259,9 +1325,9 @@ function resolve_zapret2_release(arch, target_version) {
                     for (let asset in (type(rel.assets) == "array" ? rel.assets : [])) {
                         if (type(asset) != "object")
                             continue;
-                        let name = as_string(asset.name || "");
-                        let url = as_string(asset.browser_download_url || "");
-                        if (url == "" ||
+                        let name = safe_asset_filename(asset.name || "");
+                        let url = safe_github_download_url(asset.browser_download_url || "", "remittor", "zapret-openwrt");
+                        if (name == "" || url == "" ||
                             !(str_starts_with(name, "zapret2_") || str_starts_with(name, "zapret2-")) ||
                             !str_ends_with(name, ".zip") ||
                             (index(name, "_" + cand + ".zip") < 0 && index(name, "-" + cand + ".zip") < 0))
@@ -1275,7 +1341,9 @@ function resolve_zapret2_release(arch, target_version) {
                                 arch: cand,
                                 bundle_name: name,
                                 bundle_url: url,
-                                release_url: as_string(rel.html_url || ""),
+                                release_url: safe_github_release_url(rel.html_url || ""),
+                                sha256: extract_asset_sha256(asset),
+                                size: int(asset.size || 0),
                                 version: ver
                             };
                         }
@@ -1284,14 +1352,19 @@ function resolve_zapret2_release(arch, target_version) {
             }
         }
         let cached = find_cached_version_entry("zapret2", target_version);
-        if (cached && as_string(cached.asset_url || "") != "") {
-            return {
-                arch: as_string(cached.arch || arch.target),
-                bundle_name: as_string(cached.asset_name || path_basename(cached.asset_url)),
-                bundle_url: as_string(cached.asset_url),
-                release_url: as_string(cached.release_url || ""),
-                version: as_string(cached.version || target_version)
-            };
+        if (cached && safe_github_download_url(cached.asset_url || "", "remittor", "zapret-openwrt") != "") {
+            let cname = safe_asset_filename(cached.asset_name || path_basename(cached.asset_url));
+            if (cname != "") {
+                return {
+                    arch: as_string(cached.arch || arch.target),
+                    bundle_name: cname,
+                    bundle_url: as_string(cached.asset_url),
+                    release_url: safe_github_release_url(cached.release_url || ""),
+                    sha256: as_string(cached.sha256 || ""),
+                    size: int(cached.size || 0),
+                    version: as_string(cached.version || target_version)
+                };
+            }
         }
         return null;
     }
@@ -1303,22 +1376,32 @@ function resolve_zapret2_release(arch, target_version) {
     let fields = split(resolved, "\t");
     if (length(fields) < 4)
         return null;
-    let version = extract_zapret2_bundle_version(fields[1]);
+    let bname = safe_asset_filename(fields[1]);
+    let burl = safe_github_download_url(fields[2], "remittor", "zapret-openwrt");
+    if (bname == "" || burl == "")
+        return null;
+    let version = extract_zapret2_bundle_version(bname);
     if (version == "")
-        version = trim(helper_output("string-remove-suffix", [ fields[1], ".zip" ]));
+        version = trim(helper_output("string-remove-suffix", [ bname, ".zip" ]));
     return {
         arch: fields[0],
-        bundle_name: fields[1],
-        bundle_url: fields[2],
-        release_url: fields[3],
+        bundle_name: bname,
+        bundle_url: burl,
+        release_url: safe_github_release_url(fields[3]),
         version
     };
 }
 
 function download_and_extract_zip_package(release, component) {
-    let bundle_file = tmp_dir + "/" + release.bundle_name;
-    if (!download_with_retry(release.bundle_url, bundle_file, release.bundle_name))
+    let safe_bundle = safe_asset_filename(release.bundle_name);
+    if (safe_bundle == "" || safe_github_download_url(release.bundle_url, "remittor", "zapret-openwrt") == "")
         return null;
+    let bundle_file = tmp_dir + "/" + safe_bundle;
+    if (!download_with_retry(release.bundle_url, bundle_file, safe_bundle) ||
+        !verify_optional_asset_integrity(bundle_file, release.sha256, release.size)) {
+        remove_file(bundle_file);
+        return null;
+    }
 
     let inner_package_path = is_apk() ?
         select_inner_package_path(bundle_file, component, "", "apk") :
@@ -1326,7 +1409,9 @@ function download_and_extract_zip_package(release, component) {
     if (inner_package_path == "")
         return null;
 
-    let package_name = path_basename(inner_package_path);
+    let package_name = safe_asset_filename(inner_package_path);
+    if (package_name == "")
+        return null;
     let package_file = tmp_dir + "/" + package_name;
     if (!command_success(command_from_args([ "unzip", "-p", bundle_file, inner_package_path ]) + " >" + shell_quote(package_file)) ||
         !file_nonempty(package_file))
@@ -1334,7 +1419,7 @@ function download_and_extract_zip_package(release, component) {
 
     let version = as_string(release.version || "");
     if (version == "")
-        version = component == "zapret2" ? extract_zapret2_bundle_version(release.bundle_name) : extract_zapret_bundle_version(release.bundle_name);
+        version = component == "zapret2" ? extract_zapret2_bundle_version(safe_bundle) : extract_zapret_bundle_version(safe_bundle);
     if (version == "")
         version = extract_arch_package_version(package_name, release.arch);
 
@@ -1361,9 +1446,9 @@ function resolve_byedpi_release(arch, target_version) {
                     for (let asset in (type(rel.assets) == "array" ? rel.assets : [])) {
                         if (type(asset) != "object")
                             continue;
-                        let name = as_string(asset.name || "");
-                        let url = as_string(asset.browser_download_url || "");
-                        if (url == "" ||
+                        let name = safe_asset_filename(asset.name || "");
+                        let url = safe_github_download_url(asset.browser_download_url || "", "DPITrickster", "ByeDPI-OpenWrt");
+                        if (name == "" || url == "" ||
                             !(str_starts_with(name, "byedpi_") || str_starts_with(name, "byedpi-")) ||
                             !str_ends_with(name, "." + asset_ext) ||
                             (index(name, "_" + cand + "." + asset_ext) < 0 && index(name, "-" + cand + "." + asset_ext) < 0))
@@ -1374,7 +1459,9 @@ function resolve_byedpi_release(arch, target_version) {
                                 arch: cand,
                                 package_name: name,
                                 package_url: url,
-                                release_url: as_string(rel.html_url || ""),
+                                release_url: safe_github_release_url(rel.html_url || ""),
+                                sha256: extract_asset_sha256(asset),
+                                size: int(asset.size || 0),
                                 version: ver
                             };
                         }
@@ -1383,14 +1470,19 @@ function resolve_byedpi_release(arch, target_version) {
             }
         }
         let cached = find_cached_version_entry("byedpi", target_version);
-        if (cached && as_string(cached.asset_url || "") != "") {
-            return {
-                arch: as_string(cached.arch || arch.target),
-                package_name: as_string(cached.asset_name || path_basename(cached.asset_url)),
-                package_url: as_string(cached.asset_url),
-                release_url: as_string(cached.release_url || ""),
-                version: as_string(cached.version || target_version)
-            };
+        if (cached && safe_github_download_url(cached.asset_url || "", "DPITrickster", "ByeDPI-OpenWrt") != "") {
+            let cname = safe_asset_filename(cached.asset_name || path_basename(cached.asset_url));
+            if (cname != "") {
+                return {
+                    arch: as_string(cached.arch || arch.target),
+                    package_name: cname,
+                    package_url: as_string(cached.asset_url),
+                    release_url: safe_github_release_url(cached.release_url || ""),
+                    sha256: as_string(cached.sha256 || ""),
+                    size: int(cached.size || 0),
+                    version: as_string(cached.version || target_version)
+                };
+            }
         }
         return null;
     }
@@ -1403,24 +1495,34 @@ function resolve_byedpi_release(arch, target_version) {
     let fields = split(resolved, "\t");
     if (length(fields) < 4)
         return null;
+    let pname = safe_asset_filename(fields[1]);
+    let purl = safe_github_download_url(fields[2], "DPITrickster", "ByeDPI-OpenWrt");
+    if (pname == "" || purl == "")
+        return null;
     return {
         arch: fields[0],
-        package_name: fields[1],
-        package_url: fields[2],
-        release_url: fields[3],
-        version: extract_arch_package_version(fields[1], fields[0])
+        package_name: pname,
+        package_url: purl,
+        release_url: safe_github_release_url(fields[3]),
+        version: extract_arch_package_version(pname, fields[0])
     };
 }
 
 function download_byedpi_package(release) {
-    let package_file = tmp_dir + "/" + release.package_name;
-    if (!download_with_retry(release.package_url, package_file, release.package_name) || !file_nonempty(package_file))
+    let safe_name = safe_asset_filename(release.package_name);
+    if (safe_name == "" || safe_github_download_url(release.package_url, "DPITrickster", "ByeDPI-OpenWrt") == "")
         return null;
+    let package_file = tmp_dir + "/" + safe_name;
+    if (!download_with_retry(release.package_url, package_file, safe_name) ||
+        !verify_optional_asset_integrity(package_file, release.sha256, release.size)) {
+        remove_file(package_file);
+        return null;
+    }
     let version = as_string(release.version || "");
     if (version == "")
-        version = extract_arch_package_version(release.package_name, release.arch);
+        version = extract_arch_package_version(safe_name, release.arch);
     return {
-        name: release.package_name,
+        name: safe_name,
         file: package_file,
         version
     };
@@ -1806,15 +1908,20 @@ function resolve_sing_box_extended_release(compressed, target_version) {
         }
         let cache_key = compressed ? "sing_box_extended-compressed" : "sing_box_extended";
         let cached = find_cached_version_entry(cache_key, target_version);
-        if (cached && as_string(cached.asset_url || "") != "" &&
+        if (cached && safe_github_download_url(cached.asset_url || "", "shtorm-7", "sing-box-extended") != "" &&
             sing_box_extended_tag_is_stable(cached.tag) &&
             sing_box_version_supported(cached.tag)) {
-            return {
-                tag: as_string(cached.tag),
-                release_url: as_string(cached.release_url || ""),
-                asset_url: as_string(cached.asset_url),
-                asset_name: as_string(cached.asset_name || path_basename(cached.asset_url))
-            };
+            let cname = safe_asset_filename(cached.asset_name || path_basename(cached.asset_url));
+            if (cname != "") {
+                return {
+                    tag: as_string(cached.tag),
+                    release_url: safe_github_release_url(cached.release_url || ""),
+                    asset_url: as_string(cached.asset_url),
+                    asset_name: cname,
+                    sha256: as_string(cached.sha256 || ""),
+                    size: int(cached.size || 0)
+                };
+            }
         }
         return null;
     }
@@ -2011,9 +2118,15 @@ function install_sing_box_extended_package(action, target_version) {
         check_success("sing_box", normalize_sing_box_version(current_version), normalize_sing_box_version(latest_version), release.release_url);
     }
 
-    let package_file = tmp_dir + "/" + release.asset_name;
-    if (!download_with_retry(release.asset_url, package_file, release.asset_name))
-        action_fail("sing_box", action, "Failed to download sing-box-extended package", current_version, latest_version);
+    let safe_asset = safe_asset_filename(release.asset_name);
+    if (safe_asset == "" || safe_github_download_url(release.asset_url, "shtorm-7", "sing-box-extended") == "")
+        action_fail("sing_box", action, "Invalid sing-box-extended download URL or filename", current_version, latest_version);
+    let package_file = tmp_dir + "/" + safe_asset;
+    if (!download_with_retry(release.asset_url, package_file, safe_asset) ||
+        !verify_optional_asset_integrity(package_file, release.sha256, release.size)) {
+        remove_file(package_file);
+        action_fail("sing_box", action, "Failed to download or verify sing-box-extended package", current_version, latest_version);
+    }
     if (!extended_package_matches_release(package_file, release.tag))
         action_fail("sing_box", action, "Incompatible or mismatched sing-box-extended package", current_version);
 
@@ -2138,9 +2251,15 @@ function install_sing_box_extended(action, compressed, target_version) {
         check_success("sing_box", normalize_sing_box_version(current_version), normalize_sing_box_version(latest_version), release.release_url);
     }
 
-    let archive_file = tmp_dir + "/" + release.asset_name;
-    if (!download_with_retry(release.asset_url, archive_file, release.asset_name))
-        action_fail("sing_box", action, "Failed to download " + label, current_version, latest_version);
+    let safe_asset = safe_asset_filename(release.asset_name);
+    if (safe_asset == "" || safe_github_download_url(release.asset_url, "shtorm-7", "sing-box-extended") == "")
+        action_fail("sing_box", action, "Invalid " + label + " download URL or filename", current_version, latest_version);
+    let archive_file = tmp_dir + "/" + safe_asset;
+    if (!download_with_retry(release.asset_url, archive_file, safe_asset) ||
+        !verify_optional_asset_integrity(archive_file, release.sha256, release.size)) {
+        remove_file(archive_file);
+        action_fail("sing_box", action, "Failed to download or verify " + label, current_version, latest_version);
+    }
 
     let binary_path = select_archive_member_path(archive_file, "sing-box");
     if (binary_path == "") {
@@ -2486,6 +2605,8 @@ function install_loghorizon(target_version) {
     restart_loghorizon_after_successful_change();
     clear_version_caches();
     let new_version = installed_package_version("loghorizon");
+    if (is_pinned_target && new_version != "" && new_version != latest_version)
+        action_fail("loghorizon", "install", "Package manager kept version " + new_version + " instead of requested " + latest_version, new_version, latest_version);
     if (new_version == "")
         new_version = latest_version;
     let result_status = "latest";
@@ -2523,10 +2644,14 @@ function dispatch_sing_box(action, target_version) {
         return;
     }
     if (action == "install_tiny") {
+        if (target_version != "")
+            action_fail("sing_box", action, "Version selection is only supported for sing-box-extended variants");
         install_package_sing_box(action, true);
         return;
     }
     if (action == "install_stable") {
+        if (target_version != "")
+            action_fail("sing_box", action, "Version selection is only supported for sing-box-extended variants");
         install_package_sing_box(action, false);
         return;
     }
@@ -2553,11 +2678,12 @@ function normalize_component_name(component) {
     return component;
 }
 
-function annotate_version_items(component, items, current_version) {
+function annotate_version_items(component, items, current_version, variant_matches) {
     let out = [];
     let idx = 0;
     let cur = trim(as_string(current_version || ""));
     let installed = cur != "" && cur != "not installed" && cur != "unknown";
+    let same_variant = variant_matches !== false;
 
     for (let item in (type(items) == "array" ? items : [])) {
         if (type(item) != "object")
@@ -2567,7 +2693,7 @@ function annotate_version_items(component, items, current_version) {
         let relation = "install";
         let is_current = false;
 
-        if (installed) {
+        if (installed && same_variant) {
             let cmp = null;
             if (component == "loghorizon") {
                 if (helper_success("loghorizon-release-version-valid", [ cur ]) &&
@@ -2609,7 +2735,7 @@ function annotate_version_items(component, items, current_version) {
         push(out, {
             version: ver,
             tag,
-            release_url: as_string(item.release_url || ""),
+            release_url: safe_github_release_url(item.release_url || ""),
             published_at: as_string(item.published_at || ""),
             installable: item.installable !== false,
             is_latest: idx == 0,
@@ -2680,7 +2806,7 @@ function collect_sing_box_versions(compressed) {
     if ((compressed && arch_suffix == "") || (!compressed && distrib_arch == ""))
         return { ok: false, rate_limited: false, items: [], source: "none", message: "Failed to detect router architecture" };
 
-    let api = http_get_github_api("https://api.github.com/repos/shtorm-7/sing-box-extended/releases?per_page=40");
+    let api = http_get_github_api("https://api.github.com/repos/shtorm-7/sing-box-extended/releases?per_page=100");
     if (api.ok && type(api.data) == "array") {
         let items = [];
         let want_suffix = compressed ? ("linux-" + arch_suffix + "-compressed.tar.gz") : ("_openwrt_" + distrib_arch + "." + asset_ext);
@@ -2692,17 +2818,21 @@ function collect_sing_box_versions(compressed) {
                 continue;
             let asset_name = "";
             let asset_url = "";
+            let asset_sha256 = "";
+            let asset_size = 0;
             for (let asset in (type(rel.assets) == "array" ? rel.assets : [])) {
                 if (type(asset) != "object")
                     continue;
-                let name = as_string(asset.name || "");
-                let url = as_string(asset.browser_download_url || "");
-                if (url == "")
+                let name = safe_asset_filename(asset.name || "");
+                let url = safe_github_download_url(asset.browser_download_url || "", "shtorm-7", "sing-box-extended");
+                if (name == "" || url == "")
                     continue;
                 if (compressed) {
                     if (str_ends_with(name, want_suffix)) {
                         asset_name = name;
                         asset_url = url;
+                        asset_sha256 = extract_asset_sha256(asset);
+                        asset_size = int(asset.size || 0);
                         break;
                     }
                 }
@@ -2710,6 +2840,8 @@ function collect_sing_box_versions(compressed) {
                     if (str_starts_with(name, "sing-box-extended_") && str_ends_with(name, want_suffix)) {
                         asset_name = name;
                         asset_url = url;
+                        asset_sha256 = extract_asset_sha256(asset);
+                        asset_size = int(asset.size || 0);
                         break;
                     }
                 }
@@ -2719,11 +2851,13 @@ function collect_sing_box_versions(compressed) {
             push(items, {
                 version: normalize_sing_box_ver_local(tag),
                 tag,
-                release_url: as_string(rel.html_url || ""),
+                release_url: safe_github_release_url(rel.html_url || ""),
                 published_at: as_string(rel.published_at || rel.created_at || ""),
                 installable: true,
                 asset_name,
-                asset_url
+                asset_url,
+                sha256: asset_sha256,
+                size: asset_size
             });
             if (length(items) >= 15)
                 break;
@@ -2778,20 +2912,21 @@ function collect_zapret_versions(is_v2) {
                 for (let asset in (type(rel.assets) == "array" ? rel.assets : [])) {
                     if (type(asset) != "object")
                         continue;
-                    let name = as_string(asset.name || "");
-                    let url = as_string(asset.browser_download_url || "");
-                    if (url == "" || !str_ends_with(name, ".zip"))
+                    let name = safe_asset_filename(asset.name || "");
+                    let url = safe_github_download_url(asset.browser_download_url || "", "remittor", "zapret-openwrt");
+                    if (name == "" || url == "" || !str_ends_with(name, ".zip"))
                         continue;
                     if (is_v2) {
                         if ((str_starts_with(name, "zapret2_") || str_starts_with(name, "zapret2-")) &&
                             (index(name, "_" + cand + ".zip") >= 0 || index(name, "-" + cand + ".zip") >= 0)) {
-                            found = { arch: cand, name, url };
+                            found = { arch: cand, name, url, sha256: extract_asset_sha256(asset), size: int(asset.size || 0) };
                             break;
                         }
                     }
                     else {
-                        if (str_ends_with(name, "_" + cand + ".zip")) {
-                            found = { arch: cand, name, url };
+                        if ((str_starts_with(name, "zapret_") || str_starts_with(name, "zapret-")) &&
+                            str_ends_with(name, "_" + cand + ".zip")) {
+                            found = { arch: cand, name, url, sha256: extract_asset_sha256(asset), size: int(asset.size || 0) };
                             break;
                         }
                     }
@@ -2812,7 +2947,9 @@ function collect_zapret_versions(is_v2) {
                 installable: true,
                 arch: found.arch,
                 asset_name: found.name,
-                asset_url: found.url
+                asset_url: found.url,
+                sha256: found.sha256,
+                size: found.size
             });
             if (length(items) >= 15)
                 break;
@@ -2867,14 +3004,14 @@ function collect_byedpi_versions() {
                 for (let asset in (type(rel.assets) == "array" ? rel.assets : [])) {
                     if (type(asset) != "object")
                         continue;
-                    let name = as_string(asset.name || "");
-                    let url = as_string(asset.browser_download_url || "");
-                    if (url == "" ||
+                    let name = safe_asset_filename(asset.name || "");
+                    let url = safe_github_download_url(asset.browser_download_url || "", "DPITrickster", "ByeDPI-OpenWrt");
+                    if (name == "" || url == "" ||
                         !(str_starts_with(name, "byedpi_") || str_starts_with(name, "byedpi-")) ||
                         !str_ends_with(name, "." + asset_ext) ||
                         (index(name, "_" + cand + "." + asset_ext) < 0 && index(name, "-" + cand + "." + asset_ext) < 0))
                         continue;
-                    found = { arch: cand, name, url };
+                    found = { arch: cand, name, url, sha256: extract_asset_sha256(asset), size: int(asset.size || 0) };
                     break;
                 }
             }
@@ -2886,12 +3023,14 @@ function collect_byedpi_versions() {
             let item = {
                 version: ver,
                 tag,
-                release_url: as_string(rel.html_url || ""),
+                release_url: safe_github_release_url(rel.html_url || ""),
                 published_at: as_string(rel.published_at || rel.created_at || ""),
                 installable: true,
                 arch: found.arch,
                 asset_name: found.name,
-                asset_url: found.url
+                asset_url: found.url,
+                sha256: found.sha256,
+                size: found.size
             };
             if (series != "" && (index(tag, series) >= 0 || index(name_str, series) >= 0))
                 push(primary, item);
@@ -2951,6 +3090,7 @@ function component_versions(component, option_arg) {
     let current_version = "";
     let cache_key = component;
     let compressed = false;
+    let variant_matches = true;
 
     if (component == "loghorizon") {
         current_version = LOGHORIZON_VERSION;
@@ -2961,6 +3101,7 @@ function component_versions(component, option_arg) {
         if (variant == "")
             variant = current_variant == "extended-compressed" ? "extended-compressed" : "extended";
         compressed = variant == "extended-compressed";
+        variant_matches = current_variant == variant;
         cache_key = compressed ? "sing_box_extended-compressed" : "sing_box_extended";
     }
     else if (component == "zapret") {
@@ -2993,8 +3134,9 @@ function component_versions(component, option_arg) {
 
     let cached = read_versions_cache(cache_key);
     let now = now_seconds();
+    let fetched_at = cached ? int(cached.fetched_at || 0) : 0;
     if (!force_refresh && cached && type(cached.items) == "array" && length(cached.items) > 0 &&
-        int(cached.fetched_at || 0) > 0 && now - int(cached.fetched_at || 0) < COMPONENT_VERSIONS_CACHE_TTL) {
+        fetched_at > 0 && now >= fetched_at && now - fetched_at < COMPONENT_VERSIONS_CACHE_TTL) {
         write_json({
             success: true,
             component,
@@ -3004,7 +3146,7 @@ function component_versions(component, option_arg) {
             rate_limited: false,
             source: as_string(cached.source || "cache"),
             message: "",
-            versions: annotate_version_items(component, cached.items, current_version)
+            versions: annotate_version_items(component, cached.items, current_version, variant_matches)
         });
         cleanup_tmp_dir();
         exit(0);
@@ -3039,7 +3181,7 @@ function component_versions(component, option_arg) {
             rate_limited: false,
             source: res.source,
             message: "",
-            versions: annotate_version_items(component, res.items, current_version)
+            versions: annotate_version_items(component, res.items, current_version, variant_matches)
         });
         cleanup_tmp_dir();
         exit(0);
@@ -3057,7 +3199,7 @@ function component_versions(component, option_arg) {
             message: (res && res.rate_limited)
                 ? "GitHub API rate limit reached; showing cached versions"
                 : "Using cached versions",
-            versions: annotate_version_items(component, cached.items, current_version)
+            versions: annotate_version_items(component, cached.items, current_version, variant_matches)
         });
         cleanup_tmp_dir();
         exit(0);
@@ -3073,7 +3215,7 @@ function component_versions(component, option_arg) {
             rate_limited: !!res.rate_limited,
             source: res.source,
             message: as_string(res.message || ""),
-            versions: annotate_version_items(component, res.items, current_version)
+            versions: annotate_version_items(component, res.items, current_version, variant_matches)
         });
         cleanup_tmp_dir();
         exit(0);

@@ -2480,7 +2480,6 @@ function createServerContent(section, options = {}) {
   o.width = "6rem";
 
   o = section.option(form.DummyValue, "_protocol_display", _("Protocol"));
-  o.rawhtml = true;
   o.modalonly = false;
   o.cfgvalue = function (sectionId) {
     return getProtocolLabel(getProtocol(sectionId));
