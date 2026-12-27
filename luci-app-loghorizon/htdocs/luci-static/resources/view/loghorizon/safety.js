@@ -87,6 +87,8 @@ function button(label, fn, status, primary = false) {
           no_known_good: t("Нет последней рабочей копии.", "No known good copy is available."),
           invalid: t("Проверьте список, названия доменов и выбор выходов.", "Check hostnames and exits."),
           changed: t("Настройки изменились. Обновите страницу.", "Settings changed. Reload this page."),
+          no_trial: t("Пробный период уже завершился. Обновите статус.", "Trial has already ended. Refresh status."),
+          stale_id: t("Пробный период устарел. Обновите статус.", "Trial ID expired. Refresh status."),
         }[err.message] ||
         t(
           "Нет подтверждения. Обновите статус перед повтором.",
@@ -118,8 +120,15 @@ function recovery() {
         const sec = Math.max(0, Math.ceil((end - Date.now()) / 1000));
         description.textContent = sec
           ? t("Автооткат через ", "Rollback in ") + sec + t(" с", " s")
-          : t("Время истекло. Обновите статус.", "Time expired. Refresh the status.");
-        if (!sec || !controls.isConnected) clearInterval(timer);
+          : t("Время истекло. Обновляем статус…", "Time expired. Refreshing status…");
+        if (!sec || !controls.isConnected) {
+          clearInterval(timer);
+          if (!sec && controls.isConnected) {
+            window.setTimeout(() => {
+              if (controls.isConnected) refresh().catch(() => {});
+            }, 2500);
+          }
+        }
       };
       count();
       timer = setInterval(count, 1000);

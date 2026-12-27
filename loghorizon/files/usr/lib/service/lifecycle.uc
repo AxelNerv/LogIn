@@ -1542,7 +1542,8 @@ function disable_service() {
 
 function fail_apply(code) {
     apply_error = code;
-    log_message("Configuration transaction failed (" + code + ")", "error");
+    let level = (code == "no_trial" || code == "stale_id") ? "warn" : "error";
+    log_message("Configuration transaction failed (" + code + ")", level);
     return 1;
 }
 

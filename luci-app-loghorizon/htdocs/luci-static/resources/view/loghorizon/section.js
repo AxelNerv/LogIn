@@ -197,6 +197,7 @@ const BLOCKCHECK_COUNT = "8";
 const BLOCKCHECK_SETTLE = "22";
 const DPI_PRESET_CATALOG_PATH = "/usr/lib/loghorizon/dpi-presets.json";
 const DPI_AUTO_SECTIONS_STATE_PATH = "/var/run/loghorizon/dpi-auto-sections.json";
+const DPI_PRESET_CUSTOM_ID = "__custom__";
 const DPI_PRESET_AUTO_ID = "__auto__";
 let dpiPresetCatalogPromise = null;
 let dpiAutoSectionsState = {};
@@ -5618,8 +5619,32 @@ function createSectionContent(section) {
 
   loadDpiAutoSectionsState(true).catch(() => {});
 
-  async function refreshDpiPresetOption(sectionId, engineOverride, activeSection) {
-    if (!dpiPresetOption) return "";
+  function findPresetOption(activeSection, targetOption) {
+    if (targetOption) return targetOption;
+    if (activeSection && Array.isArray(activeSection.children)) {
+      const cloned = activeSection.children.find(
+        (child) => child && child.option === "_dpi_strategy_preset",
+      );
+      if (cloned) return cloned;
+    }
+    return dpiPresetOption;
+  }
+
+  function setOptionChoices(opt, choices) {
+    if (!opt) return;
+    opt.keylist = [];
+    opt.vallist = [];
+    choices.forEach(([key, label]) => opt.value(key, label));
+  }
+
+  async function refreshDpiPresetOption(
+    sectionId,
+    engineOverride,
+    activeSection,
+    targetOption,
+  ) {
+    const opt = findPresetOption(activeSection, targetOption);
+    if (!opt) return DPI_PRESET_CUSTOM_ID;
     const reqId = ++dpiPresetRefreshSeq;
     const engine = resolveCurrentAction(activeSection, sectionId, engineOverride);
     let presets = [];
@@ -5628,21 +5653,22 @@ function createSectionContent(section) {
         (preset) => preset.engine === engine,
       );
     } catch (_error) {
-      return "";
+      presets = [];
     }
-    if (reqId !== dpiPresetRefreshSeq) return "";
-    dpiPresetOption.keylist = [];
-    dpiPresetOption.vallist = [];
-    dpiPresetOption.value("", _("Custom strategy"));
+    if (reqId !== dpiPresetRefreshSeq) return DPI_PRESET_CUSTOM_ID;
+    const choices = [[DPI_PRESET_CUSTOM_ID, _("Custom strategy")]];
     if (engine === "zapret") {
-      dpiPresetOption.value(
+      choices.push([
         DPI_PRESET_AUTO_ID,
         _("Auto-tune DPI (automatic strategy selection)"),
-      );
+      ]);
     }
-    presets.forEach((preset) =>
-      dpiPresetOption.value(preset.id, dpiPresetLabel(preset)),
-    );
+    presets.forEach((preset) => choices.push([preset.id, dpiPresetLabel(preset)]));
+    setOptionChoices(opt, choices);
+    if (dpiPresetOption && dpiPresetOption !== opt) {
+      setOptionChoices(dpiPresetOption, choices);
+    }
+
     const strategyOpt = dpiStrategyOptions[engine];
     let current = "";
     if (strategyOpt) {
@@ -5655,7 +5681,7 @@ function createSectionContent(section) {
         current = `${await strategyOpt.load(sectionId)}`.trim();
       }
     }
-    if (reqId !== dpiPresetRefreshSeq) return "";
+    if (reqId !== dpiPresetRefreshSeq) return DPI_PRESET_CUSTOM_ID;
     const liveFlagCb = getFlagCheckbox(dpiAutotuneFlagOption, sectionId);
     const autoEnabled =
       engine === "zapret" &&
@@ -5669,20 +5695,32 @@ function createSectionContent(section) {
       ? DPI_PRESET_AUTO_ID
       : matched
         ? matched.id
-        : "";
-    const selectEl = document.getElementById(
-      `widget.${dpiPresetOption.cbid(sectionId)}`,
-    );
+        : DPI_PRESET_CUSTOM_ID;
+    const selectEl = document.getElementById(`widget.${opt.cbid(sectionId)}`);
     if (selectEl && selectEl.nodeName === "SELECT") {
       selectEl.innerHTML = "";
-      dpiPresetOption.keylist.forEach((key, idx) => {
+      choices.forEach(([key, label]) => {
         const optEl = document.createElement("option");
         optEl.value = key;
-        optEl.textContent = dpiPresetOption.vallist[idx] || key;
+        optEl.textContent = label;
         if (key === selectedId) optEl.selected = true;
         selectEl.appendChild(optEl);
       });
       selectEl.value = selectedId;
+    } else if (typeof opt.getUIElement === "function") {
+      const uiEl = opt.getUIElement(sectionId);
+      if (uiEl) {
+        if (typeof uiEl.clearChoices === "function") uiEl.clearChoices();
+        if (typeof uiEl.addChoices === "function") {
+          uiEl.addChoices(
+            choices.map(([key]) => key),
+            Object.fromEntries(choices),
+          );
+        }
+        if (typeof uiEl.setValue === "function") {
+          uiEl.setValue(selectedId);
+        }
+      }
     }
     return selectedId;
   }
@@ -5753,7 +5791,7 @@ function createSectionContent(section) {
   };
   o.onchange = function (_event, section_id, value) {
     if (value === "zapret" || value === "zapret2" || value === "byedpi") {
-      refreshDpiPresetOption(section_id, value).catch(() => {});
+      refreshDpiPresetOption(section_id, value, this.section).catch(() => {});
     }
   };
 
@@ -5981,6 +6019,27 @@ function createSectionContent(section) {
 
   o = section.taboption(
     "settings",
+    form.Flag,
+    "dpi_autotune",
+    _("DPI Auto-tune"),
+    _(
+      "Automatically scans live connections, picks the best working strategy without restarting sing-box, and updates this section's strategy.",
+    ),
+  );
+  dpiAutotuneFlagOption = o;
+  o.depends("action", "zapret");
+  o.default = "0";
+  o.rmempty = true;
+  o.modalonly = true;
+  o.onchange = function (_event, sectionId, value) {
+    const enabled = value === "1" || value === true;
+    if (!enabled) {
+      refreshDpiPresetOption(sectionId, "zapret", this.section).catch(() => {});
+    }
+  };
+
+  o = section.taboption(
+    "settings",
     form.ListValue,
     "_dpi_strategy_preset",
     _("DPI strategy preset"),
@@ -5989,19 +6048,25 @@ function createSectionContent(section) {
     ),
   );
   dpiPresetOption = o;
-  o.depends("action", "zapret");
+  o.widget = "select";
+  o.optional = true;
+  o.rmempty = true;
+  o.value(DPI_PRESET_CUSTOM_ID, _("Custom strategy"));
+  o.depends({ action: "zapret", dpi_autotune: "0" });
   o.depends("action", "zapret2");
   o.depends("action", "byedpi");
   o.modalonly = true;
-  o.rmempty = true;
+  o.validate = function () {
+    return true;
+  };
   o.load = async function (sectionId) {
-    return refreshDpiPresetOption(sectionId, null, this.section);
+    return refreshDpiPresetOption(sectionId, null, this.section, this);
   };
   o.write = function () {};
   o.remove = function () {};
   o.onchange = async function (_event, sectionId, presetId) {
     const engine = resolveCurrentAction(this.section, sectionId);
-    if (!presetId) {
+    if (!presetId || presetId === DPI_PRESET_CUSTOM_ID) {
       if (dpiAutotuneFlagOption && engine === "zapret") {
         setFlagCheckbox(dpiAutotuneFlagOption, sectionId, false);
       }
@@ -6060,33 +6125,6 @@ function createSectionContent(section) {
         ),
         "warning",
       );
-    }
-  };
-
-  o = section.taboption(
-    "settings",
-    form.Flag,
-    "dpi_autotune",
-    _("DPI Auto-tune for this section"),
-    _(
-      "Automatically scans live connections, picks the best working strategy without restarting sing-box, and updates this section's strategy.",
-    ),
-  );
-  dpiAutotuneFlagOption = o;
-  o.depends("action", "zapret");
-  o.default = "0";
-  o.rmempty = true;
-  o.modalonly = true;
-  o.onchange = function (_event, sectionId, value) {
-    if (!dpiPresetOption) return;
-    const selectEl = document.getElementById(
-      `widget.${dpiPresetOption.cbid(sectionId)}`,
-    );
-    if (!selectEl || selectEl.nodeName !== "SELECT") return;
-    if (value === "1" || value === true) {
-      selectEl.value = DPI_PRESET_AUTO_ID;
-    } else if (selectEl.value === DPI_PRESET_AUTO_ID) {
-      selectEl.value = "";
     }
   };
 

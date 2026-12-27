@@ -7,8 +7,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: LOGHORIZON\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 13:18+0300\n"
-"PO-Revision-Date: 2026-12-27 13:18+0300\n"
+"POT-Creation-Date: 2026-12-27 15:01+0300\n"
+"PO-Revision-Date: 2026-12-27 15:01+0300\n"
 "Last-Translator: logIn <locales@loghorizon.invalid>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "Language: \n"
@@ -16,31 +16,31 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2150
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2509
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2847
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2862
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3060
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3075
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3364
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3516
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3526
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2151
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2510
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2848
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2863
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3061
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3076
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3365
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3517
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3527
 msgid "-- Select --"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6437
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6475
 msgid "+ Add JSON outbound"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3280
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3281
 msgid "+ Add level"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6523
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6561
 msgid "+ Add priority"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6464
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6502
 msgid "+ Add URLTest"
 msgstr ""
 
@@ -62,8 +62,8 @@ msgstr ""
 msgid "Accept routes"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5705
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5738
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5743
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5776
 msgid "Action"
 msgstr ""
 
@@ -90,7 +90,7 @@ msgstr ""
 msgid "Active VPN server"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:271
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:272
 msgid "adapted files"
 msgstr ""
 
@@ -106,27 +106,27 @@ msgstr ""
 msgid "Add at least one DNS server"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2558
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2559
 msgid "Add prefix to nodes"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6955
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6993
 msgid "Add URLs or local paths to .lst lists containing domains and subnets."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6976
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:7014
 msgid "Add URLs or local paths to .lst lists containing domains. IP entries are ignored."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6930
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6968
 msgid "Add URLs or local paths to .srs / .json lists. Only domain rules are supported."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6901
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6939
 msgid "Add URLs or local paths to .srs / .json lists. Subnets are ignored by default."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3538
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3539
 msgid "Add URLTest / Priority group"
 msgstr ""
 
@@ -134,21 +134,21 @@ msgstr ""
 msgid "Additional marking rules found"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2777
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2987
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2778
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2988
 msgid "Additionally exclude servers by protocol, transport, and security. Exclude only servers matching the specified parameters."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2760
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2969
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2761
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2970
 msgid "Additionally filter servers by protocol, transport, and security. Add only servers matching the specified parameters."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3438
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3439
 msgid "Additionally hide servers by protocol, transport, and security. Hide servers matching the specified parameters."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3418
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3419
 msgid "Additionally show servers by protocol, transport, and security. Add only servers matching the specified parameters."
 msgstr ""
 
@@ -156,11 +156,11 @@ msgstr ""
 msgid "Address"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6600
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6638
 msgid "Adds filler so the size of the traffic gives less away."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5691
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5729
 msgid "Advanced"
 msgstr ""
 
@@ -177,27 +177,27 @@ msgstr ""
 msgid "All"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2047
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2048
 msgid "All except selected"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2057
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2058
 msgid "All remaining except selected"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2055
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2056
 msgid "All remaining servers"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2943
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2944
 msgid "All remaining servers means every server not already assigned to a higher-priority level."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2046
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2047
 msgid "All servers"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:7008
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:7046
 msgid "All traffic from these IP addresses will be routed through the section unconditionally, ignoring all other conditions."
 msgstr ""
 
@@ -209,7 +209,7 @@ msgstr ""
 msgid "Allows access to YACD from the WAN. Make sure to open the appropriate port in your firewall."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2737
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2738
 msgid "Allows limiting the list of servers for URLTest"
 msgstr ""
 
@@ -221,11 +221,11 @@ msgstr ""
 msgid "Alter ID"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6118
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6156
 msgid "Applied"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6999
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:7037
 msgid "Apply section rules only to the specified local IP addresses"
 msgstr ""
 
@@ -237,9 +237,9 @@ msgstr ""
 msgid "At least one valid IP or subnet must be specified."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4317
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4320
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4348
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4318
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4321
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4349
 msgid "Auto"
 msgstr ""
 
@@ -251,27 +251,27 @@ msgstr ""
 msgid "Auto update"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2525
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2526
 msgid "Auto-generate HWID"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4349
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4350
 msgid "Auto-tune"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5640
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5663
 msgid "Auto-tune DPI (automatic strategy selection)"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6017
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6082
 msgid "Auto-tune enabled for this section. Save changes or click 'Auto-tune now' below to pick and apply the best strategy."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6182
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6220
 msgid "Auto-tune now"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6097
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6135
 msgid "Auto-tune status"
 msgstr ""
 
@@ -279,11 +279,11 @@ msgstr ""
 msgid "Automatic component update checks"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2494
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2495
 msgid "Automatic User-Agent selection"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2559
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2560
 msgid "Automatically add text to the name of each server from this subscription for convenient filtering."
 msgstr ""
 
@@ -291,11 +291,11 @@ msgstr ""
 msgid "Automatically check installed components for new versions"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6071
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6025
 msgid "Automatically scans live connections, picks the best working strategy without restarting sing-box, and updates this section's strategy."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3177
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3178
 #: src/loghorizon/tabs/dashboard/initController.ts:1129
 msgid "Automatically select the fastest node in the current level"
 msgstr ""
@@ -328,15 +328,15 @@ msgstr ""
 msgid "Backend validation failed: %s"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:332
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:333
 msgid "BlockCheck is still running. Reopen the section to check it later."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:288
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:289
 msgid "BlockCheck result"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:389
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:390
 msgid "BlockCheck started. Internet may briefly reconnect while the strategy is tested."
 msgstr ""
 
@@ -365,11 +365,11 @@ msgstr ""
 msgid "Browser is using FakeIP correctly"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6880
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6918
 msgid "Built-in rule sets"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2064
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2065
 msgid "By flag emoji from name"
 msgstr ""
 
@@ -416,7 +416,7 @@ msgstr ""
 msgid "ByeDPI sing-box outbound is not configured"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5947
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5985
 msgid "ByeDPI Strategy"
 msgstr ""
 
@@ -467,15 +467,15 @@ msgstr ""
 msgid "Cannot save server"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3666
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3667
 msgid "Cannot save settings"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6571
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6609
 msgid "Carries several streams over one connection and pads them. Hides the shape of the traffic and cuts the number of connections. Unavailable for connections that already multiplex, and for those using an XTLS flow, which multiplexing would strip."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6611
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6649
 msgid "Cascade connection"
 msgstr ""
 
@@ -492,8 +492,8 @@ msgstr ""
 msgid "Check"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2665
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3128
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2666
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3129
 #: src/loghorizon/tabs/dashboard/initController.ts:1116
 msgid "Check interval"
 msgstr ""
@@ -503,7 +503,7 @@ msgid "Check is unavailable for the current configuration"
 msgstr ""
 
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/rule_path.js:627
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6290
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6328
 msgid "Check rule path"
 msgstr ""
 
@@ -511,7 +511,7 @@ msgstr ""
 msgid "Check selected (%s)"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3141
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3142
 msgid "Check timeout after which the server is considered dead"
 msgstr ""
 
@@ -519,8 +519,8 @@ msgstr ""
 msgid "Check update"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2691
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3115
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2692
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3116
 #: src/loghorizon/tabs/dashboard/initController.ts:1114
 msgid "Check URL"
 msgstr ""
@@ -590,14 +590,14 @@ msgstr ""
 msgid "Client link QR code"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:295
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3733
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:296
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3734
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/server.js:1714
 #: src/partials/modal/renderModal.ts:265
-#: src/loghorizon/tabs/monitoring/initController.ts:817
-#: src/loghorizon/tabs/monitoring/initController.ts:867
 #: src/loghorizon/tabs/dashboard/initController.ts:1007
 #: src/loghorizon/tabs/dashboard/initController.ts:1257
+#: src/loghorizon/tabs/monitoring/initController.ts:817
+#: src/loghorizon/tabs/monitoring/initController.ts:867
 msgid "Close"
 msgstr ""
 
@@ -611,7 +611,7 @@ msgstr ""
 msgid "Close connection"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3256
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3257
 msgid "Close existing connections when Priority switches server. Keep disabled to preserve healthy calls and downloads; connections on a failed route must reconnect."
 msgstr ""
 
@@ -648,7 +648,7 @@ msgstr ""
 msgid "Concurrency"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5693
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5731
 msgid "Conditions"
 msgstr ""
 
@@ -656,11 +656,11 @@ msgstr ""
 msgid "Config File Path"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4760
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4761
 msgid "Configure User-Agent in the item settings"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6649
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6687
 msgid "Connect through"
 msgstr ""
 
@@ -672,7 +672,7 @@ msgstr ""
 msgid "Connection tracking table"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6315
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6353
 msgid "Connection URL"
 msgstr ""
 
@@ -721,11 +721,11 @@ msgstr ""
 msgid "CPU"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6666
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6704
 msgid "Current section cannot be used as its own transit section"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2486
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2487
 msgid "Current section cannot download its own subscription"
 msgstr ""
 
@@ -733,16 +733,17 @@ msgstr ""
 msgid "Currently unavailable"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6432
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6470
 msgid "Custom outbound configurations in JSON format"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5636
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5659
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6054
 msgid "Custom strategy"
 msgstr ""
 
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:660
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5692
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5730
 msgid "Dashboard"
 msgstr ""
 
@@ -766,9 +767,9 @@ msgstr ""
 msgid "Delete"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2747
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2956
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3405
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2748
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2957
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3406
 msgid "Detect server country"
 msgstr ""
 
@@ -776,7 +777,7 @@ msgstr ""
 msgid "detour must be a non-empty string"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6998
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:7036
 msgid "Device filter"
 msgstr ""
 
@@ -804,11 +805,11 @@ msgstr ""
 msgid "Direct"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2933
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2934
 msgid "Direct connection"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5764
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5802
 msgid "Direct route: no additional encryption"
 msgstr ""
 
@@ -848,12 +849,12 @@ msgstr ""
 msgid "Disabling interception is incompatible with action=zapret2 because logIn sends matched traffic through NFQUEUE."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:268
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:269
 msgid "Discord test: %s"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2647
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3104
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2648
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3105
 msgid "Display name"
 msgstr ""
 
@@ -885,28 +886,28 @@ msgstr ""
 msgid "DNS on router"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1931
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1932
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/settings.js:191
 msgid "DNS over HTTP/3 (DoH3)"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1930
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1931
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/settings.js:190
 msgid "DNS over HTTPS (DoH)"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1932
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1933
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/settings.js:192
 msgid "DNS over QUIC (DoQ)"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1933
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1934
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/settings.js:193
 msgid "DNS over TLS (DoT)"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2614
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5794
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2615
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5832
 msgid "DNS protocol"
 msgstr ""
 
@@ -914,12 +915,12 @@ msgstr ""
 msgid "DNS Protocol Type"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2615
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5795
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2616
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5833
 msgid "DNS protocol used by the resolver"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5838
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5876
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/settings.js:366
 msgid "DNS requests through section"
 msgstr ""
@@ -936,18 +937,18 @@ msgstr ""
 msgid "DNS Rewrite TTL"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2624
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5807
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2625
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5845
 msgid "DNS server"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5816
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5854
 #: src/validators/validateDns.ts:8
 msgid "DNS server address cannot be empty"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2625
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5808
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2626
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5846
 msgid "DNS server used by the resolver"
 msgstr ""
 
@@ -971,7 +972,7 @@ msgstr ""
 msgid "DNS through proxy"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5826
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5864
 msgid "DNS through section"
 msgstr ""
 
@@ -987,31 +988,31 @@ msgstr ""
 msgid "DNS, TCP handoff, TLS, and HTTP path is available"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3243
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3244
 msgid "Do not switch within the same priority level unless the new route is faster by more than this many milliseconds."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2820
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2821
 msgid "Do not test servers from these countries."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2836
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2837
 msgid "Do not test servers whose names match the expression."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2781
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2782
 msgid "Do not test servers with one of the selected protocols."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2787
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2788
 msgid "Do not test servers with one of the selected security types."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2784
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2785
 msgid "Do not test servers with one of the selected transports."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2828
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2829
 msgid "Do not test specified servers."
 msgstr ""
 
@@ -1019,19 +1020,19 @@ msgstr ""
 msgid "Does not resolve"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6954
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6992
 msgid "Domain and IP lists"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6975
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:7013
 msgid "Domain lists"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2605
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2606
 msgid "Domain Resolver"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6841
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6879
 msgid "Domains"
 msgstr ""
 
@@ -1076,15 +1077,15 @@ msgstr ""
 msgid "Download remote lists and rule sets via the selected section"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2460
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2461
 msgid "Download subscription through a section"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2461
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2462
 msgid "Download subscriptions via the selected section"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2469
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2470
 msgid "Download through"
 msgstr ""
 
@@ -1093,27 +1094,27 @@ msgstr ""
 msgid "Downloaded"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6070
-msgid "DPI Auto-tune for this section"
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6024
+msgid "DPI Auto-tune"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6151
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6189
 msgid "DPI Auto-tune started in background for this section. Track progress in the 'DPI comparison' tab."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5774
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5812
 msgid "DPI bypass: not a VPN or encryption layer"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:253
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:254
 msgid "DPI preset catalog is invalid"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6274
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6312
 msgid "DPI strategy cannot be empty"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5986
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6045
 msgid "DPI strategy preset"
 msgstr ""
 
@@ -1129,7 +1130,7 @@ msgstr ""
 msgid "Duplicate JSON outbound tag"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4806
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4807
 msgid "Duplicate value"
 msgstr ""
 
@@ -1142,7 +1143,7 @@ msgstr ""
 msgid "Edit rule action"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5695
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5733
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/server.js:2476
 msgid "Enable"
 msgstr ""
@@ -1159,7 +1160,7 @@ msgstr ""
 msgid "Enable autostart"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2606
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2607
 msgid "Enable built-in DNS resolver for domains handled by this section"
 msgstr ""
 
@@ -1167,11 +1168,11 @@ msgstr ""
 msgid "Enable list updates"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6687
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6725
 msgid "Enable Mixed Proxy"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6728
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6766
 msgid "Enable Mixed Proxy Authentication"
 msgstr ""
 
@@ -1199,35 +1200,35 @@ msgstr ""
 msgid "Enter a complete sing-box inbound object"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4067
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4068
 msgid "Enter a complete sing-box outbound object"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2659
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3109
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4022
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4038
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2660
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3110
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4023
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4039
 msgid "Enter a display name"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2906
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2927
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2907
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2928
 msgid "Enter a level name"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5819
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5857
 msgid "Enter a valid DNS server address"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2543
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2544
 msgid "Enter HWID"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2535
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2536
 msgid "Enter the HWID sent with subscription requests"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6342
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6380
 msgid "Enter the subscription URL"
 msgstr ""
 
@@ -1235,21 +1236,21 @@ msgstr ""
 msgid "Established flows may bypass packet inspection"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2776
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2986
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3437
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2777
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2987
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3438
 msgid "Exclude by proxy parameters"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2835
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3048
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3497
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2836
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3049
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3498
 msgid "Exclude by regular expression"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2819
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3032
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3481
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2820
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3033
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3482
 msgid "Exclude countries"
 msgstr ""
 
@@ -1261,25 +1262,25 @@ msgstr ""
 msgid "Exclude NTP protocol traffic from the tunnel to prevent it from being routed through the proxy or VPN"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2827
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3040
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3489
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2828
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3041
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3490
 msgid "Exclude servers"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2994
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2995
 msgid "Exclude servers with one of the selected protocols from this level."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3000
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3001
 msgid "Exclude servers with one of the selected security types from this level."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2997
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2998
 msgid "Exclude servers with one of the selected transports from this level."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3552
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3553
 msgid "Exclude URLTest / Priority group"
 msgstr ""
 
@@ -1291,7 +1292,7 @@ msgstr ""
 msgid "Expires"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6688
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6726
 msgid "Expose this section as a local HTTP+SOCKS proxy"
 msgstr ""
 
@@ -1378,7 +1379,7 @@ msgstr ""
 msgid "Failed to update subscriptions"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3204
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3205
 msgid "Failures before switching"
 msgstr ""
 
@@ -1402,7 +1403,7 @@ msgstr ""
 msgid "Fallback on unknown DC"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3188
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3189
 #: src/loghorizon/tabs/dashboard/initController.ts:1135
 msgid "Faster server search interval"
 msgstr ""
@@ -1411,7 +1412,7 @@ msgstr ""
 msgid "Fastest"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3394
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3395
 msgid "Filter the servers that will be displayed on the dashboard."
 msgstr ""
 
@@ -1419,12 +1420,12 @@ msgstr ""
 msgid "Firewall WAN port"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3667
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3668
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/server.js:2238
 msgid "Fix the highlighted fields and save again."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:7007
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:7045
 msgid "Forced device routing"
 msgstr ""
 
@@ -1444,11 +1445,11 @@ msgstr ""
 msgid "Fuzzing is not supported here because logIn needs deterministic runtime validation."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5690
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5728
 msgid "General"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2526
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2527
 msgid "Generate HWID from router hardware information for this subscription"
 msgstr ""
 
@@ -1496,47 +1497,47 @@ msgstr ""
 msgid "Hardware flow offloading is enabled (protected)"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2594
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2595
 msgid "Hide cascade connection nodes"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2583
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2584
 msgid "Hide individual nodes that are already included in imported subscription URLTest groups"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2595
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2596
 msgid "Hide intermediate nodes used as detours by other subscription nodes"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3490
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3491
 msgid "Hide selected servers."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3553
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3554
 msgid "Hide servers from selected groups without repeating their filtering criteria."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3482
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3483
 msgid "Hide servers from the specified countries."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3498
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3499
 msgid "Hide servers whose names match the expression."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3445
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3446
 msgid "Hide servers with one of the selected protocols."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3449
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3450
 msgid "Hide servers with one of the selected security types."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3446
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3447
 msgid "Hide servers with one of the selected transports."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2582
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2583
 msgid "Hide URLTest group nodes"
 msgstr ""
 
@@ -1548,7 +1549,7 @@ msgstr ""
 msgid "Hides the resolver name inside the TLS handshake, which is what providers match on when they block DoH and DoT. Requires an encrypted DNS protocol and a resolver that publishes ECH keys."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3152
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3153
 #: src/loghorizon/tabs/dashboard/initController.ts:1121
 msgid "Higher-level check interval"
 msgstr ""
@@ -1566,11 +1567,11 @@ msgstr ""
 msgid "Hour to clear it"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3153
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3154
 msgid "How often higher priority levels are checked while a lower level is active"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3129
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3130
 msgid "How often the currently selected server is checked"
 msgstr ""
 
@@ -1598,25 +1599,25 @@ msgstr ""
 msgid "HTTPS works, but one control path is degraded"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2534
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2535
 msgid "HWID"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1768
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1769
 msgid "Hysteria2 and TUIC carry several streams of their own."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2704
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2705
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/server.js:3058
 #: src/loghorizon/tabs/dashboard/initController.ts:896
 msgid "Idle timeout"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2573
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2574
 msgid "Import subscription URLTest groups"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2574
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2575
 msgid "Import URLTest groups returned by this subscription provider"
 msgstr ""
 
@@ -1632,31 +1633,31 @@ msgstr ""
 msgid "Inbound JSON must be an object with a type field"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2759
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2968
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3417
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2760
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2969
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3418
 msgid "Include by proxy parameters"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2811
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3024
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3473
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2812
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3025
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3474
 msgid "Include by regular expression"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2795
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3008
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3457
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2796
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3009
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3458
 msgid "Include countries"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4142
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4143
 msgid "Include IP addresses and subnets"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2803
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3016
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3465
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2804
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3017
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3466
 msgid "Include servers"
 msgstr ""
 
@@ -1711,14 +1712,14 @@ msgstr ""
 msgid "Interpretation"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2718
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3255
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2719
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3256
 #: src/loghorizon/tabs/dashboard/initController.ts:898
 #: src/loghorizon/tabs/dashboard/initController.ts:1141
 msgid "Interrupt connections"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2719
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2720
 msgid "Interrupt connections when URLTest switches the selected server"
 msgstr ""
 
@@ -1726,7 +1727,7 @@ msgstr ""
 msgid "Interval"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5968
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6006
 msgid "Invalid ByeDPI strategy"
 msgstr ""
 
@@ -1822,7 +1823,7 @@ msgstr ""
 msgid "Invalid JSON format"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5924
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5962
 msgid "Invalid NFQWS2 strategy"
 msgstr ""
 
@@ -1830,7 +1831,7 @@ msgstr ""
 msgid "Invalid path format. Path must start with \"/\" and contain valid characters"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6721
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6759
 #: src/validators/validateShadowsocksUrl.ts:91
 msgid "Invalid port number. Must be between 1 and 65535"
 msgstr ""
@@ -1945,7 +1946,7 @@ msgstr ""
 msgid "Invalid VMess URL: parsing failed"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6870
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6908
 msgid "IPs"
 msgstr ""
 
@@ -1962,10 +1963,10 @@ msgstr ""
 msgid "Issues detected"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1063
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4066
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4302
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6431
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1064
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4067
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4303
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6469
 msgid "JSON outbound"
 msgstr ""
 
@@ -1985,7 +1986,7 @@ msgstr ""
 msgid "JSON outbound must contain a non-empty type field"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4090
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4091
 msgid "JSON outbound settings"
 msgstr ""
 
@@ -1993,7 +1994,7 @@ msgstr ""
 msgid "Keep OpenWrt Software and Hardware Flow Offloading enabled for direct WAN traffic by excluding logIn TProxy, FakeIP and DNS flows from fw4 flowtable"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3267
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3268
 msgid "Keep Priority before latency-sorted servers"
 msgstr ""
 
@@ -2001,11 +2002,11 @@ msgstr ""
 msgid "Keep the active DNS server after an isolated failed check; switch after this many consecutive failures."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3205
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3206
 msgid "Keep the active route after an isolated failed check; switch after this many consecutive failures."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2728
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2729
 msgid "Keep URLTest before latency-sorted servers"
 msgstr ""
 
@@ -2025,7 +2026,7 @@ msgstr ""
 msgid "Last checked"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3242
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3243
 msgid "Latency improvement threshold"
 msgstr ""
 
@@ -2058,11 +2059,11 @@ msgstr ""
 msgid "Level"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2922
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2923
 msgid "Level name"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5499
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5500
 msgid "List must be an HTTP(S) URL or a local .lst / .txt / .list path"
 msgstr ""
 
@@ -2199,11 +2200,11 @@ msgstr ""
 msgid "Main DNS server. A URL scheme may override the protocol per entry, allowing a QUIC primary and HTTPS/TLS fallback."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6871
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6909
 msgid "Match destination IPs or subnets"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:7019
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:7057
 msgid "Match destination ports. Use a single port or a range"
 msgstr ""
 
@@ -2227,15 +2228,15 @@ msgstr ""
 msgid "Minimum DNS hold time"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2678
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2679
 msgid "Minimum latency difference in milliseconds that triggers switching to a faster server."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3228
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3229
 msgid "Minimum route hold time"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3229
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3230
 msgid "Minimum time before a planned recovery or latency-based switch. Emergency failover is not delayed."
 msgstr ""
 
@@ -2243,15 +2244,15 @@ msgstr ""
 msgid "Minimum time before returning to a higher-priority DNS server. Emergency failover is not delayed."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6779
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6817
 msgid "Mixed Proxy Password"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6702
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6740
 msgid "Mixed Proxy Port"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6743
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6781
 msgid "Mixed Proxy Username"
 msgstr ""
 
@@ -2263,38 +2264,38 @@ msgstr ""
 msgid "Monitoring"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6570
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6608
 msgid "Multiplex connections"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6585
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6623
 msgid "Multiplex protocol"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1791
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1792
 msgid "Multiplexing drops the XTLS flow, and the server then refuses every connection."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2162
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2177
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2163
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2178
 msgid "Must be a number in the range of 0 - 10000"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2648
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3105
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2649
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3106
 msgid "Name displayed on the dashboard"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2923
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2924
 msgid "Name shown in the priority level list"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1977
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6390
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1978
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6428
 msgid "Network Interface"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3857
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3858
 msgid "Network interface settings"
 msgstr ""
 
@@ -2328,7 +2329,7 @@ msgstr ""
 msgid "NFQUEUE traffic reaches rule %s"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5855
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5893
 msgid "NFQWS Strategy"
 msgstr ""
 
@@ -2336,7 +2337,7 @@ msgstr ""
 msgid "NFQWS strategy cannot be empty"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5903
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5941
 msgid "NFQWS2 Strategy"
 msgstr ""
 
@@ -2359,7 +2360,7 @@ msgstr ""
 msgid "No active VPN server is used by current routes"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6128
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6166
 msgid "No auto-selected strategy recorded for this section yet."
 msgstr ""
 
@@ -2500,37 +2501,37 @@ msgstr ""
 msgid "Obfuscation password"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3009
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3010
 msgid "Only from the specified countries."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2048
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2056
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2049
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2057
 msgid "Only selected"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2049
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2058
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2050
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2059
 msgid "Only selected except exclusions"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3025
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3026
 msgid "Only servers whose names match the expression."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2976
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2977
 msgid "Only servers with one of the selected protocols."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2980
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2981
 msgid "Only servers with one of the selected security types."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2977
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2978
 msgid "Only servers with one of the selected transports."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3017
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3018
 msgid "Only the specified servers."
 msgstr ""
 
@@ -2539,7 +2540,7 @@ msgstr ""
 msgid "Open"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4034
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4035
 msgid "Open priority settings and enter a display name"
 msgstr ""
 
@@ -2553,8 +2554,8 @@ msgstr ""
 msgid "Operation timed out"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1396
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5334
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1397
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5335
 msgid "Option \"%s\" contains an invalid input value."
 msgstr ""
 
@@ -2586,7 +2587,7 @@ msgstr ""
 msgid "Packet queues during check"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6599
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6637
 msgid "Pad multiplexed streams"
 msgstr ""
 
@@ -2598,7 +2599,7 @@ msgstr ""
 msgid "Password"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6805
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6843
 msgid "Password cannot be empty"
 msgstr ""
 
@@ -2637,20 +2638,20 @@ msgstr ""
 msgid "Pending"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3178
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3179
 msgid "Periodically check the current level and switch to a faster server even when the current one works."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2727
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3266
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2728
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3267
 msgid "Pin on dashboard"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5485
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5486
 msgid "Plain-text lists belong in Domain and IP lists, not Rule sets."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6713
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6751
 msgid "Port cannot be empty"
 msgstr ""
 
@@ -2658,7 +2659,7 @@ msgstr ""
 msgid "Port conflict"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6703
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6741
 msgid "Port for the local mixed proxy of this section"
 msgstr ""
 
@@ -2675,7 +2676,7 @@ msgstr ""
 msgid "Port range start must be less than or equal to end"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:7018
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:7056
 msgid "Ports"
 msgstr ""
 
@@ -2691,7 +2692,7 @@ msgstr ""
 msgid "Preferred IP"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2566
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2567
 msgid "Prefix text"
 msgstr ""
 
@@ -2699,11 +2700,11 @@ msgstr ""
 msgid "Preserve Flow Offloading (fw4)"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6211
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6249
 msgid "Previous DPI strategy has been restored."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6517
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6555
 msgid "Priority"
 msgstr ""
 
@@ -2717,28 +2718,28 @@ msgstr ""
 msgid "Priority details are unavailable"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3921
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3922
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3923
 msgid "Priority level settings"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3275
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3276
 msgid "Priority levels"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3979
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3984
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3980
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3985
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3986
 msgid "Priority settings"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2118
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2119
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/server.js:2482
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/server.js:2515
 msgid "Protocol"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4384
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4385
 msgid "Provider visibility"
 msgstr ""
 
@@ -2746,7 +2747,7 @@ msgstr ""
 msgid "Proxy link is unavailable"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5784
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5822
 msgid "Proxy or VPN route"
 msgstr ""
 
@@ -2795,7 +2796,7 @@ msgstr ""
 msgid "Reality short ID must contain 1-8 hex digits"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6118
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6156
 msgid "Recommended"
 msgstr ""
 
@@ -2821,33 +2822,33 @@ msgstr ""
 msgid "Release notes"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1112
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1113
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1114
 #: src/loghorizon/tabs/updates/initController.ts:1078
 msgid "Remove"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3033
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3034
 msgid "Remove servers from the specified countries from this level."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3049
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3050
 msgid "Remove servers whose names match the expression from this level."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3041
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3042
 msgid "Remove the specified servers from this level."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6729
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6767
 msgid "Require a username and password for the local mixed proxy"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6816
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6854
 msgid "Resolve domain names before routing so sing-box can use real destination IPs."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6815
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6853
 msgid "Resolve real IP for routing"
 msgstr ""
 
@@ -2871,7 +2872,7 @@ msgstr ""
 msgid "Restart logIn"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6234
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6272
 msgid "Restore previous"
 msgstr ""
 
@@ -2887,7 +2888,7 @@ msgstr ""
 msgid "Return to a higher-priority DNS server only after this many consecutive successful checks."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3217
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3218
 msgid "Return to a preferred route only after this many consecutive successful checks."
 msgstr ""
 
@@ -2905,7 +2906,7 @@ msgstr ""
 msgid "Route"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5827
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5865
 msgid "Route requests to this DNS server through another section."
 msgstr ""
 
@@ -2931,16 +2932,16 @@ msgstr ""
 msgid "Routing, subscriptions and DPI control for OpenWrt"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5490
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5491
 msgid "Rule set must be an HTTP(S) URL or a local .srs / .json path"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4149
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4150
 msgid "Rule set settings"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6900
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6929
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6938
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6967
 msgid "Rule sets"
 msgstr ""
 
@@ -2977,19 +2978,19 @@ msgstr ""
 msgid "Run all checks"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6261
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6299
 msgid "Run BlockCheck"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6305
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6343
 msgid "Run check"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6252
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6290
 msgid "Safely tests the current strategy on this section's services (Discord, YouTube or Telegram), then restores the saved strategy."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3742
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3743
 msgid "Save"
 msgstr ""
 
@@ -3009,7 +3010,7 @@ msgstr ""
 msgid "Section"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5725
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5763
 msgid "Section name"
 msgstr ""
 
@@ -3017,7 +3018,7 @@ msgstr ""
 msgid "Sections"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2130
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2131
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/server.js:2592
 msgid "Security"
 msgstr ""
@@ -3030,40 +3031,40 @@ msgstr ""
 msgid "Select %s"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2506
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2507
 msgid "Select a common client profile or enter a custom User-Agent"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6396
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6434
 msgid "Select a network interface"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6881
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6919
 msgid "Select a predefined domain list"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5848
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5886
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/settings.js:82
 msgid "Select a section"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2483
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2484
 msgid "Select a section for downloading this subscription"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6650
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6688
 msgid "Select a transit section"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2028
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2029
 msgid "Select an existing network interface"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3377
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3378
 msgid "Select an existing URLTest or Priority group"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6663
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6701
 msgid "Select an intermediate section"
 msgstr ""
 
@@ -3071,11 +3072,11 @@ msgstr ""
 msgid "Select DNS protocol to use"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6391
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6429
 msgid "Select network interface for VPN connection"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2519
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2520
 msgid "Select or enter a User-Agent"
 msgstr ""
 
@@ -3087,7 +3088,7 @@ msgstr ""
 msgid "Select path for sing-box config file. Change this ONLY if you know what you are doing"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3166
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3167
 #: src/loghorizon/tabs/dashboard/initController.ts:1125
 msgid "Select the fastest node"
 msgstr ""
@@ -3121,7 +3122,7 @@ msgstr ""
 msgid "Selected section"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5987
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6046
 msgid "Selecting a preset copies it into the editable strategy field. Presets are filtered by the selected DPI engine."
 msgstr ""
 
@@ -3137,7 +3138,7 @@ msgstr ""
 msgid "Sends DNS requests through the selected connection instead of straight out. The provider then sees neither the requests nor the resolver name, so there is nothing left for it to block."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6557
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6595
 msgid "Sends the TLS ClientHello in several packets so a filter cannot read the server name out of a single one. Applies to the connections of this section that use TLS."
 msgstr ""
 
@@ -3145,16 +3146,16 @@ msgstr ""
 msgid "Server"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2736
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2942
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2737
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2943
 msgid "Server filtering"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6459
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6497
 msgid "Server group for automatic lowest-latency selection"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6518
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6556
 msgid "Server group for priority failover"
 msgstr ""
 
@@ -3187,7 +3188,7 @@ msgstr ""
 msgid "Servers"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3393
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3394
 msgid "Servers on dashboard"
 msgstr ""
 
@@ -3206,7 +3207,7 @@ msgstr ""
 msgid "Service action timed out"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6884
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6922
 msgid "Service list"
 msgstr ""
 
@@ -3215,7 +3216,7 @@ msgid "Services info"
 msgstr ""
 
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/loghorizon.js:636
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1140
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1141
 msgid "Settings"
 msgstr ""
 
@@ -3223,35 +3224,35 @@ msgstr ""
 msgid "Settings were applied, but the service state could not be re-read. The values shown may be out of date; reload the page."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2549
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2550
 msgid "Show metadata on dashboard"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3466
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3467
 msgid "Show only selected servers."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3425
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3426
 msgid "Show only servers with one of the selected protocols."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3431
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3432
 msgid "Show only servers with one of the selected security types."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3428
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3429
 msgid "Show only servers with one of the selected transports."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3539
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3540
 msgid "Show servers from selected groups without repeating their filtering criteria."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3458
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3459
 msgid "Show servers only from the specified countries."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3474
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3475
 msgid "Show servers whose names match the expression."
 msgstr ""
 
@@ -3260,7 +3261,7 @@ msgstr ""
 msgid "Show sing-box config"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2550
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2551
 msgid "Show subscription metadata for this source on the dashboard"
 msgstr ""
 
@@ -3312,11 +3313,11 @@ msgstr ""
 msgid "Software flow offloading is enabled (protected)"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6675
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6713
 msgid "Sort by latency"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6676
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6714
 msgid "Sorts servers in this section by lowest latency in the dashboard."
 msgstr ""
 
@@ -3338,7 +3339,7 @@ msgstr ""
 msgid "Specify different files"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6556
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6594
 msgid "Split the TLS handshake"
 msgstr ""
 
@@ -3394,7 +3395,7 @@ msgstr ""
 msgid "Start with the failed check. The guide explains routing and solutions to common errors."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2705
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2706
 msgid "Stop checking when URLTest group is not used. Use sing-box duration format like 1d, 12h or 30m."
 msgstr ""
 
@@ -3402,11 +3403,11 @@ msgstr ""
 msgid "Stop logIn"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4143
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4144
 msgid "Subnets from the list will be extracted and added to nftables"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2437
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2438
 msgid "Subscription auto update"
 msgstr ""
 
@@ -3419,15 +3420,15 @@ msgstr ""
 msgid "Subscription update failed"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2446
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2447
 msgid "Subscription update interval"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6341
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6379
 msgid "Subscription URL"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3846
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3847
 msgid "Subscription URL settings"
 msgstr ""
 
@@ -3435,7 +3436,7 @@ msgstr ""
 msgid "Subscriptions updated"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3216
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3217
 msgid "Successful checks before recovery"
 msgstr ""
 
@@ -3483,7 +3484,7 @@ msgstr ""
 msgid "Technical details"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6251
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6289
 msgid "Test DPI strategy"
 msgstr ""
 
@@ -3493,27 +3494,27 @@ msgstr ""
 msgid "Test latency"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2804
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2805
 msgid "Test only selected servers."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2764
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2765
 msgid "Test only servers with one of the selected protocols."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2770
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2771
 msgid "Test only servers with one of the selected security types."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2767
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2768
 msgid "Test only servers with one of the selected transports."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2796
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2797
 msgid "Test servers only from the specified countries."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2812
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2813
 msgid "Test servers whose names match the expression."
 msgstr ""
 
@@ -3539,19 +3540,19 @@ msgstr ""
 msgid "The NFQUEUE number is assigned by logIn for each rule and must not be overridden here."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5765
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5803
 msgid "The provider can observe the destination IP and traffic sizes and timing. DNS is visible unless an encrypted resolver is used; the server name is visible unless the application successfully uses ECH. Application TLS may still encrypt the content."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5775
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5813
 msgid "The provider can still observe the destination IP and traffic sizes and timing. A DPI strategy changes selected packets to bypass filtering; DNS and the server name have the same visibility limits as a direct route."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5785
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5823
 msgid "The provider observes the proxy or VPN server IP and tunnel traffic sizes and timing. Destination DNS, server names and addresses are hidden from the provider only when both traffic and DNS use this route and no direct fallback occurs."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6842
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6880
 msgid "The rule applies to the domain and all its subdomains. Use full:, keyword:, or regex: prefixes for exact match, keyword match, or regular expression. exitlag.com also includes the ExitLag client domain exitlag.net; game relay IPs may still require IP rules."
 msgstr ""
 
@@ -3559,7 +3560,7 @@ msgstr ""
 msgid "The service restarts, so pick an hour when nobody is using the router."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1786
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:1787
 msgid "The XHTTP and gRPC transports already multiplex over HTTP/2."
 msgstr ""
 
@@ -3608,7 +3609,7 @@ msgstr ""
 msgid "This flag does not accept a value."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6057
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6122
 msgid "This Flowseal preset uses replacement fake files available on OpenWrt. Test it before regular use."
 msgstr ""
 
@@ -3650,12 +3651,12 @@ msgstr ""
 msgid "TLS validation failed"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2677
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2678
 #: src/loghorizon/tabs/dashboard/initController.ts:895
 msgid "Tolerance"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3276
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3277
 msgid "Top level has the highest priority; lower levels are used as fallback"
 msgstr ""
 
@@ -3668,7 +3669,7 @@ msgstr ""
 msgid "Traffic"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2934
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2935
 msgid "Traffic for this level goes directly."
 msgstr ""
 
@@ -3680,7 +3681,7 @@ msgstr ""
 msgid "Transparent proxy mode is incompatible with action=byedpi because logIn connects to ciadpi through SOCKS."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2124
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2125
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/server.js:2759
 msgid "Transport"
 msgstr ""
@@ -3701,7 +3702,7 @@ msgstr ""
 msgid "Troubleshooting"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2495
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2496
 msgid "Try compatible User-Agent profiles automatically when downloading this subscription"
 msgstr ""
 
@@ -3723,23 +3724,23 @@ msgstr ""
 msgid "UDP (Unprotected DNS)"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6034
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6046
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6099
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6111
 msgid "Unable to apply the selected DPI preset"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6217
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6225
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6255
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6263
 msgid "Unable to restore previous DPI strategy."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:381
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:400
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:382
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:401
 msgid "Unable to start BlockCheck"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6164
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6173
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6202
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6211
 msgid "Unable to start DPI Auto-tune for this section"
 msgstr ""
 
@@ -3748,17 +3749,17 @@ msgid "Unable to validate the ByeDPI strategy through the backend parser."
 msgstr ""
 
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/advanced_validation.js:355
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5398
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5882
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5399
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5920
 msgid "Unable to validate the NFQWS strategy through the backend parser."
 msgstr ""
 
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/advanced_validation.js:756
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5407
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5408
 msgid "Unable to validate the NFQWS2 strategy through the backend parser."
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3140
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3141
 #: src/loghorizon/tabs/dashboard/initController.ts:1119
 msgid "Unavailability timeout"
 msgstr ""
@@ -3810,7 +3811,7 @@ msgstr ""
 msgid "Unknown ByeDPI option: %s"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:561
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:562
 msgid "Unknown country"
 msgstr ""
 
@@ -3869,7 +3870,7 @@ msgstr ""
 msgid "Update subscriptions"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2438
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2439
 msgid "Update this subscription automatically"
 msgstr ""
 
@@ -3891,15 +3892,15 @@ msgstr ""
 msgid "URL must use one of the following protocols:"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3116
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3117
 msgid "URL used to check whether a server is alive"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2692
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2693
 msgid "URL used to test server latency"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6458
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6496
 msgid "URLTest"
 msgstr ""
 
@@ -3913,8 +3914,8 @@ msgstr ""
 msgid "URLTest details are unavailable"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3878
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3879
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3880
 msgid "URLTest settings"
 msgstr ""
 
@@ -3954,7 +3955,7 @@ msgstr ""
 msgid "Use an IP listen address"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6612
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6650
 msgid "Use another section as an intermediate hop to connect to servers in this section. Does not apply to network interfaces or JSON outbounds."
 msgstr ""
 
@@ -3978,12 +3979,12 @@ msgstr ""
 msgid "Use sing-box duration format like 10s, 1m or 2m30s"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2447
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2666
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3189
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4733
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4740
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4747
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2448
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2667
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3190
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4734
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4741
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4748
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/settings.js:573
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/settings.js:595
 #: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/settings.js:602
@@ -3996,7 +3997,7 @@ msgstr ""
 msgid "Used by"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2505
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2506
 msgid "User-Agent"
 msgstr ""
 
@@ -4004,7 +4005,7 @@ msgstr ""
 msgid "Username"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6769
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6807
 msgid "Username cannot be empty"
 msgstr ""
 
@@ -4029,7 +4030,7 @@ msgstr ""
 msgid "Valid"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4802
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:4803
 msgid "Validation errors:"
 msgstr ""
 
@@ -4045,7 +4046,7 @@ msgstr ""
 msgid "Versions"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2065
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:2066
 msgid "Via country.is"
 msgstr ""
 
@@ -4054,7 +4055,7 @@ msgstr ""
 msgid "View logs"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5726
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5764
 msgid "Visible name of this section"
 msgstr ""
 
@@ -4062,7 +4063,7 @@ msgstr ""
 msgid "VLESS flow"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6316
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:6354
 msgid "vless://, vmess://, ss://, trojan://, socks4/5://, hy2/hysteria2:// links"
 msgstr ""
 
@@ -4074,11 +4075,11 @@ msgstr ""
 msgid "WAN public IP"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5739
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:5777
 msgid "What logIn should do when this section matches"
 msgstr ""
 
-#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3167
+#: ../luci-app-loghorizon/htdocs/luci-static/resources/view/loghorizon/section.js:3168
 msgid "When switching to another level, test every server and select the fastest instead of the first working one."
 msgstr ""
 
