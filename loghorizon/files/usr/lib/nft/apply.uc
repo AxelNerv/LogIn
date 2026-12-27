@@ -1007,9 +1007,9 @@ function nft_create_runtime_base(table, localv4_set, common_set, port_set, ip_po
         return false;
 
     for (let interface in whitespace_values(source_interfaces)) {
-        if (match(interface, /^[A-Za-z0-9_.:@+-]{1,15}$/) == null)
+        if (match(interface, /^[A-Za-z0-9_.-]{1,15}$/) == null)
             return false;
-        if (!nft_add_set_elements(table, interface_set, "\"" + interface + "\""))
+        if (!nft_add_set_elements(table, interface_set, interface))
             return false;
     }
 
