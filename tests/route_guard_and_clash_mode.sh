@@ -82,7 +82,7 @@ cat >"$W/discord_udp_only.json" <<'JSON'
     "enabled": "1",
     "action": "zapret",
     "domain_ip_lists": ["/etc/loghorizon/lists/discord-subnets.txt"],
-    "ports": "19294-19344,50000-65535",
+    "ports": ["19294-19344", "50000-65535"],
     "nfqws_opt": "--filter-udp=19294-19344,50000-65535 --dpi-desync=fake --dpi-desync-any-protocol=1"
   }
 ]

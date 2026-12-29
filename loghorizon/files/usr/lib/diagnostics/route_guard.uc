@@ -298,7 +298,7 @@ function analyze_sections(raw_sections) {
             continue;
         let lists_joined = lc(join(" ", sec.domain_ip_lists));
         let has_discord_subnets = index(lists_joined, "discord-subnets") >= 0;
-        let has_wide_udp = index(sec.ports, "50000-65535") >= 0;
+        let has_wide_udp = index(sec.ports + " " + sec.nfqws_opt, "50000-65535") >= 0;
         if (sec.action == "zapret" && has_discord_subnets && has_wide_udp) {
             add_finding(
                 "broad_udp_dpi_subnets", "warning", sec.name, "", "discord-subnets.txt:50000-65535",
