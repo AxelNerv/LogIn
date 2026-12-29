@@ -7,8 +7,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: LOGHORIZON\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 18:01+0300\n"
-"PO-Revision-Date: 2026-12-27 18:01+0300\n"
+"POT-Creation-Date: 2026-12-29 05:51+0300\n"
+"PO-Revision-Date: 2026-12-29 05:51+0300\n"
 "Last-Translator: logIn\n"
 "Language-Team: none\n"
 "Language: ru\n"
@@ -37,6 +37,18 @@ msgstr "✔ Работает"
 
 msgid "✘ Stopped"
 msgstr "✘ Остановлен"
+
+msgid "16 KB Auto-Detector (Smart Detect)"
+msgstr "Автодетектор 16 КБ (Smart Detect)"
+
+msgid "16 KB Auto-Detector management"
+msgstr "Управление автодетектором 16 КБ"
+
+msgid "16 KB Auto-Detector mode"
+msgstr "Режим автодетектора 16 КБ"
+
+msgid "16 KB Auto-Detector target section"
+msgstr "Целевая секция автодетектора 16 КБ"
 
 msgid "Accept external proxy connections and route them with sing-box."
 msgstr "Принимает внешние прокси-подключения и маршрутизирует их через sing-box."
@@ -173,6 +185,9 @@ msgstr "Нужно указать хотя бы один корректный IP
 msgid "Auto"
 msgstr "Авто"
 
+msgid "Auto (first enabled connection section)"
+msgstr "Авто (первая включённая секция подключения)"
+
 msgid "Auto refresh"
 msgstr "Автообновление"
 
@@ -181,6 +196,9 @@ msgstr "Автообновление"
 
 msgid "Auto-generate HWID"
 msgstr "Авто-генерация HWID"
+
+msgid "Auto-route via proxy (hot reload)"
+msgstr "Автоматически переводить через прокси (горячая перезагрузка)"
 
 msgid "Auto-tune"
 msgstr "Автоподбор"
@@ -380,6 +398,12 @@ msgstr "Проверки пройдены"
 msgid "Checks passed with manual DHCP"
 msgstr "Проверки пройдены с ручным DHCP"
 
+msgid "Choose an active location or server from this section's subscription directly without copying links."
+msgstr "Выбери активную локацию или сервер из подписки этой секции напрямую без копирования ссылок."
+
+msgid "Choose whether confirmed 16 KB stalled domains are only suggested for manual review or automatically hot-reloaded into the target connection."
+msgstr "Выбери, предлагать ли подтверждённые домены с залипанием 16 КБ на ручное одобрение или автоматически переводить их через целевое подключение без перезапуска."
+
 msgid "CIDR must be between 0 and 32 for IPv4 or 0 and 128 for IPv6"
 msgstr "CIDR должен быть от 0 до 32 для IPv4 или от 0 до 128 для IPv6"
 
@@ -454,6 +478,9 @@ msgstr "Подключаться через"
 
 msgid "Connection path"
 msgstr "Путь соединения"
+
+msgid "Connection section used to verify and route confirmed 16 KB stalled domains."
+msgstr "Секция подключения для проверки и маршрутизации подтверждённых доменов с залипанием 16 КБ."
 
 msgid "Connection tracking table"
 msgstr "Таблица отслеживания соединений"
@@ -2384,6 +2411,9 @@ msgstr "Автообновление подписи"
 msgid "Subscription info:"
 msgstr "Информация о подписке:"
 
+msgid "Subscription location"
+msgstr "Локация подписки"
+
 msgid "Subscription update failed"
 msgstr "Обновление подписки завершилось ошибкой"
 
@@ -2401,6 +2431,9 @@ msgstr "Подписки обновлены"
 
 msgid "Successful checks before recovery"
 msgstr "Успешных проверок до возврата"
+
+msgid "Suggest only (manual approval)"
+msgstr "Только предлагать (ручное одобрение)"
 
 msgid "System info"
 msgstr "Системная информация"
@@ -2818,6 +2851,9 @@ msgstr "WAN"
 
 msgid "WAN public IP"
 msgstr "Публичный WAN IP"
+
+msgid "Watch direct-out TCP/TLS connections via Clash API for 10-36 KB TSPU stalls, verify direct vs proxy with a WAN canary, and route confirmed domains without restarting sing-box. UDP/games are untouched."
+msgstr "Отслеживает прямые TCP/TLS-соединения через Clash API на залипание 10–36 КБ (ТСПУ), проверяет доступ напрямую и через прокси с WAN-канарейкой и переводит подтверждённые домены без перезапуска sing-box. UDP и игры не затрагиваются."
 
 msgid "What logIn should do when this section matches"
 msgstr "Что logIn должен делать при совпадении этой секции"

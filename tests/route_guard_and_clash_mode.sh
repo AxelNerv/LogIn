@@ -73,10 +73,28 @@ JSON
 
 out_clean="$(ucode -L "$LIB" "$GUARD_UC" check-fixture "$W/clean.json")"
 
-node - "$out_conflicts" "$out_clean" <<'JS'
+# Broad UDP DPI + missing Discord TCP warning check
+cat >"$W/discord_udp_only.json" <<'JSON'
+[
+  {
+    ".name": "discord_voice",
+    "label": "Discord голос",
+    "enabled": "1",
+    "action": "zapret",
+    "domain_ip_lists": ["/etc/loghorizon/lists/discord-subnets.txt"],
+    "ports": "19294-19344,50000-65535",
+    "nfqws_opt": "--filter-udp=19294-19344,50000-65535 --dpi-desync=fake --dpi-desync-any-protocol=1"
+  }
+]
+JSON
+
+out_discord_udp="$(ucode -L "$LIB" "$GUARD_UC" check-fixture "$W/discord_udp_only.json")"
+
+node - "$out_conflicts" "$out_clean" "$out_discord_udp" <<'JS'
 const assert = require('node:assert/strict');
 const rep = JSON.parse(process.argv[2]);
 const clean = JSON.parse(process.argv[3]);
+const discUdp = JSON.parse(process.argv[4]);
 
 const codes = new Set(rep.findings.map((f) => f.code));
 for (const expected of [
@@ -90,6 +108,9 @@ for (const expected of [
 }
 assert(rep.errors >= 1, 'wide_catchall must raise an error');
 assert.equal(clean.count, 0, 'disjoint devices must not produce false conflicts');
+const discCodes = new Set(discUdp.findings.map((f) => f.code));
+assert(discCodes.has('broad_udp_dpi_subnets'), 'missing broad_udp_dpi_subnets warning');
+assert(discCodes.has('discord_tcp_unprotected'), 'missing discord_tcp_unprotected warning');
 JS
 
 # 2. singbox/generator.uc emits default_mode="rule" and 0 ms clash_mode direct/global rules

@@ -309,6 +309,33 @@ export const LogHorizonShellMethods = {
       group,
       proxy,
     ]),
+  selectSectionOutbound: async (section: string, proxy: string) => {
+    const response = await executeShellCommand({
+      command: '/usr/bin/loghorizon',
+      args: [logIn.AvailableMethods.SELECT_SECTION_OUTBOUND, section, proxy],
+      timeout: UI_ACTION_RPC_TIMEOUT_MS,
+    });
+    const parsed = parseJsonObjectOutput<{
+      ok?: boolean;
+      section?: string;
+      selector?: string;
+      selected?: string;
+      unhidden?: boolean;
+      error?: string;
+    }>(response.stdout);
+
+    if ((response.code ?? 0) !== 0 || !parsed?.ok) {
+      return {
+        success: false,
+        error: parsed?.error || response.stderr || _('Failed to switch proxy'),
+      } as logIn.MethodFailureResponse;
+    }
+
+    return {
+      success: true,
+      data: parsed,
+    } as logIn.MethodSuccessResponse<typeof parsed>;
+  },
   closeClashApiConnection: async (connectionId: string) =>
     callBaseMethod<unknown>(logIn.AvailableMethods.CLASH_API, [
       logIn.AvailableClashAPIMethods.CLOSE_CONNECTION,

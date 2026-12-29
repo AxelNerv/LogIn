@@ -591,7 +591,7 @@ export const styles = `
 
 .lgh_dashboard-page__urltest-details__row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(54px, max-content) 20px;
+    grid-template-columns: minmax(0, 1fr) minmax(54px, max-content) auto;
     align-items: center;
     gap: 8px;
     width: 100%;
@@ -601,6 +601,21 @@ export const styles = `
     border: 1px solid transparent;
     border-bottom: 1px solid var(--border-color-low, #eee);
     border-radius: 4px;
+}
+
+.lgh_dashboard-page__urltest-details__row-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.lgh_dashboard-page__urltest-details__select-button {
+    min-height: 24px;
+    padding: 2px 10px;
+    font-size: 12px;
+    line-height: 1.3;
+    border-radius: 999px;
 }
 
 .lgh_dashboard-page__urltest-details__row--active {

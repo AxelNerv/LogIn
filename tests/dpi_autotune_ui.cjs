@@ -140,11 +140,17 @@ assert.equal(stop.type, "button");
   state = {
     phase: "complete",
     running: false,
+    target: "auto",
+    host: "c-arn02.discord.media",
+    port: 2096,
+    section: "discord",
+    discovered_ports: [2096, 2053],
     duration: 300,
     elapsed: 300,
     addresses: 2,
-    decision: "keep",
-    winner: "overlap681",
+    decision: "candidate",
+    winner: "overlap768",
+    merged_strategy: "--filter-tcp=2096 --dpi-desync=multisplit",
     rows: [
       {
         id: "overlap681",
@@ -156,7 +162,7 @@ assert.equal(stop.type, "button");
         ],
       },
       {
-        id: "two_splits",
+        id: "overlap768",
         hello: 1,
         ok: 0,
         samples: [
@@ -169,11 +175,16 @@ assert.equal(stop.type, "button");
   endurance.open = true;
   endurance.ontoggle();
   await new Promise((resolve) => setImmediate(resolve));
-  const enduranceText = nodes(endurance).map((n) => n.text).join(" ");
+  const enduranceText = nodes(endurance)
+    .map((n) => (typeof n === "string" ? n : n.text))
+    .join(" ");
+  assert.match(enduranceText, /c-arn02\.discord\.media:2096/);
+  assert.match(enduranceText, /TCP 2096, 2053/);
   assert.match(enduranceText, /готово/);
   assert.match(enduranceText, /повторы TCP \(RTO\)/);
   assert.match(enduranceText, /HELLO: тайм-аут/);
   assert.match(enduranceText, /разрыв соединения/);
+  assert.match(enduranceText, /Применить самую стабильную стратегию/);
   console.log("DPI autotune LuCI checks passed");
 })().catch((err) => {
   console.error(err);

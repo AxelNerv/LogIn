@@ -139,6 +139,51 @@ const env = {
     read: async () => "1700000000",
     exec: async (_, args) => {
       calls.push(args);
+      if (args[0] === "devices_list") {
+        return {
+          code: 0,
+          stdout: JSON.stringify({
+            ok: true,
+            wireless_available: true,
+            ap_count: 1,
+            devices: [
+              {
+                mac: "aa:bb:cc:dd:ee:02",
+                ip: "192.168.3.8",
+                name: "phone",
+                online: true,
+                medium: "wifi",
+                ssid: "Sunrise",
+                band: "5 ГГц",
+                signal: -65,
+                rx_bytes: 1048576,
+                tx_bytes: 2097152,
+                wifi_blocked: false,
+              },
+            ],
+          }),
+        };
+      }
+      if (args[0] === "device_wifi_block") {
+        return {
+          code: 0,
+          stdout: JSON.stringify({
+            ok: true,
+            mac: args[1],
+            wifi_blocked: true,
+          }),
+        };
+      }
+      if (args[0] === "select_section_outbound") {
+        return {
+          code: 0,
+          stdout: JSON.stringify({
+            ok: true,
+            section: args[1],
+            selected: args[2],
+          }),
+        };
+      }
       return {
         stdout: JSON.stringify({
           status: "confirmed",
@@ -339,6 +384,22 @@ async function test() {
   );
   env.window.location.href += "?expert=1";
   assert.ok(!Object.hasOwn(load("loghorizon", entryEnv), "handleSave"));
+  env.L.hasViewPermission = () => true;
+  rows = [nl];
+  root = await mount();
+  calls.length = 0;
+  // Subscription location selector in Simple Mode
+  const locPicker = byId(root, "lc-loc-nl");
+  locPicker.value = "backup";
+  await button(root, "Выбрать локацию").fire("click");
+  assert.deepEqual(calls.shift(), ["select_section_outbound", "nl", "backup"]);
+  // Connected devices & Wi-Fi block in Simple Mode
+  await button(root, "Обновить список устройств").fire("click");
+  assert.deepEqual(calls.shift(), ["devices_list"]);
+  assert.match(byId(root, "lc-devices").textContent, /Wi-Fi · 5 ГГц · -65 dBm · Онлайн/);
+  await button(root, "Заблокировать Wi-Fi").fire("click");
+  assert.deepEqual(calls.shift(), ["device_wifi_block", "aa:bb:cc:dd:ee:02"]);
+  assert.deepEqual(calls.shift(), ["devices_list"]);
   console.log("LuCI control center DOM and save checks passed");
 }
 module.exports = {

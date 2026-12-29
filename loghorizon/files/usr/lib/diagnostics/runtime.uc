@@ -2823,6 +2823,133 @@ function global_check(arg1, arg2) {
     return 0;
 }
 
+function clash_fetch_proxies_object(base_url, auth) {
+    let args = [ "curl", "-s", "--connect-timeout", "2", "--max-time", "4" ];
+    for (let item in auth) push(args, item);
+    push(args, base_url + "/proxies");
+    let parsed = parse_json_or_null(command_output(command_from_args(args)));
+    if (type(parsed) != "object" || type(parsed.proxies) != "object")
+        return null;
+    return parsed.proxies;
+}
+
+function clash_put_group_proxy(base_url, auth, selector_tag, target_tag) {
+    let payload = sprintf("%J", { name: target_tag });
+    let args = [
+        "curl", "-X", "PUT", "-s", "--connect-timeout", "2", "--max-time", "4",
+        "-H", "Content-Type: application/json", "-w", "\n%{http_code}",
+        base_url + "/proxies/" + clash_urlencode(selector_tag)
+    ];
+    for (let item in auth) push(args, item);
+    push(args, "--data-raw");
+    push(args, payload);
+    let raw = command_output(command_from_args(args));
+    let lines = split(trim(raw), "\n");
+    let http_code = length(lines) > 0 ? int(lines[length(lines) - 1], 10) : 0;
+    return http_code >= 200 && http_code < 300;
+}
+
+function unhide_subscription_urltest_nodes(section_name) {
+    if (!uci_core.available())
+        return false;
+    let changed = false;
+
+    for (let sec in array_or_empty(uci_core.section_objects(CONFIG_NAME, "subscription_url"))) {
+        if (type(sec) != "object")
+            continue;
+        let sec_id = as_string(sec[".name"] || "");
+        if (sec_id != "" && as_string(sec.section) == section_name) {
+            if (as_string(sec.hide_urltest_group_outbounds || "1") != "0") {
+                uci_core.set(CONFIG_NAME + "." + sec_id + ".hide_urltest_group_outbounds", "0");
+                changed = true;
+            }
+        }
+    }
+
+    let parent = object_or_empty(uci_core.get_all(CONFIG_NAME, section_name));
+    if (as_string(parent.subscription_url_settings || "") != "") {
+        let parsed = parse_json_or_null(parent.subscription_url_settings);
+        if (type(parsed) == "object") {
+            let map_changed = false;
+            for (let url, cfg in parsed) {
+                if (type(cfg) == "object" && as_string(cfg.hide_urltest_group_outbounds || "1") != "0") {
+                    cfg.hide_urltest_group_outbounds = "0";
+                    map_changed = true;
+                }
+            }
+            if (map_changed) {
+                uci_core.set(CONFIG_NAME + "." + section_name + ".subscription_url_settings", sprintf("%J", parsed));
+                changed = true;
+            }
+        }
+    }
+
+    if (!changed)
+        return false;
+    return uci_core.commit(CONFIG_NAME) ? true : false;
+}
+
+function select_section_outbound(section_name, target_tag) {
+    section_name = trim(as_string(section_name));
+    target_tag = as_string(target_tag);
+    if (!match(section_name, /^[A-Za-z0-9_-]{1,64}$/) || target_tag == "") {
+        write_json({ ok: false, error: "invalid_arguments" });
+        return 1;
+    }
+
+    let base_url = clash_api_url();
+    let auth = clash_auth_args();
+    let selector_tag = section_name + "-out";
+    let proxies = clash_fetch_proxies_object(base_url, auth);
+    if (proxies == null) {
+        write_json({ ok: false, error: "clash_api_unavailable" });
+        return 1;
+    }
+
+    let selector = object_or_empty(proxies[selector_tag]);
+    let direct_all = array_or_empty(selector.all);
+    if (index(direct_all, target_tag) >= 0) {
+        if (clash_put_group_proxy(base_url, auth, selector_tag, target_tag)) {
+            write_json({ ok: true, section: section_name, selector: selector_tag, selected: target_tag, unhidden: false });
+            return 0;
+        }
+        write_json({ ok: false, error: "switch_failed" });
+        return 1;
+    }
+
+    if (proxies[target_tag] == null) {
+        write_json({ ok: false, error: "outbound_not_found" });
+        return 1;
+    }
+
+    let unhidden = unhide_subscription_urltest_nodes(section_name);
+    if (!unhidden) {
+        write_json({ ok: false, error: "outbound_not_selectable" });
+        return 1;
+    }
+
+    let bin_path = getenv("LOGHORIZON_BIN") || "/usr/bin/loghorizon";
+    system(command_from_args([ bin_path, "reload" ]) + " >/dev/null 2>&1");
+
+    for (let attempt = 0; attempt < 12; attempt++) {
+        let updated = clash_fetch_proxies_object(base_url, auth);
+        if (updated != null) {
+            let upd_sel = object_or_empty(updated[selector_tag]);
+            if (index(array_or_empty(upd_sel.all), target_tag) >= 0) {
+                if (clash_put_group_proxy(base_url, auth, selector_tag, target_tag)) {
+                    write_json({ ok: true, section: section_name, selector: selector_tag, selected: target_tag, unhidden: true });
+                    return 0;
+                }
+                break;
+            }
+        }
+        sleep(500);
+    }
+
+    write_json({ ok: false, error: "switch_failed_after_unhide" });
+    return 1;
+}
+
 let mode = ARGV[0] || "";
 
 if (mode == "check-proxy")
@@ -2867,6 +2994,8 @@ else if (mode == "clash-mode") {
     let target = trim(as_string(ARGV[1] || ""));
     exit(target == "" || lc(target) == "get" ? clash_api("get_mode") : clash_api("set_mode", target));
 }
+else if (mode == "select-section-outbound")
+    exit(select_section_outbound(ARGV[1] || "", ARGV[2] || ""));
 else if (mode == "show-config")
     exit(show_config(ARGV[1] || "masked"));
 else if (mode == "show-version")

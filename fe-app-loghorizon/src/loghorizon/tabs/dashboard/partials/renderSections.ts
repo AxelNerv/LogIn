@@ -23,8 +23,14 @@ interface IRenderSectionsProps {
     section: logIn.OutboundGroup,
     outbound: logIn.Outbound,
   ) => void;
-  onShowUrlTestInfo: (outbound: logIn.Outbound) => void;
-  onShowPriorityInfo: (outbound: logIn.Outbound) => void;
+  onShowUrlTestInfo: (
+    outbound: logIn.Outbound,
+    section: logIn.OutboundGroup,
+  ) => void;
+  onShowPriorityInfo: (
+    outbound: logIn.Outbound,
+    section: logIn.OutboundGroup,
+  ) => void;
   onUpdateSubscription: (section: logIn.OutboundGroup) => void;
   latencyFetching: boolean;
   latencyProgress?: logIn.LatencyActionProgress;
@@ -381,7 +387,7 @@ function renderDefaultState({
                     'aria-label': _('URLTest details'),
                     click: (event: MouseEvent) => {
                       event.stopPropagation();
-                      onShowUrlTestInfo(outbound);
+                      onShowUrlTestInfo(outbound, section);
                     },
                   },
                   renderInfoIcon24(),
@@ -400,7 +406,7 @@ function renderDefaultState({
                     'aria-label': _('Priority details'),
                     click: (event: MouseEvent) => {
                       event.stopPropagation();
-                      onShowPriorityInfo(outbound);
+                      onShowPriorityInfo(outbound, section);
                     },
                   },
                   renderInfoIcon24(),

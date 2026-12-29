@@ -874,7 +874,10 @@ function renderUrlTestCopyButton(
   );
 }
 
-function renderUrlTestInfoModal(outbound: logIn.Outbound) {
+function renderUrlTestInfoModal(
+  outbound: logIn.Outbound,
+  section?: logIn.OutboundGroup,
+) {
   const info = outbound.urlTestInfo;
 
   if (!info) {
@@ -973,15 +976,48 @@ function renderUrlTestInfoModal(outbound: logIn.Outbound) {
                       ),
                     ],
                   ),
-                  member.canCopyLink
-                    ? renderUrlTestCopyButton(_('Copy proxy link'), (event) => {
-                        event.preventDefault();
-                        handleCopyOutbound(member);
-                      })
-                    : E('span', {
-                        class:
-                          'lgh_dashboard-page__urltest-details__copy-placeholder',
-                      }),
+                  E(
+                    'div',
+                    {
+                      class: 'lgh_dashboard-page__urltest-details__row-actions',
+                    },
+                    [
+                      ...(section?.withTagSelect && member.code
+                        ? [
+                            E(
+                              'button',
+                              {
+                                type: 'button',
+                                class:
+                                  'btn cbi-button cbi-button-save lgh_dashboard-page__urltest-details__select-button',
+                                title: _('Select'),
+                                click: (event: MouseEvent) => {
+                                  event.preventDefault();
+                                  void handleSelectSubscriptionMember(
+                                    section,
+                                    member.code,
+                                    member.displayName || member.code,
+                                  );
+                                },
+                              },
+                              _('Select'),
+                            ),
+                          ]
+                        : []),
+                      member.canCopyLink
+                        ? renderUrlTestCopyButton(
+                            _('Copy proxy link'),
+                            (event) => {
+                              event.preventDefault();
+                              handleCopyOutbound(member);
+                            },
+                          )
+                        : E('span', {
+                            class:
+                              'lgh_dashboard-page__urltest-details__copy-placeholder',
+                          }),
+                    ],
+                  ),
                 ],
               ),
             )
@@ -1010,7 +1046,40 @@ function renderUrlTestInfoModal(outbound: logIn.Outbound) {
   ]);
 }
 
-function handleShowUrlTestInfo(outbound: logIn.Outbound) {
+async function handleSelectSubscriptionMember(
+  section: logIn.OutboundGroup,
+  tag: string,
+  displayName: string,
+) {
+  ui.hideModal();
+  setSelectorSwitching(section.sectionName, tag);
+  try {
+    const response = await LogHorizonShellMethods.selectSectionOutbound(
+      section.sectionName,
+      tag,
+    );
+    if (!response.success) {
+      showToast(response.error || _('Failed to switch proxy'), 'error');
+      return;
+    }
+    showToast(`${_('Selected')}: ${displayName}`, 'success');
+    await fetchDashboardSections({ force: true });
+  } catch (error) {
+    showToast(
+      error instanceof Error && error.message
+        ? error.message
+        : _('Failed to switch proxy'),
+      'error',
+    );
+  } finally {
+    setSelectorSwitching(section.sectionName);
+  }
+}
+
+function handleShowUrlTestInfo(
+  outbound: logIn.Outbound,
+  section?: logIn.OutboundGroup,
+) {
   if (!outbound.urlTestInfo) {
     return;
   }
@@ -1019,7 +1088,7 @@ function handleShowUrlTestInfo(outbound: logIn.Outbound) {
     `${_('URLTest details')}: ${
       outbound.urlTestInfo.displayName || outbound.displayName
     }`,
-    renderUrlTestInfoModal(outbound),
+    renderUrlTestInfoModal(outbound, section),
   );
 }
 
@@ -1095,7 +1164,10 @@ function renderPriorityMemberName(member: logIn.PriorityMember) {
   ];
 }
 
-function renderPriorityInfoModal(outbound: logIn.Outbound) {
+function renderPriorityInfoModal(
+  outbound: logIn.Outbound,
+  section?: logIn.OutboundGroup,
+) {
   const info = outbound.priorityInfo;
 
   if (!info) {
@@ -1223,15 +1295,48 @@ function renderPriorityInfoModal(outbound: logIn.Outbound) {
                       ),
                     ],
                   ),
-                  member.canCopyLink
-                    ? renderUrlTestCopyButton(_('Copy proxy link'), (event) => {
-                        event.preventDefault();
-                        handleCopyOutbound(member);
-                      })
-                    : E('span', {
-                        class:
-                          'lgh_dashboard-page__urltest-details__copy-placeholder',
-                      }),
+                  E(
+                    'div',
+                    {
+                      class: 'lgh_dashboard-page__urltest-details__row-actions',
+                    },
+                    [
+                      ...(section?.withTagSelect && member.code
+                        ? [
+                            E(
+                              'button',
+                              {
+                                type: 'button',
+                                class:
+                                  'btn cbi-button cbi-button-save lgh_dashboard-page__urltest-details__select-button',
+                                title: _('Select'),
+                                click: (event: MouseEvent) => {
+                                  event.preventDefault();
+                                  void handleSelectSubscriptionMember(
+                                    section,
+                                    member.code,
+                                    member.displayName || member.code,
+                                  );
+                                },
+                              },
+                              _('Select'),
+                            ),
+                          ]
+                        : []),
+                      member.canCopyLink
+                        ? renderUrlTestCopyButton(
+                            _('Copy proxy link'),
+                            (event) => {
+                              event.preventDefault();
+                              handleCopyOutbound(member);
+                            },
+                          )
+                        : E('span', {
+                            class:
+                              'lgh_dashboard-page__urltest-details__copy-placeholder',
+                          }),
+                    ],
+                  ),
                 ],
               ),
             )
@@ -1260,7 +1365,10 @@ function renderPriorityInfoModal(outbound: logIn.Outbound) {
   ]);
 }
 
-function handleShowPriorityInfo(outbound: logIn.Outbound) {
+function handleShowPriorityInfo(
+  outbound: logIn.Outbound,
+  section?: logIn.OutboundGroup,
+) {
   if (!outbound.priorityInfo) {
     return;
   }
@@ -1269,7 +1377,7 @@ function handleShowPriorityInfo(outbound: logIn.Outbound) {
     `${_('Priority details')}: ${
       outbound.priorityInfo.displayName || outbound.displayName
     }`,
-    renderPriorityInfoModal(outbound),
+    renderPriorityInfoModal(outbound, section),
   );
 }
 
@@ -1484,11 +1592,11 @@ async function renderSectionsWidget() {
       onCopyOutbound: (_section, outbound) => {
         handleCopyOutbound(outbound);
       },
-      onShowUrlTestInfo: (outbound) => {
-        handleShowUrlTestInfo(outbound);
+      onShowUrlTestInfo: (outbound, currentSection) => {
+        handleShowUrlTestInfo(outbound, currentSection);
       },
-      onShowPriorityInfo: (outbound) => {
-        handleShowPriorityInfo(outbound);
+      onShowPriorityInfo: (outbound, currentSection) => {
+        handleShowPriorityInfo(outbound, currentSection);
       },
       onUpdateSubscription: (section) => {
         void handleUpdateSubscription(section);

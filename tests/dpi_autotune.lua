@@ -140,4 +140,28 @@ local mixed = test.merge_nfqws_block("--filter-tcp=443 --filter-udp=443 --dpi-de
 assert(mixed:find("--filter-udp=443 --dpi-desync=fake", 1, true))
 assert(mixed:find("--filter-tcp=443 --dpi-desync=multisplit", 1, true))
 
-print("DPI autotune response, address, FullAuto scan, merge, stall and scoring checks passed")
+-- Multi-port Discord endurance checks (dynamic port command, observe hex, RTO-aware rank)
+local endurance_path = (arg[1] or "loghorizon/files/usr/lib/diagnostics/dpi_autotune.lua"):gsub("dpi_autotune%.lua$", "dpi_endurance.lua")
+local endurance = dofile(endurance_path)
+local cmd2096 = table.concat(endurance.command("c-arn02.discord.media", 2096, "162.159.1.1", 65100, 30), " ")
+assert(cmd2096:find("c-arn02.discord.media:2096:162.159.1.1", 1, true))
+assert(cmd2096:find("https://c-arn02.discord.media:2096/", 1, true))
+-- Backwards-compatible 4-arg form defaults to 2053
+local cmd2053 = table.concat(endurance.command("c-fra01.discord.media", "162.159.1.2", 65101, 30), " ")
+assert(cmd2053:find("c-fra01.discord.media:2053:162.159.1.2", 1, true))
+assert(endurance.observe_hex(2053) == "0805")
+assert(endurance.observe_hex(2096) == "0830")
+assert(endurance.observe_hex(443) == "01BB")
+-- RTO-aware stability ranking: fewer RTO wins; tie favors baseline
+local ew1, ed1 = endurance.rank({
+    { id = "saved", n = 2, ok = 2, failures = {}, samples = { { rto = 2, max_ms = 120 }, { rto = 0, max_ms = 130 } } },
+    { id = "clean", n = 2, ok = 2, failures = {}, samples = { { rto = 0, max_ms = 140 }, { rto = 0, max_ms = 150 } } },
+}, 2)
+assert(ew1 == "clean" and ed1 == "candidate")
+local ew2, ed2 = endurance.rank({
+    { id = "saved", n = 2, ok = 2, failures = {}, samples = { { rto = 0, max_ms = 150 }, { rto = 0, max_ms = 160 } } },
+    { id = "cand", n = 2, ok = 2, failures = {}, samples = { { rto = 0, max_ms = 120 }, { rto = 0, max_ms = 130 } } },
+}, 2)
+assert(ew2 == "saved" and ed2 == "keep")
+
+print("DPI autotune response, address, FullAuto scan, merge, endurance, stall and scoring checks passed")

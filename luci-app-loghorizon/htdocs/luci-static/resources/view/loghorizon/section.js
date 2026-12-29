@@ -1815,6 +1815,30 @@ function multiplexConflictReason(section_id) {
   return null;
 }
 
+function safeGetUIElement(opt, sectionId) {
+  if (
+    !opt ||
+    !opt.map ||
+    !opt.map.root ||
+    typeof opt.getUIElement !== "function"
+  ) {
+    return null;
+  }
+  return opt.getUIElement(sectionId);
+}
+
+function safeFindMapElement(opt, attr, value) {
+  if (
+    !opt ||
+    !opt.map ||
+    !opt.map.root ||
+    typeof opt.map.findElement !== "function"
+  ) {
+    return null;
+  }
+  return opt.map.findElement(attr, value);
+}
+
 function applyConflictState(option, section_id, node, reason) {
   const holder = node.closest ? node.closest(".cbi-value") || node : node;
   const previous = holder.querySelector(".lgh-conflict-note");
@@ -1832,9 +1856,14 @@ function applyConflictState(option, section_id, node, reason) {
 
   // Clearing the value as well keeps a combination that cannot work from
   // being saved just because it was switched on before the conflict appeared.
-  const widget = option.getUIElement(section_id);
+  const widget = safeGetUIElement(option, section_id);
   if (widget && typeof widget.setValue === "function") {
     widget.setValue("0");
+  } else {
+    const checkbox = node.querySelector("input[type='checkbox']");
+    if (checkbox) {
+      checkbox.checked = false;
+    }
   }
 
   node.classList.add("lgh-conflict-blocked");
@@ -2225,7 +2254,7 @@ function defaultSubscriptionUrlSettings() {
     prefix_nodes: "0",
     node_prefix: "",
     include_urltest_groups: "1",
-    hide_urltest_group_outbounds: "1",
+    hide_urltest_group_outbounds: "0",
     hide_detour_outbounds: "1",
   };
 }
@@ -4174,8 +4203,9 @@ function showRuleSetSettingsModal(section_id, itemValue, option, widget) {
         refs.filter((ref) => !subnets.has(ref)),
       );
       writeListOption(section_id, "rule_set_with_subnets", [...subnets]);
-      if (option && typeof option.getUIElement === "function") {
-        option.getUIElement(section_id).setValue(refs);
+      const uiEl = safeGetUIElement(option, section_id);
+      if (uiEl && typeof uiEl.setValue === "function") {
+        uiEl.setValue(refs);
       }
     },
   );
@@ -5288,19 +5318,17 @@ function configureTextareaOption(option, analyzer, remoteValidationAttacher) {
 }
 
 function getOptionTextarea(option, section_id) {
-  const field =
-    typeof option.map.findElement === "function"
-      ? option.map.findElement("data-field", option.cbid(section_id))
-      : null;
+  const field = safeFindMapElement(
+    option,
+    "data-field",
+    option && typeof option.cbid === "function" ? option.cbid(section_id) : "",
+  );
 
   if (field && typeof field.querySelector === "function") {
     return field.querySelector("textarea");
   }
 
-  const elem =
-    typeof option.getUIElement === "function"
-      ? option.getUIElement(section_id)
-      : null;
+  const elem = safeGetUIElement(option, section_id);
   const node = elem && elem.node ? elem.node : null;
 
   if (node && node.nodeName === "TEXTAREA") {
@@ -5707,8 +5735,8 @@ function createSectionContent(section) {
         selectEl.appendChild(optEl);
       });
       selectEl.value = selectedId;
-    } else if (typeof opt.getUIElement === "function") {
-      const uiEl = opt.getUIElement(sectionId);
+    } else {
+      const uiEl = safeGetUIElement(opt, sectionId);
       if (uiEl) {
         if (typeof uiEl.clearChoices === "function") uiEl.clearChoices();
         if (typeof uiEl.addChoices === "function") {
@@ -6419,6 +6447,192 @@ function createSectionContent(section) {
       section_id,
       childItemInputValue(section_id, value, "subscription_url", "url"),
     );
+  };
+
+  o = section.taboption(
+    "settings",
+    form.DummyValue,
+    "_subscription_location_picker",
+    _("Subscription location"),
+    _(
+      "Choose an active location or server from this section's subscription directly without copying links.",
+    ),
+  );
+  o.depends("action", "connection");
+  o.modalonly = true;
+  o.rawhtml = true;
+  o.cfgvalue = function (section_id) {
+    const en = /^en/i.test(document.documentElement.lang || "");
+    const tr = (ru, english) => (en ? english : ru);
+    const canWrite =
+      typeof L === "undefined" ||
+      typeof L.hasViewPermission !== "function" ||
+      !!L.hasViewPermission();
+
+    const statusLine = E("div", { class: "lh-dpi-auto-note" }, [
+      tr("Загружаем список локаций…", "Loading locations…"),
+    ]);
+    const selectEl = E("select", {
+      class: "cbi-input-select",
+      style: "min-width:220px;flex:1 1 220px",
+    });
+
+    function collectSectionLocations(proxies, secId) {
+      const selectorTag = `${secId}-out`;
+      const sel = proxies && proxies[selectorTag];
+      if (!sel || !Array.isArray(sel.all)) {
+        return { now: "", resolvedNow: "", items: [] };
+      }
+      const seen = new Set();
+      const items = [];
+      function pushTag(tag, groupLabel) {
+        if (!tag || seen.has(tag)) return;
+        seen.add(tag);
+        const info = proxies[tag] || {};
+        const hist = Array.isArray(info.history) ? info.history : [];
+        const delay = hist.length ? Number(hist[hist.length - 1].delay) || 0 : 0;
+        const suffix = delay > 0 ? ` (${delay} ms)` : "";
+        const label = groupLabel ? `${tag} · ${groupLabel}${suffix}` : `${tag}${suffix}`;
+        items.push({ tag, label, type: info.type || "" });
+      }
+      for (const tag of sel.all) {
+        pushTag(tag, "");
+        const child = proxies[tag];
+        if (
+          child &&
+          (child.type === "URLTest" || child.type === "Fallback") &&
+          Array.isArray(child.all)
+        ) {
+          for (const subTag of child.all) {
+            pushTag(subTag, tag);
+          }
+        }
+      }
+      let resolvedNow = sel.now || "";
+      if (resolvedNow && proxies[resolvedNow] && proxies[resolvedNow].now) {
+        resolvedNow = `${resolvedNow} → ${proxies[resolvedNow].now}`;
+      }
+      return { now: sel.now || "", resolvedNow, items };
+    }
+
+    async function loadLocations() {
+      refreshBtn.disabled = true;
+      applyBtn.disabled = true;
+      try {
+        const res = await fs.exec("/usr/bin/loghorizon", [
+          "clash_api",
+          "get_proxies",
+        ]);
+        const data = JSON.parse(`${res.stdout || "{}"}`);
+        const { now, resolvedNow, items } = collectSectionLocations(
+          data && data.proxies,
+          section_id,
+        );
+        selectEl.innerHTML = "";
+        if (!items.length) {
+          statusLine.textContent = tr(
+            "Список локаций пока недоступен (обнови подписку и примени настройки секции).",
+            "No live locations yet (update subscription and apply section settings).",
+          );
+          return;
+        }
+        items.forEach((item) => {
+          const optEl = document.createElement("option");
+          optEl.value = item.tag;
+          optEl.textContent = item.label;
+          if (item.tag === now) optEl.selected = true;
+          selectEl.appendChild(optEl);
+        });
+        statusLine.textContent =
+          tr("Активная локация: ", "Active location: ") +
+          (resolvedNow || now || "—") +
+          ` · ${tr("всего", "total")}: ${items.length}`;
+        applyBtn.disabled = !canWrite;
+      } catch {
+        statusLine.textContent = tr(
+          "Не удалось получить локации из Clash API.",
+          "Could not fetch locations from Clash API.",
+        );
+      } finally {
+        refreshBtn.disabled = false;
+      }
+    }
+
+    const applyBtn = E(
+      "button",
+      {
+        type: "button",
+        class: "cbi-button cbi-button-save",
+        disabled: true,
+        click: async () => {
+          const chosen = `${selectEl.value || ""}`;
+          if (!chosen || !canWrite) return;
+          applyBtn.disabled = true;
+          refreshBtn.disabled = true;
+          statusLine.textContent =
+            tr("Переключаем локацию на ", "Switching location to ") +
+            chosen +
+            "…";
+          try {
+            const res = await fs.exec("/usr/bin/loghorizon", [
+              "select_section_outbound",
+              section_id,
+              chosen,
+            ]);
+            const raw = `${res.stdout || ""}`.trim().split("\n").pop() || "{}";
+            const data = JSON.parse(raw);
+            if (res.code !== 0 || !data.ok) {
+              statusLine.textContent =
+                tr("Не удалось выбрать локацию: ", "Failed to select location: ") +
+                (data.error || "error");
+            } else {
+              statusLine.textContent =
+                tr("Выбрана локация: ", "Selected location: ") +
+                (data.selected || chosen) +
+                (data.unhidden
+                  ? tr(
+                      " (все локации подписки теперь открыты на дашборде)",
+                      " (all subscription locations are now visible on dashboard)",
+                    )
+                  : "");
+              await loadLocations();
+            }
+          } catch {
+            statusLine.textContent = tr(
+              "Ошибка переключения локации.",
+              "Location switch failed.",
+            );
+          } finally {
+            refreshBtn.disabled = false;
+            applyBtn.disabled = !canWrite || !selectEl.value;
+          }
+        },
+      },
+      [tr("Выбрать локацию", "Select location")],
+    );
+
+    const refreshBtn = E(
+      "button",
+      {
+        type: "button",
+        class: "cbi-button cbi-button-action",
+        click: () => void loadLocations(),
+      },
+      [tr("Обновить локации", "Refresh locations")],
+    );
+
+    if (typeof fs !== "undefined" && typeof fs.exec === "function") {
+      void loadLocations();
+    }
+
+    return E("div", { class: "lh-dpi-auto-box" }, [
+      statusLine,
+      E(
+        "div",
+        { class: "lh-dpi-auto-actions", style: "align-items:center" },
+        [selectEl, ...(canWrite ? [applyBtn] : []), refreshBtn],
+      ),
+    ]);
   };
 
   o = section.taboption(

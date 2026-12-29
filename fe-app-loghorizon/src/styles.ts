@@ -751,6 +751,16 @@ ${PartialStyles}
 .lh-shell .table .th {
     padding: 10px 12px;
     vertical-align: middle;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+.lh-shell .table .td:first-child,
+.lh-shell .table .th:first-child,
+.lh-shell .cbi-section-table .td:first-child,
+.lh-shell .cbi-section-table .th:first-child {
+    background: transparent !important;
+    box-shadow: none !important;
 }
 
 .lh-shell .cbi-section-table .th,
@@ -1031,6 +1041,25 @@ body.modal-overlay-active > #modal_overlay > .modal.cbi-modal {
     width: min(1180px, calc(100vw - 32px)) !important;
     max-width: min(1180px, calc(100vw - 32px)) !important;
     box-sizing: border-box !important;
+    background: #1e1f20 !important;
+    color: #e3e3e3 !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    border-radius: 20px !important;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.56) !important;
+}
+
+body.modal-overlay-active > #modal_overlay > .modal.cbi-modal .cbi-value-title,
+body.modal-overlay-active > #modal_overlay > .modal.cbi-modal .cbi-value-description {
+    color: #c4c7c5 !important;
+}
+
+body.modal-overlay-active > #modal_overlay > .modal.cbi-modal input:not([type="checkbox"]):not([type="radio"]),
+body.modal-overlay-active > #modal_overlay > .modal.cbi-modal select,
+body.modal-overlay-active > #modal_overlay > .modal.cbi-modal textarea {
+    background: #131314 !important;
+    color: #e3e3e3 !important;
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+    border-radius: 10px;
 }
 
 body.modal-overlay-active > #modal_overlay > .modal.cbi-modal > h4 {

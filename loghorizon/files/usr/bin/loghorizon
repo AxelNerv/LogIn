@@ -114,7 +114,7 @@ function show_help() {
     print("    dpi_auto_apply [SECTION]     Apply latest recommended DPI strategy to a section\n");
     print("    dpi_auto_rollback SECTION    Restore previous DPI strategy for a section\n");
     print("    dpi_auto_sections            Show DPI sections and their auto-tune state\n");
-    print("    dpi_long_start rtc2053 SEC   Isolated Discord stability check (300 or 600)\n");
+    print("    dpi_long_start [TARGET] SEC  Isolated multi-port Discord stability check (auto|rtc|gateway, 300 or 600)\n");
     print("    dpi_long_status              Show the stability check separately\n");
     print("    dpi_long_stop                Cancel only the stability check\n");
     print("    dpi_auto_stop                Cancel only the isolated comparison\n");
@@ -153,6 +153,11 @@ function show_help() {
     print("    self_heal_reset         Reset Self-Heal backoff timers and action budget\n");
     print("    route_guard             Check active sections for rule shadowing and conflicts\n");
     print("    clash_mode [MODE]       Get or switch instant profile (rule|global|direct) in 0 ms\n");
+    print("    select_section_outbound SECTION TAG\n");
+    print("                            Select a location/node for a section (auto-unhides URLTest members if needed)\n");
+    print("    devices_list            List connected Wi-Fi/LAN devices and Wi-Fi block state\n");
+    print("    device_wifi_block MAC   Block a device from Wi-Fi immediately without dropping others\n");
+    print("    device_wifi_unblock MAC Unblock a device from Wi-Fi immediately\n");
     print("    check_connectivity_path Check DNS, HTTPS, DoQ, resource pressure, and packet-drop deltas\n");
     print("    get_connectivity_history Export the local sanitized connectivity history\n");
     print("    global_check            Run global system check\n");
@@ -256,6 +261,10 @@ function command_spec(command) {
         self_heal_reset: [ "service/self_heal.uc", "reset", 0 ],
         route_guard: [ "diagnostics/route_guard.uc", "run", 0 ],
         clash_mode: [ "diagnostics/runtime.uc", "clash-mode", 1 ],
+        select_section_outbound: [ "diagnostics/runtime.uc", "select-section-outbound", 2 ],
+        devices_list: [ "network/devices.uc", "list", 0 ],
+        device_wifi_block: [ "network/devices.uc", "wifi-block", 1 ],
+        device_wifi_unblock: [ "network/devices.uc", "wifi-unblock", 1 ],
         check_connectivity_path: [ "diagnostics/runtime.uc", "check-connectivity-path", 0 ],
         get_connectivity_history: [ "diagnostics/runtime.uc", "get-connectivity-history", 0 ],
         global_check: [ "diagnostics/runtime.uc", "global-check", 2 ],

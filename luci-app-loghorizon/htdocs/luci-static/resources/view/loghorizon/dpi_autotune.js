@@ -503,19 +503,41 @@ function renderReport(s, handlers) {
     );
   return view;
 }
-function makeEndurance() {
+function makeEndurance(onApplyStrategy) {
   const title = t(
-    "Демонстрация Discord · TCP 2053",
-    "Discord streaming · TCP 2053",
+    "Стабильность Discord · Автопоиск портов",
+    "Discord stability · Auto port discovery",
+  );
+  const longTargets = {
+    auto: t(
+      "Автопоиск всех портов (2096, 2053, 2083, 2087, 8443, 443)",
+      "Auto-discover all ports (2096, 2053, 2083, 2087, 8443, 443)",
+    ),
+    rtc: t("Только активные звонки RTC (авто)", "Active RTC calls only (auto)"),
+    rtc2096: "Discord RTC · TCP 2096",
+    rtc2053: "Discord RTC · TCP 2053",
+    rtc2083: "Discord RTC · TCP 2083",
+    rtc2087: "Discord RTC · TCP 2087",
+    rtc8443: "Discord RTC · TCP 8443",
+    gateway: "Discord Gateway · TCP 443",
+  };
+  const portTarget = E(
+    "select",
+    {},
+    Object.keys(longTargets).map((id) =>
+      E("option", { value: id }, [longTargets[id]]),
+    ),
   );
   const duration = E("select", {}, [
-    E("option", { value: "300" }, [t("5 минут", "5 minutes")]),
-    E("option", { value: "600" }, [t("10 минут", "10 minutes")]),
+    E("option", { value: "300" }, [t("5 минут (только проверка)", "5 minutes (check only)")]),
+    E("option", { value: "600" }, [t("10 минут (только проверка)", "10 minutes (check only)")]),
+    E("option", { value: "300:auto" }, [t("5 минут · применить лучший", "5 minutes · auto-apply best")]),
+    E("option", { value: "600:auto" }, [t("10 минут · применить лучший", "10 minutes · auto-apply best")]),
   ]);
   const run = E(
     "button",
     { type: "button", class: "cbi-button cbi-button-action" },
-    [t("Проверить стабильность", "Check stability")],
+    [t("Найти порты и проверить стабильность", "Scan ports & check stability")],
   );
   const stop = E(
     "button",
@@ -528,12 +550,13 @@ function makeEndurance() {
     line(
       "la-note",
       t(
-        "Запускается отдельно от автопереключения. Сначала проверяется HELLO, затем непрерывность TLS на двух адресах. Нужна активная демонстрация на 2053. Тест не меняет профиль и не проверяет картинку у зрителя.",
-        "Runs independently. Checks HELLO, then TLS continuity on two addresses. Requires a stream on port 2053. Leaves profiles unchanged and cannot verify viewer playback.",
+        "Автоматически сканирует живые соединения Discord по всем портам (2096, 2053, 2083, 2087, 8443, 443; без звонка проверяет Gateway 443), тестирует удержание TLS без повторов TCP (RTO) и выбирает самую стабильную стратегию.",
+        "Automatically scans live Discord connections across all ports (2096, 2053, 2083, 2087, 8443, 443; falls back to Gateway 443 when idle), tests long TLS continuity with zero TCP RTOs, and selects the most stable strategy.",
       ),
     ),
     E("div", { class: "la-tools" }, [
-      E("label", {}, [t("Длительность", "Duration"), duration]),
+      E("label", {}, [t("Поиск соединений / порт", "Connection discovery / port"), portTarget]),
+      E("label", {}, [t("Длительность и применение", "Duration & apply"), duration]),
       run,
       stop,
     ]),
@@ -541,12 +564,12 @@ function makeEndurance() {
   ]);
   const verdicts = {
     candidate: t(
-      "Кандидат для проверки в реальном звонке",
-      "Candidate for a live call",
+      "Найдена более стабильная стратегия",
+      "More stable strategy found",
     ),
     keep: t(
-      "Сохранённый профиль выдержал тест",
-      "Saved profile passed the test",
+      "Сохранённый профиль выдержал тест лучше всех",
+      "Saved profile is the most stable",
     ),
     inconclusive: t(
       "Надёжного кандидата определить не удалось",
@@ -559,7 +582,7 @@ function makeEndurance() {
     panelVisible = true;
   function controls() {
     const canWrite = isWritable();
-    duration.disabled = pending || running || !canWrite;
+    portTarget.disabled = duration.disabled = pending || running || !canWrite;
     run.disabled = pending || running || !canWrite;
     stop.disabled = pending || !running || !canWrite;
     run.hidden = !canWrite;
@@ -568,6 +591,31 @@ function makeEndurance() {
   function draw(s) {
     const view = [line("la-status", phases[s.phase] || phases.idle)];
     if (s.error) view.push(line("la-error", messages[s.error] || s.error));
+    const chips = [];
+    if (s.host && s.port) {
+      chips.push(chip(t("Тестируется: ", "Testing: ") + s.host + ":" + s.port, "ok"));
+    }
+    if (Array.isArray(s.discovered_ports) && s.discovered_ports.length) {
+      chips.push(
+        chip(
+          t("Найденные порты: TCP ", "Discovered ports: TCP ") +
+            s.discovered_ports.join(", "),
+          "ok",
+        ),
+      );
+    }
+    if (chips.length) view.push(E("div", { class: "la-chips" }, chips));
+    if (s.applied) {
+      view.push(
+        line(
+          "la-result",
+          t(
+            "Самая стабильная стратегия автоматически применена в секцию ",
+            "Most stable strategy automatically applied to section ",
+          ) + (s.section || "discord"),
+        ),
+      );
+    }
     if (s.duration && s.phase !== "starting") {
       const elapsed = Math.min(s.elapsed || 0, s.duration);
       view.push(
@@ -585,6 +633,10 @@ function makeEndurance() {
     if (s.rows && s.rows.length) {
       const cards = s.rows.map((r, i) => {
         const name = i ? r.id : r.id + t(" · сохранён", " · saved");
+        const totalRto = (r.samples || []).reduce(
+          (sum, sample) => sum + (Number(sample.rto) || 0),
+          0,
+        );
         const info = [
           line("la-status", name),
           line(
@@ -596,7 +648,9 @@ function makeEndurance() {
               t(" · выдержали ", " · held ") +
               r.ok +
               "/" +
-              s.addresses,
+              s.addresses +
+              " · RTO " +
+              totalRto,
           ),
         ];
         for (const [j, sample] of (r.samples || []).entries()) {
@@ -621,8 +675,8 @@ function makeEndurance() {
         line(
           "la-note",
           t(
-            "HTTP 403 показывает, что узел ответил на запрос без авторизации. RTO — тайм-ауты повторной передачи TCP. Доступ к видео оценивается отдельно.",
-            "HTTP 403 shows a response to an unauthenticated request. RTO indicates a TCP retransmission timeout. Playback needs a separate check.",
+            "HTTP 403 показывает, что узел ответил на запрос без авторизации. RTO — тайм-ауты повторной передачи TCP. Чем меньше RTO и больше удержаний — тем стабильнее стратегия.",
+            "HTTP 403 shows a response to an unauthenticated request. RTO indicates TCP retransmission timeouts. Fewer RTOs and more held connections mean higher stability.",
           ),
         ),
       );
@@ -634,6 +688,31 @@ function makeEndurance() {
           [verdicts[s.decision], s.winner].filter(Boolean).join(" · "),
         ),
       );
+    if (
+      typeof onApplyStrategy === "function" &&
+      isWritable() &&
+      !s.running &&
+      !s.applied &&
+      s.decision === "candidate" &&
+      (s.merged_strategy || s.profile)
+    ) {
+      view.push(
+        E("div", { class: "la-actions" }, [
+          E(
+            "button",
+            {
+              type: "button",
+              class: "cbi-button cbi-button-save",
+              click: () => onApplyStrategy(s.section || "discord"),
+            },
+            [
+              t("Применить самую стабильную стратегию", "Apply most stable strategy") +
+                (s.section ? " (" + s.section + ")" : ""),
+            ],
+          ),
+        ]),
+      );
+    }
     report.replaceChildren(...view);
   }
   async function request(cmd, args = []) {
@@ -648,7 +727,10 @@ function makeEndurance() {
       const s = JSON.parse(res.stdout);
       if (!s.phase && !s.error) throw new Error();
       running = !!s.running || s.error === "busy";
-      if (s.duration && running) duration.value = String(s.duration);
+      if (s.target && longTargets[s.target] && running) portTarget.value = s.target;
+      if (s.duration && running) {
+        duration.value = String(s.duration) + (s.automatic ? ":auto" : "");
+      }
       draw(s);
       if (running) refresh = cmd === "dpi_long_stop" ? 1000 : 5000;
     } catch (e) {
@@ -663,7 +745,7 @@ function makeEndurance() {
         timer = setTimeout(() => request("dpi_long_status"), refresh);
     }
   }
-  run.onclick = () => request("dpi_long_start", ["rtc2053", duration.value]);
+  run.onclick = () => request("dpi_long_start", [portTarget.value, duration.value]);
   stop.onclick = () => request("dpi_long_stop");
   panel.ontoggle = () => {
     if (panel.open && panelVisible) request("dpi_long_status");
@@ -724,7 +806,7 @@ function makePanel() {
     notice,
     report,
     sectionsBox,
-    makeEndurance(),
+    makeEndurance((secName) => void applyStrategy(secName)),
   ]);
   let visible = false,
     pending = false,

@@ -1054,6 +1054,7 @@ var logIn;
     AvailableMethods2["COMPONENT_UPDATE_CHECK_CACHE"] = "component_update_check_cache";
     AvailableMethods2["SUBSCRIPTION_UPDATE_ASYNC"] = "subscription_update_async";
     AvailableMethods2["SUBSCRIPTION_UPDATE_STATUS"] = "subscription_update_status";
+    AvailableMethods2["SELECT_SECTION_OUTBOUND"] = "select_section_outbound";
   })(AvailableMethods = logIn2.AvailableMethods || (logIn2.AvailableMethods = {}));
   let AvailableClashAPIMethods;
   ((AvailableClashAPIMethods2) => {
@@ -2264,7 +2265,7 @@ function renderDefaultState({
                 "aria-label": _("URLTest details"),
                 click: (event) => {
                   event.stopPropagation();
-                  onShowUrlTestInfo(outbound);
+                  onShowUrlTestInfo(outbound, section);
                 }
               },
               renderInfoIcon24()
@@ -2280,7 +2281,7 @@ function renderDefaultState({
                 "aria-label": _("Priority details"),
                 click: (event) => {
                   event.stopPropagation();
-                  onShowPriorityInfo(outbound);
+                  onShowPriorityInfo(outbound, section);
                 }
               },
               renderInfoIcon24()
@@ -2962,6 +2963,24 @@ var LogHorizonShellMethods = {
     group,
     proxy
   ]),
+  selectSectionOutbound: async (section, proxy) => {
+    const response = await executeShellCommand({
+      command: "/usr/bin/loghorizon",
+      args: [logIn.AvailableMethods.SELECT_SECTION_OUTBOUND, section, proxy],
+      timeout: UI_ACTION_RPC_TIMEOUT_MS
+    });
+    const parsed = parseJsonObjectOutput(response.stdout);
+    if ((response.code ?? 0) !== 0 || !parsed?.ok) {
+      return {
+        success: false,
+        error: parsed?.error || response.stderr || _("Failed to switch proxy")
+      };
+    }
+    return {
+      success: true,
+      data: parsed
+    };
+  },
   closeClashApiConnection: async (connectionId) => callBaseMethod(logIn.AvailableMethods.CLASH_API, [
     logIn.AvailableClashAPIMethods.CLOSE_CONNECTION,
     connectionId
@@ -6681,7 +6700,7 @@ function renderUrlTestCopyButton(title, onClick) {
     renderCopyIcon24()
   );
 }
-function renderUrlTestInfoModal(outbound) {
+function renderUrlTestInfoModal(outbound, section) {
   const info = outbound.urlTestInfo;
   if (!info) {
     return E("div", {}, _("URLTest details are unavailable"));
@@ -6765,12 +6784,42 @@ function renderUrlTestInfoModal(outbound) {
                   )
                 ]
               ),
-              member.canCopyLink ? renderUrlTestCopyButton(_("Copy proxy link"), (event) => {
-                event.preventDefault();
-                handleCopyOutbound(member);
-              }) : E("span", {
-                class: "lgh_dashboard-page__urltest-details__copy-placeholder"
-              })
+              E(
+                "div",
+                {
+                  class: "lgh_dashboard-page__urltest-details__row-actions"
+                },
+                [
+                  ...section?.withTagSelect && member.code ? [
+                    E(
+                      "button",
+                      {
+                        type: "button",
+                        class: "btn cbi-button cbi-button-save lgh_dashboard-page__urltest-details__select-button",
+                        title: _("Select"),
+                        click: (event) => {
+                          event.preventDefault();
+                          void handleSelectSubscriptionMember(
+                            section,
+                            member.code,
+                            member.displayName || member.code
+                          );
+                        }
+                      },
+                      _("Select")
+                    )
+                  ] : [],
+                  member.canCopyLink ? renderUrlTestCopyButton(
+                    _("Copy proxy link"),
+                    (event) => {
+                      event.preventDefault();
+                      handleCopyOutbound(member);
+                    }
+                  ) : E("span", {
+                    class: "lgh_dashboard-page__urltest-details__copy-placeholder"
+                  })
+                ]
+              )
             ]
           )
         ) : [
@@ -6797,13 +6846,36 @@ function renderUrlTestInfoModal(outbound) {
     ])
   ]);
 }
-function handleShowUrlTestInfo(outbound) {
+async function handleSelectSubscriptionMember(section, tag, displayName) {
+  ui.hideModal();
+  setSelectorSwitching(section.sectionName, tag);
+  try {
+    const response = await LogHorizonShellMethods.selectSectionOutbound(
+      section.sectionName,
+      tag
+    );
+    if (!response.success) {
+      showToast(response.error || _("Failed to switch proxy"), "error");
+      return;
+    }
+    showToast(`${_("Selected")}: ${displayName}`, "success");
+    await fetchDashboardSections({ force: true });
+  } catch (error) {
+    showToast(
+      error instanceof Error && error.message ? error.message : _("Failed to switch proxy"),
+      "error"
+    );
+  } finally {
+    setSelectorSwitching(section.sectionName);
+  }
+}
+function handleShowUrlTestInfo(outbound, section) {
   if (!outbound.urlTestInfo) {
     return;
   }
   ui.showModal(
     `${_("URLTest details")}: ${outbound.urlTestInfo.displayName || outbound.displayName}`,
-    renderUrlTestInfoModal(outbound)
+    renderUrlTestInfoModal(outbound, section)
   );
 }
 function renderPrioritySelectedValue(info) {
@@ -6864,7 +6936,7 @@ function renderPriorityMemberName(member) {
     )
   ];
 }
-function renderPriorityInfoModal(outbound) {
+function renderPriorityInfoModal(outbound, section) {
   const info = outbound.priorityInfo;
   if (!info) {
     return E("div", {}, _("Priority details are unavailable"));
@@ -6974,12 +7046,42 @@ function renderPriorityInfoModal(outbound) {
                   )
                 ]
               ),
-              member.canCopyLink ? renderUrlTestCopyButton(_("Copy proxy link"), (event) => {
-                event.preventDefault();
-                handleCopyOutbound(member);
-              }) : E("span", {
-                class: "lgh_dashboard-page__urltest-details__copy-placeholder"
-              })
+              E(
+                "div",
+                {
+                  class: "lgh_dashboard-page__urltest-details__row-actions"
+                },
+                [
+                  ...section?.withTagSelect && member.code ? [
+                    E(
+                      "button",
+                      {
+                        type: "button",
+                        class: "btn cbi-button cbi-button-save lgh_dashboard-page__urltest-details__select-button",
+                        title: _("Select"),
+                        click: (event) => {
+                          event.preventDefault();
+                          void handleSelectSubscriptionMember(
+                            section,
+                            member.code,
+                            member.displayName || member.code
+                          );
+                        }
+                      },
+                      _("Select")
+                    )
+                  ] : [],
+                  member.canCopyLink ? renderUrlTestCopyButton(
+                    _("Copy proxy link"),
+                    (event) => {
+                      event.preventDefault();
+                      handleCopyOutbound(member);
+                    }
+                  ) : E("span", {
+                    class: "lgh_dashboard-page__urltest-details__copy-placeholder"
+                  })
+                ]
+              )
             ]
           )
         ) : [
@@ -7006,13 +7108,13 @@ function renderPriorityInfoModal(outbound) {
     ])
   ]);
 }
-function handleShowPriorityInfo(outbound) {
+function handleShowPriorityInfo(outbound, section) {
   if (!outbound.priorityInfo) {
     return;
   }
   ui.showModal(
     `${_("Priority details")}: ${outbound.priorityInfo.displayName || outbound.displayName}`,
-    renderPriorityInfoModal(outbound)
+    renderPriorityInfoModal(outbound, section)
   );
 }
 async function handleUpdateSubscription(section) {
@@ -7181,11 +7283,11 @@ async function renderSectionsWidget() {
       onCopyOutbound: (_section, outbound) => {
         handleCopyOutbound(outbound);
       },
-      onShowUrlTestInfo: (outbound) => {
-        handleShowUrlTestInfo(outbound);
+      onShowUrlTestInfo: (outbound, currentSection) => {
+        handleShowUrlTestInfo(outbound, currentSection);
       },
-      onShowPriorityInfo: (outbound) => {
-        handleShowPriorityInfo(outbound);
+      onShowPriorityInfo: (outbound, currentSection) => {
+        handleShowPriorityInfo(outbound, currentSection);
       },
       onUpdateSubscription: (section2) => {
         void handleUpdateSubscription(section2);
@@ -8028,7 +8130,7 @@ var styles = `
 
 .lgh_dashboard-page__urltest-details__row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(54px, max-content) 20px;
+    grid-template-columns: minmax(0, 1fr) minmax(54px, max-content) auto;
     align-items: center;
     gap: 8px;
     width: 100%;
@@ -8038,6 +8140,21 @@ var styles = `
     border: 1px solid transparent;
     border-bottom: 1px solid var(--border-color-low, #eee);
     border-radius: 4px;
+}
+
+.lgh_dashboard-page__urltest-details__row-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.lgh_dashboard-page__urltest-details__select-button {
+    min-height: 24px;
+    padding: 2px 10px;
+    font-size: 12px;
+    line-height: 1.3;
+    border-radius: 999px;
 }
 
 .lgh_dashboard-page__urltest-details__row--active {
@@ -16475,6 +16592,16 @@ ${PartialStyles}
 .lh-shell .table .th {
     padding: 10px 12px;
     vertical-align: middle;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+.lh-shell .table .td:first-child,
+.lh-shell .table .th:first-child,
+.lh-shell .cbi-section-table .td:first-child,
+.lh-shell .cbi-section-table .th:first-child {
+    background: transparent !important;
+    box-shadow: none !important;
 }
 
 .lh-shell .cbi-section-table .th,
@@ -16755,6 +16882,25 @@ body.modal-overlay-active > #modal_overlay > .modal.cbi-modal {
     width: min(1180px, calc(100vw - 32px)) !important;
     max-width: min(1180px, calc(100vw - 32px)) !important;
     box-sizing: border-box !important;
+    background: #1e1f20 !important;
+    color: #e3e3e3 !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    border-radius: 20px !important;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.56) !important;
+}
+
+body.modal-overlay-active > #modal_overlay > .modal.cbi-modal .cbi-value-title,
+body.modal-overlay-active > #modal_overlay > .modal.cbi-modal .cbi-value-description {
+    color: #c4c7c5 !important;
+}
+
+body.modal-overlay-active > #modal_overlay > .modal.cbi-modal input:not([type="checkbox"]):not([type="radio"]),
+body.modal-overlay-active > #modal_overlay > .modal.cbi-modal select,
+body.modal-overlay-active > #modal_overlay > .modal.cbi-modal textarea {
+    background: #131314 !important;
+    color: #e3e3e3 !important;
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+    border-radius: 10px;
 }
 
 body.modal-overlay-active > #modal_overlay > .modal.cbi-modal > h4 {

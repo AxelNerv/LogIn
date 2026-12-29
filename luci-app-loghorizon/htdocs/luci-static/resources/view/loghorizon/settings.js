@@ -1,5 +1,6 @@
 "use strict";
 "require form";
+"require fs";
 "require uci";
 "require baseclass";
 "require tools.widgets as widgets";
@@ -876,6 +877,365 @@ function createSettingsContent(section, capabilities) {
       }
     }
     return true;
+  };
+
+  o = section.option(
+    form.Flag,
+    "smart_detect_enabled",
+    _("16 KB Auto-Detector (Smart Detect)"),
+    _(
+      "Watch direct-out TCP/TLS connections via Clash API for 10-36 KB TSPU stalls, verify direct vs proxy with a WAN canary, and route confirmed domains without restarting sing-box. UDP/games are untouched.",
+    ),
+  );
+  o.default = "0";
+  o.rmempty = false;
+
+  o = section.option(
+    form.ListValue,
+    "smart_detect_mode",
+    _("16 KB Auto-Detector mode"),
+    _(
+      "Choose whether confirmed 16 KB stalled domains are only suggested for manual review or automatically hot-reloaded into the target connection.",
+    ),
+  );
+  o.depends("smart_detect_enabled", "1");
+  o.value("suggest", _("Suggest only (manual approval)"));
+  o.value("auto", _("Auto-route via proxy (hot reload)"));
+  o.default = "suggest";
+  o.rmempty = false;
+
+  o = section.option(
+    form.ListValue,
+    "smart_detect_target",
+    _("16 KB Auto-Detector target section"),
+    _(
+      "Connection section used to verify and route confirmed 16 KB stalled domains.",
+    ),
+  );
+  o.depends("smart_detect_enabled", "1");
+  o.default = "";
+  o.rmempty = true;
+  o.load = function (section_id) {
+    this.keylist = [];
+    this.vallist = [];
+    this.value("", _("Auto (first enabled connection section)"));
+    const sections = this.map?.data?.state?.values?.[UCI_PACKAGE] ?? {};
+    for (const secName in sections) {
+      const sec = sections[secName];
+      if (
+        sec &&
+        sec[".type"] === "section" &&
+        sec.enabled !== "0" &&
+        isDownloadSectionAction(sec.action)
+      ) {
+        this.value(secName, sec.label || secName);
+      }
+    }
+    return uci.get(UCI_PACKAGE, section_id, "smart_detect_target") || "";
+  };
+  o.write = function (section_id, value) {
+    const normalized = `${value || ""}`.trim();
+    if (normalized) {
+      uci.set(UCI_PACKAGE, section_id, "smart_detect_target", normalized);
+    } else {
+      uci.unset(UCI_PACKAGE, section_id, "smart_detect_target");
+    }
+  };
+  o.remove = function (section_id) {
+    uci.unset(UCI_PACKAGE, section_id, "smart_detect_target");
+  };
+
+  o = section.option(
+    form.DummyValue,
+    "_smart_detect_panel",
+    _("16 KB Auto-Detector management"),
+  );
+  o.rawhtml = true;
+  o.cfgvalue = function () {
+    const en = /^en/i.test(document.documentElement.lang || "");
+    const tr = (ru, english) => (en ? english : ru);
+    const canWrite =
+      typeof L === "undefined" ||
+      typeof L.hasViewPermission !== "function" ||
+      !!L.hasViewPermission();
+
+    const statusLine = E("div", { class: "lh-dpi-auto-note" }, [
+      tr(
+        "Нажми «Обновить статус 16 КБ», чтобы посмотреть найденные и изученные домены, или проверь домен вручную.",
+        "Click Refresh 16 KB status to inspect pending suggestions and learned domains, or probe a domain manually.",
+      ),
+    ]);
+    const listWrap = E("div", {
+      style: "display:grid;gap:8px;margin-top:8px",
+    });
+    const probeInput = E("input", {
+      type: "text",
+      class: "cbi-input-text",
+      placeholder: "example.com",
+      style: "min-width:200px;flex:1 1 200px",
+    });
+
+    async function runCmd(args) {
+      const res = await fs.exec("/usr/bin/loghorizon", args);
+      const raw = `${res.stdout || ""}`.trim();
+      let data = {};
+      try {
+        data = JSON.parse(raw.split("\n").pop() || "{}");
+      } catch {
+        data = {};
+      }
+      return { code: res.code, data };
+    }
+
+    function renderData(data) {
+      const enabledLabel = data.enabled
+        ? tr("Включён", "Enabled")
+        : tr("Выключен", "Disabled");
+      const modeLabel =
+        data.mode === "auto"
+          ? tr("Авто", "Auto")
+          : tr("Только предложения", "Suggest");
+      const targetLabel = data.target || tr("не выбрана", "none");
+      const learned = Array.isArray(data.learned) ? data.learned : [];
+      const suggestions = Array.isArray(data.suggestions)
+        ? data.suggestions
+        : [];
+      statusLine.textContent =
+        `${tr("Статус", "Status")}: ${enabledLabel} · ${tr("Режим", "Mode")}: ${modeLabel} · ${tr("Секция", "Target")}: ${targetLabel} · ${tr("Изучено", "Learned")}: ${learned.length} · ${tr("Предложений", "Suggestions")}: ${suggestions.length}`;
+
+      const nodes = [];
+      if (suggestions.length) {
+        nodes.push(
+          E("div", { class: "lh-dpi-auto-note" }, [
+            E("strong", {}, [
+              tr("Кандидаты (16 КБ залипание)", "Suggestions (16 KB stall)"),
+            ]),
+          ]),
+        );
+        for (const item of suggestions) {
+          const dom = item.domain || item.host || "";
+          if (!dom) continue;
+          const rowBtns = [];
+          if (canWrite) {
+            rowBtns.push(
+              E(
+                "button",
+                {
+                  type: "button",
+                  class: "cbi-button cbi-button-save",
+                  click: async () => {
+                    statusLine.textContent =
+                      tr("Добавляем домен… ", "Approving domain… ") + dom;
+                    await runCmd(["smart_detect_approve", dom]);
+                    await loadStatus();
+                  },
+                },
+                [tr("Одобрить", "Approve")],
+              ),
+            );
+            rowBtns.push(
+              E(
+                "button",
+                {
+                  type: "button",
+                  class: "cbi-button cbi-button-reset",
+                  click: async () => {
+                    await runCmd(["smart_detect_forget", dom]);
+                    await loadStatus();
+                  },
+                },
+                [tr("Скрыть", "Dismiss")],
+              ),
+            );
+          }
+          nodes.push(
+            E(
+              "div",
+              {
+                class: "lh-dpi-auto-actions",
+                style: "align-items:center;justify-content:space-between",
+              },
+              [
+                E("span", {}, [
+                  dom + (item.reason ? ` (${item.reason})` : ""),
+                ]),
+                E("div", { class: "lh-dpi-auto-actions" }, rowBtns),
+              ],
+            ),
+          );
+        }
+      }
+
+      if (learned.length) {
+        nodes.push(
+          E("div", { class: "lh-dpi-auto-note" }, [
+            E("strong", {}, [tr("Изученные домены", "Learned domains")]),
+          ]),
+        );
+        for (const item of learned) {
+          const dom = item.domain || "";
+          if (!dom) continue;
+          const rowNodes = [
+            E("span", {}, [
+              dom + (item.exact ? " [exact]" : ""),
+            ]),
+          ];
+          if (canWrite) {
+            rowNodes.push(
+              E(
+                "button",
+                {
+                  type: "button",
+                  class: "cbi-button cbi-button-reset",
+                  click: async () => {
+                    statusLine.textContent =
+                      tr("Удаляем домен… ", "Removing domain… ") + dom;
+                    await runCmd(["smart_detect_forget", dom]);
+                    await loadStatus();
+                  },
+                },
+                [tr("Удалить", "Remove")],
+              ),
+            );
+          }
+          nodes.push(
+            E(
+              "div",
+              {
+                class: "lh-dpi-auto-actions",
+                style: "align-items:center;justify-content:space-between",
+              },
+              rowNodes,
+            ),
+          );
+        }
+      }
+
+      if (!nodes.length) {
+        nodes.push(
+          E("div", { class: "lh-dpi-auto-note" }, [
+            tr(
+              "Пока нет изученных доменов или активных 16 КБ кандидатов.",
+              "No learned domains or pending 16 KB candidates yet.",
+            ),
+          ]),
+        );
+      }
+      listWrap.replaceChildren(...nodes);
+    }
+
+    async function loadStatus() {
+      refreshBtn.disabled = true;
+      try {
+        const { code, data } = await runCmd(["smart_detect_status"]);
+        if (code !== 0 || !data || data.ok === false) {
+          statusLine.textContent = tr(
+            "Не удалось получить статус Smart Detect.",
+            "Failed to read Smart Detect status.",
+          );
+          return;
+        }
+        renderData(data);
+      } catch {
+        statusLine.textContent = tr(
+          "Ошибка чтения статуса Smart Detect.",
+          "Smart Detect status error.",
+        );
+      } finally {
+        refreshBtn.disabled = false;
+      }
+    }
+
+    const refreshBtn = E(
+      "button",
+      {
+        type: "button",
+        class: "cbi-button cbi-button-action",
+        click: () => void loadStatus(),
+      },
+      [tr("Обновить статус 16 КБ", "Refresh 16 KB status")],
+    );
+
+    const probeBtn = E(
+      "button",
+      {
+        type: "button",
+        class: "cbi-button cbi-button-save",
+        click: async () => {
+          const host = `${probeInput.value || ""}`.trim();
+          if (!host) return;
+          probeBtn.disabled = true;
+          statusLine.textContent =
+            tr("Проверяем домен на 16 КБ… ", "Probing domain for 16 KB stall… ") +
+            host;
+          try {
+            const { data } = await runCmd(["smart_detect_probe", host]);
+            statusLine.textContent =
+              `${host}: ${data.state || data.error || tr("готово", "done")}` +
+              (data.reason ? ` (${data.reason})` : "");
+            if (data.state === "confirmed" || data.added || data.suggested) {
+              await loadStatus();
+            }
+          } catch {
+            statusLine.textContent = tr(
+              "Ошибка проверки домена.",
+              "Domain probe failed.",
+            );
+          } finally {
+            probeBtn.disabled = false;
+          }
+        },
+      },
+      [tr("Проверить домен на 16 КБ", "Probe domain for 16 KB")],
+    );
+
+    const clearBtn = E(
+      "button",
+      {
+        type: "button",
+        class: "cbi-button cbi-button-remove",
+        click: async () => {
+          if (
+            !window.confirm(
+              tr(
+                "Очистить все изученные домены Smart Detect?",
+                "Clear all learned Smart Detect domains?",
+              ),
+            )
+          ) {
+            return;
+          }
+          clearBtn.disabled = true;
+          try {
+            await runCmd(["smart_detect_clear"]);
+            await loadStatus();
+          } finally {
+            clearBtn.disabled = false;
+          }
+        },
+      },
+      [tr("Очистить изученные", "Clear learned")],
+    );
+
+    const actionsRow = [refreshBtn];
+    if (canWrite) {
+      actionsRow.push(clearBtn);
+    }
+
+    return E("div", { class: "lh-dpi-auto-box" }, [
+      statusLine,
+      E("div", { class: "lh-dpi-auto-actions" }, actionsRow),
+      ...(canWrite
+        ? [
+            E(
+              "div",
+              { class: "lh-dpi-auto-actions", style: "align-items:center" },
+              [probeInput, probeBtn],
+            ),
+          ]
+        : []),
+      listWrap,
+    ]);
   };
 }
 

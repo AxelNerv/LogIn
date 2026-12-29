@@ -16,9 +16,13 @@ local nft = "/usr/sbin/nft"
 local cli = "/usr/bin/loghorizon"
 local lib_dir = os.getenv("LOGHORIZON_LIB") or "/usr/lib/loghorizon"
 local targets = {
-    discord_full=0, all_auto=0,
+    auto=0, discord_full=0, all_auto=0,
     rtc=0, gateway=443, rtc2053=2053, rtc2083=2083, rtc2087=2087,
     rtc2096=2096, rtc8443=8443, youtube=443
+}
+local endurance_targets = {
+    auto=true, rtc=true, gateway=true,
+    rtc2053=true, rtc2083=true, rtc2087=true, rtc2096=true, rtc8443=true,
 }
 local rounds, max_runtime = 5, 180
 local function check(test, why)
@@ -1535,6 +1539,56 @@ local function new_controller()
         end
     })
 end
+local function resolve_discord_tcp_section()
+    local secs = list_zapret_sections()
+    for _, sec in ipairs(secs) do
+        if sec.enabled and sec.id == "discord" and not is_udp_only_section(sec.id) then
+            return sec.id
+        end
+    end
+    for _, sec in ipairs(secs) do
+        if sec.enabled and not is_udp_only_section(sec.id) then
+            local lid = sec.id:lower()
+            local lbl = (sec.label or ""):lower()
+            if lid:find("discord", 1, true) or lbl:find("discord", 1, true) or
+               (sec.community_lists or ""):lower():find("discord", 1, true) then
+                return sec.id
+            end
+        end
+    end
+    return "discord"
+end
+local function discover_discord_endurance_target(section_name, allow_gateway_fallback)
+    local ok_conn, raw_conn = pcall(run, {cli, "clash_api", "get_connections"}, "no_rtc", 2097152)
+    local conn_data = ok_conn and decode(raw_conn) or nil
+    local scan = scan_discord_connections(conn_data, section_name)
+    local ports, seen_p = {}, {}
+    for _, ep in ipairs(scan.rtc_endpoints) do
+        if not seen_p[ep.port] then
+            seen_p[ep.port] = true
+            ports[#ports + 1] = ep.port
+        end
+    end
+    if #scan.rtc_endpoints > 0 then
+        local best = scan.rtc_endpoints[1]
+        return {
+            host = best.host,
+            port = best.port,
+            kind = "rtc",
+            discovered_ports = ports,
+        }
+    end
+    if allow_gateway_fallback then
+        local gw = scan.gateway_hosts[1] or "gateway.discord.gg"
+        return {
+            host = gw,
+            port = 443,
+            kind = "gateway",
+            discovered_ports = { 443 },
+        }
+    end
+    return nil
+end
 local function session(s,controller)
     if s.duration then
         local path=check(arg[0]:match("^(.*[/])"),"missing_runtime").."dpi_endurance.lua"
@@ -1546,7 +1600,30 @@ local function session(s,controller)
             check=check,n=n,uptime=uptime,now=now,sleep=sleep,launch=launch,reap=reap,
             host=target_host,addresses=addresses,profiles=profiles,setup=setup,
             counts=count_packets,probe=probe,
-            publish=publish,cancelled=cancelled
+            publish=publish,cancelled=cancelled,
+            resolve_section=resolve_discord_tcp_section,
+            discover=discover_discord_endurance_target,
+            merge_strategy=function(sec_name, port, block)
+                return merge_nfqws_block(effective_section_nfqws_opt(uci_get(sec_name, "nfqws_opt")), port, block)
+            end,
+            apply_strategy=function(sec_name, strat, st)
+                local ok_ap = apply_section_strategy(sec_name, strat, {
+                    winner = st.winner,
+                    target = "long:" .. tostring(st.target or "auto"),
+                    scanned = { host = st.host, rtc_ports = st.discovered_ports },
+                })
+                return ok_ap == true
+            end,
+            record_recommendation=function(sec_name, st)
+                local is_cand = st.decision == "candidate" and type(st.merged_strategy) == "string" and st.merged_strategy ~= ""
+                record_section_auto_state(sec_name, {
+                    winner = st.winner,
+                    decision = st.decision,
+                    recommended_strategy = is_cand and st.merged_strategy or nil,
+                    applied = false,
+                    target = "long:" .. tostring(st.target or "auto"),
+                }, is_cand and {} or { "recommended_strategy" })
+            end,
         })
         cleanup(job)
         if not good then error(why,0) end
@@ -1719,19 +1796,33 @@ local function valid_target(target)
 end
 local function start(target, mode)
     local automatic = mode == "auto"
+    local long_dur = nil
     if endurance then
-        check(target=="rtc2053" and (mode=="300" or mode=="600"),"invalid")
+        if target == "" or target == nil then target = "auto" end
+        local dur_str, auto_flag = tostring(mode or ""):match("^(300|600)(:auto)?$")
+        if not dur_str then
+            if mode == "300" or mode == "600" then
+                dur_str = mode
+            elseif mode == "300:auto" then
+                dur_str, auto_flag = "300", ":auto"
+            elseif mode == "600:auto" then
+                dur_str, auto_flag = "600", ":auto"
+            end
+        end
+        check(endurance_targets[target] == true and dur_str ~= nil, "invalid")
+        long_dur = tonumber(dur_str)
+        automatic = auto_flag == ":auto"
     else
         check(valid_target(target) and (mode=="once" or mode=="hour" or mode=="watch" or automatic),"invalid")
     end
     local lock=check(n.open(dir.."/lock","w","600"),"storage")
     check(lock:lock("tlock"),"busy")
     check(not running().running,"busy")
-    local use_switch = automatic and target ~= "discord_full" and target ~= "youtube" and target ~= "all_auto" and target:sub(1, 8) ~= "section:"
+    local use_switch = (not endurance) and automatic and target ~= "discord_full" and target ~= "youtube" and target ~= "all_auto" and target:sub(1, 8) ~= "section:"
     local controller = use_switch and new_controller() or nil
     local s={target=target,port=targets[target] or 443,phase="starting",running=true,started=os.time(),
         automatic=automatic,job=token(),history={},cycles=(mode=="watch" or automatic) and 0 or mode=="hour" and 4 or 1,cycle=1}
-    if endurance then s.duration=tonumber(mode) end
+    if endurance then s.duration=long_dur; s.cycles=1 end
     local pid=check(n.fork(),"fork")
     if pid==0 then
         lock:close()

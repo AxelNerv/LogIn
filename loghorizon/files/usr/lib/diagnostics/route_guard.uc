@@ -193,7 +193,9 @@ function analyze_sections(raw_sections) {
             ports: section_ports(sec),
             domains: section_domains(sec),
             cidrs: section_cidrs(sec),
-            communities: connections.community_lists(sec)
+            communities: connections.community_lists(sec),
+            domain_ip_lists: list_option(sec, "domain_ip_lists"),
+            nfqws_opt: as_string(option(sec, "nfqws_opt", ""))
         });
     }
 
@@ -285,6 +287,41 @@ function analyze_sections(raw_sections) {
                 }
             }
         }
+    }
+
+    // 6. Broad UDP DPI (discord-subnets.txt + 50000-65535) and unprotected Discord TCP check
+    let has_discord_udp_only = null;
+    let has_discord_tcp_dpi = false;
+    for (let sec in sections) {
+        let is_dpi = (sec.action == "zapret" || sec.action == "zapret2" || sec.action == "byedpi");
+        if (!is_dpi)
+            continue;
+        let lists_joined = lc(join(" ", sec.domain_ip_lists));
+        let has_discord_subnets = index(lists_joined, "discord-subnets") >= 0;
+        let has_wide_udp = index(sec.ports, "50000-65535") >= 0;
+        if (sec.action == "zapret" && has_discord_subnets && has_wide_udp) {
+            add_finding(
+                "broad_udp_dpi_subnets", "warning", sec.name, "", "discord-subnets.txt:50000-65535",
+                "Секция «" + sec.label + "» сочетает discord-subnets.txt (включает Cloudflare 104.16.0.0/12) и порты 50000-65535 — фейковые STUN-пакеты могут повышать пинг и вызывать потери пакетов в играх.",
+                "Section '" + sec.label + "' combines discord-subnets.txt (includes Cloudflare 104.16.0.0/12) with ports 50000-65535; fake STUN packets may add ping/packet loss in games."
+            );
+        }
+        let lname = lc(sec.name + " " + sec.label);
+        let is_discord_sec = index(lname, "discord") >= 0 || has_discord_subnets || index(sec.communities, "discord") >= 0;
+        if (is_discord_sec) {
+            let opt = sec.nfqws_opt;
+            if (sec.action == "zapret" && index(opt, "--filter-udp") >= 0 && index(opt, "--filter-tcp") < 0)
+                has_discord_udp_only = sec;
+            else
+                has_discord_tcp_dpi = true;
+        }
+    }
+    if (has_discord_udp_only != null && !has_discord_tcp_dpi) {
+        add_finding(
+            "discord_tcp_unprotected", "warning", has_discord_udp_only.name, "", "discord-tcp",
+            "Включена только UDP-секция голоса Discord («" + has_discord_udp_only.label + "»), но нет TCP-секции DPI для чата, видео и демонстрации экрана Discord.",
+            "Only Discord UDP voice ('" + has_discord_udp_only.label + "') is enabled; Discord TCP (chat, video, screen share) has no DPI bypass section."
+        );
     }
 
     let errors = 0;

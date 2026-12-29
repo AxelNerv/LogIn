@@ -59,4 +59,50 @@ for (const preset of catalog.presets) {
 }
 assert.equal(context.setDpiStrategyValue({cbid: id => id}, 'missing', 'new'), false);
 assert.equal(context.setDpiStrategyValue(null, 'zapret', 'new'), false);
-console.log('DPI preset textarea regression checks passed');
+
+// Regression: LuCI GridSection.renderMoreOptionsModal calls option.load()
+// and renderWidget() BEFORE map.root is assigned (map.root === undefined).
+// Calling opt.getUIElement() or map.findElement() then throws:
+// TypeError: Cannot read properties of undefined (reading 'querySelectorAll').
+const safeHelpers = source.slice(
+  source.indexOf('function safeGetUIElement('),
+  source.indexOf('\nfunction applyConflictState('),
+);
+const safeCtx = {};
+vm.createContext(safeCtx);
+vm.runInContext(safeHelpers, safeCtx);
+const unmountedOption = {
+  map: {
+    root: undefined,
+    findElement() {
+      return this.root.querySelectorAll('*');
+    },
+  },
+  getUIElement(sectionId) {
+    return this.map.findElement('id', sectionId);
+  },
+};
+assert.equal(safeCtx.safeGetUIElement(unmountedOption, 'youtube'), null);
+assert.equal(safeCtx.safeFindMapElement(unmountedOption, 'id', 'youtube'), null);
+const mountedOption = {
+  map: {
+    root: { querySelectorAll: () => ['el'] },
+    findElement(attr, val) {
+      return `${attr}:${val}`;
+    },
+  },
+  getUIElement(sectionId) {
+    return { id: sectionId, found: this.map.findElement('id', sectionId) };
+  },
+};
+assert.deepEqual(safeCtx.safeGetUIElement(mountedOption, 'youtube'), {
+  id: 'youtube',
+  found: 'id:youtube',
+});
+assert.equal(
+  source.includes('opt.getUIElement(sectionId)') &&
+    !source.includes('safeGetUIElement(opt, sectionId)'),
+  false,
+  'refreshDpiPresetOption must use safeGetUIElement',
+);
+console.log('DPI preset textarea & modal map.root guard regression checks passed');

@@ -53,7 +53,8 @@ const TWO_LEVEL_TLDS = {
     "com.sg": true, "com.mx": true, "com.ar": true, "com.pl": true
 };
 
-// Shared multi-tenant hosting suffixes: keep exact host instead of collapsing.
+// Shared multi-tenant hosting, CDN, gaming, and real-time voice/video suffixes:
+// keep exact host instead of collapsing to apex so latency-sensitive traffic is never hijacked.
 const SHARED_HOST_SUFFIXES = {
     "github.io": true, "githubusercontent.com": true,
     "pages.dev": true, "workers.dev": true, "r2.dev": true,
@@ -63,7 +64,12 @@ const SHARED_HOST_SUFFIXES = {
     "azurewebsites.net": true, "herokuapp.com": true,
     "firebaseapp.com": true, "web.app": true,
     "fly.dev": true, "onrender.com": true,
-    "trycloudflare.com": true, "ngrok-free.app": true
+    "trycloudflare.com": true, "ngrok-free.app": true,
+    "cloudflare.com": true, "cloudflare.net": true,
+    "akamaized.net": true, "fastly.net": true,
+    "steamserver.net": true, "steamstatic.com": true,
+    "discord.gg": true, "discord.media": true, "discordapp.net": true,
+    "googlevideo.com": true
 };
 
 const LOCAL_TLDS = {

@@ -48,7 +48,7 @@ function read(key) {
   }
 }
 
-function overview(serverNames, writable) {
+function overview(serverNames, serverPickers, writable) {
   const api = main.LogHorizonShellMethods;
   const stats = h("div", { class: "lc-stats" });
   const updated = note("");
@@ -175,12 +175,44 @@ function overview(serverNames, writable) {
     for (const [id, node] of serverNames) {
       const selector = proxies?.[routes.outboundTag(id)];
       const current = routes.safeLabel(selector?.now, empty);
+      const nestedNow =
+        selector?.now && proxies?.[selector.now]?.now
+          ? routes.safeLabel(proxies[selector.now].now, "")
+          : "";
+      const seen = new Set();
+      const options = [];
+      if (Array.isArray(selector?.all)) {
+        for (const tag of selector.all) {
+          if (tag && !seen.has(tag)) {
+            seen.add(tag);
+            options.push(tag);
+          }
+          const sub = proxies?.[tag];
+          if (
+            sub &&
+            (sub.type === "URLTest" || sub.type === "Fallback") &&
+            Array.isArray(sub.all)
+          ) {
+            for (const member of sub.all) {
+              if (member && !seen.has(member)) {
+                seen.add(member);
+                options.push(member);
+              }
+            }
+          }
+        }
+      }
       node.textContent =
         t("Выбрано · ", "Selected · ") +
         current +
-        (Array.isArray(selector?.all)
-          ? t(" / Вариантов · ", " / Options · ") + selector.all.length
+        (nestedNow && nestedNow !== current ? " → " + nestedNow : "") +
+        (options.length
+          ? t(" / Локаций · ", " / Locations · ") + options.length
           : "");
+      const updatePicker = serverPickers.get(id);
+      if (typeof updatePicker === "function") {
+        updatePicker(selector?.now || "", options);
+      }
     }
     lastUpdate = Number(time.value);
     sampled = now();
@@ -261,7 +293,8 @@ async function render(safetyPanel) {
   const rules = routes.rules(rows);
   const servers = routes.connections(rows, now());
   const serverNames = new Map();
-  const status = overview(serverNames, writable);
+  const serverPickers = new Map();
+  const status = overview(serverNames, serverPickers, writable);
   const favorites = new Set(read("favorites"));
   let saving = false;
   function warn(text) {
@@ -294,6 +327,39 @@ async function render(safetyPanel) {
       } else {
         uci.set(pkg, id, "enabled", routes.toggle(current, id, now()));
       }
+      await uci.save();
+      window.location.reload();
+    } catch {
+      uci.unload(pkg);
+      warn(
+        t(
+          "Сохранение не подтверждено. Обновите страницу и проверьте изменения LuCI.",
+          "Save unconfirmed. Reload the page and review pending LuCI changes.",
+        ),
+      );
+      saving = false;
+    }
+  }
+
+  async function saveOption(id, optionName, value) {
+    if (!writable || saving) return;
+    saving = true;
+    notice.textContent = t("Сохранение…", "Saving…");
+    try {
+      uci.unload(pkg);
+      await uci.load(pkg);
+      const current = uci.sections(pkg);
+      if (JSON.stringify(current) !== signature) {
+        warn(
+          t(
+            "Конфигурация изменилась. Обновите страницу и повторите действие.",
+            "Configuration changed. Reload the page and try again.",
+          ),
+        );
+        saving = false;
+        return;
+      }
+      uci.set(pkg, id, optionName, value);
       await uci.save();
       window.location.reload();
     } catch {
@@ -368,9 +434,11 @@ async function render(safetyPanel) {
     }
     if (focus) headings[key].focus();
   }
+  let onTabActivated = null;
   function go(key, focusId) {
     window.location.hash = key;
     show(key, !focusId);
+    if (typeof onTabActivated === "function") onTabActivated(key);
     if (focusId) (panels[key].querySelector("#" + focusId) || headings[key]).focus();
   }
   // Browser Back should return to the action in the open answer. A normal
@@ -662,10 +730,285 @@ async function render(safetyPanel) {
   const homeActions = line(
     button(t("Добавить сайт", "Add site"), () => go("routing"), "lc-primary"),
     button(t("Проверить маршрут", "Check a route"), () => go("checks")),
+    button(t("Подключённые устройства", "Connected devices"), () => go("devices")),
   );
+
+  function buildQuickSetupCard() {
+    const dpiStatus = h("div", { class: "lc-note", role: "status" });
+    const dpiActionsOut = h("div", {});
+    const sectionItems = [];
+
+    function modeBadge(row) {
+      if (row.action === "zapret") {
+        return row.dpi_autotune === "1"
+          ? t("Zapret · Авто-DPI", "Zapret · Auto-DPI")
+          : "Zapret";
+      }
+      return destination(row);
+    }
+
+    const visibleRules = rules.slice(0, 24);
+    for (const row of visibleRules) {
+      const id = row[".name"];
+      const active = routes.enabled(row);
+      const isZapret = row.action === "zapret";
+      const autoOn = row.dpi_autotune === "1";
+      const btns = [];
+      if (writable && !routes.expired(row, now())) {
+        btns.push(
+          button(
+            active ? t("Выключить секцию", "Disable section") : t("Включить секцию", "Enable section"),
+            () => {
+              if (
+                window.confirm(
+                  [
+                    routes.title(row),
+                    active
+                      ? t("Отключить секцию в LuCI?", "Disable section in LuCI?")
+                      : t("Включить секцию в LuCI?", "Enable section in LuCI?"),
+                  ].join("\n"),
+                )
+              ) {
+                void saveOption(id, "enabled", active ? "0" : "1");
+              }
+            },
+          ),
+        );
+        if (isZapret) {
+          btns.push(
+            button(
+              autoOn ? t("Авто-DPI: ВКЛ", "Auto-DPI: ON") : t("Авто-DPI: ВЫКЛ", "Auto-DPI: OFF"),
+              () => void saveOption(id, "dpi_autotune", autoOn ? "0" : "1"),
+              autoOn ? "lc-primary" : "",
+            ),
+          );
+        }
+      }
+      sectionItems.push(
+        h(
+          "div",
+          { class: "lc-item" },
+          line(
+            h("strong", {}, routes.title(row)),
+            h("span", { class: "lc-badge" }, modeBadge(row)),
+            h(
+              "span",
+              { class: "lc-badge " + (active ? "lc-badge--ok" : "lc-badge--muted") },
+              active ? t("Включена", "Enabled") : t("Выключена", "Disabled"),
+            ),
+            ...btns,
+          ),
+        ),
+      );
+    }
+    if (rules.length > visibleRules.length) {
+      sectionItems.push(
+        note(
+          t("Показаны первые ", "Showing first ") +
+            visibleRules.length +
+            t(" из ", " of ") +
+            rules.length +
+            t(" секций. Полный список — во вкладке «Маршрутизация».", " sections. See Routing tab for all."),
+        ),
+      );
+    }
+
+    const hints = [];
+    const hasBroadDiscordUdp = rules.some(
+      (r) =>
+        routes.enabled(r) &&
+        r.action === "zapret" &&
+        String(r.domain_ip_lists || "").includes("discord-subnets") &&
+        String(r.ports || "").includes("50000-65535"),
+    );
+    const hasDiscordUdp = rules.some(
+      (r) =>
+        routes.enabled(r) &&
+        r.action === "zapret" &&
+        (String(r[".name"] || "").includes("discord") ||
+          String(r.domain_ip_lists || "").includes("discord-subnets")) &&
+        String(r.nfqws_opt || "").includes("--filter-udp") &&
+        !String(r.nfqws_opt || "").includes("--filter-tcp"),
+    );
+    const hasDiscordTcp = rules.some(
+      (r) =>
+        routes.enabled(r) &&
+        ["zapret", "zapret2", "byedpi"].includes(r.action) &&
+        (String(r[".name"] || "").toLowerCase().includes("discord") ||
+          routes.words(r.community_lists).includes("discord")) &&
+        (String(r.nfqws_opt || "").includes("--filter-tcp") ||
+          r.action !== "zapret"),
+    );
+    if (hasBroadDiscordUdp) {
+      hints.push(
+        note(
+          t(
+            "Совет по пингу: секция с discord-subnets.txt и портами 50000-65535 перехватывает UDP Cloudflare (104.16.0.0/12) — это может повышать пинг и потери пакетов в играх.",
+            "Ping tip: a section combining discord-subnets.txt and ports 50000-65535 intercepts Cloudflare UDP (104.16.0.0/12), which can raise ping and packet loss in games.",
+          ),
+        ),
+      );
+    }
+    if (hasDiscordUdp && !hasDiscordTcp) {
+      const createBtn = writable
+        ? button(
+            t("Создать секцию Discord FullAuto", "Create Discord FullAuto section"),
+            () => {
+              if (
+                window.confirm(
+                  t(
+                    "Создать секцию «Discord DPI» (Zapret + Автоподбор) для TCP 443, 2053, 2083, 2087, 2096, 8443 и сохранить в LuCI?",
+                    "Create 'Discord DPI' section (Zapret + Auto-tune) for TCP 443, 2053, 2083, 2087, 2096, 8443 and save in LuCI?",
+                  ),
+                )
+              ) {
+                void save("discord", {
+                  label: "Discord DPI",
+                  enabled: "1",
+                  action: "zapret",
+                  dpi_autotune: "1",
+                  community_lists: ["discord"],
+                  ports: "443,2053,2083,2087,2096,8443",
+                  nfqws_opt:
+                    "--filter-tcp=443,2053,2083,2087,2096,8443 --dpi-desync=fake,multisplit --dpi-desync-split-pos=1,midsld --dpi-desync-split-seqovl=681 --dpi-desync-fooling=badseq --dpi-desync-repeats=6",
+                });
+              }
+            },
+            "lc-primary",
+          )
+        : null;
+      hints.push(
+        h(
+          "div",
+          { class: "lc-item" },
+          note(
+            t(
+              "Для Discord сейчас включён только голос (UDP), а TCP (чаты, видео, демонстрация экрана) идёт без обхода DPI.",
+              "Only Discord voice (UDP) is currently active; Discord TCP (chat, video, screen share) has no DPI section.",
+            ),
+          ),
+          createBtn ? line(createBtn) : null,
+        ),
+      );
+    }
+
+    async function runDpiCmd(cmd, args, label) {
+      dpiStatus.textContent = label + "…";
+      try {
+        const res = await fs.exec("/usr/bin/loghorizon", [cmd, ...args]);
+        const data = JSON.parse((res.stdout || "").trim().split("\n").pop() || "{}");
+        if (res.code || data.error) {
+          dpiStatus.textContent =
+            t("Ошибка DPI: ", "DPI error: ") + (data.error || "failed");
+          return;
+        }
+        if (cmd === "dpi_auto_status") {
+          const stateText = data.running
+            ? t("Выполняется: ", "Running: ") + (data.target || "") + " (" + (data.phase || "") + ")"
+            : data.winner
+              ? t("Последний победитель: ", "Latest winner: ") +
+                data.winner +
+                (data.section ? " (" + data.section + ")" : "") +
+                (data.applied ? t(" · применён", " · applied") : "")
+              : t("Автоподбор DPI в режиме ожидания.", "DPI auto-tune is idle.");
+          dpiStatus.textContent = stateText;
+          dpiActionsOut.replaceChildren();
+          if (writable && !data.running && !data.applied && (data.merged_strategy || data.profile) && data.decision === "candidate") {
+            dpiActionsOut.append(
+              line(
+                button(
+                  t("Применить стратегию DPI", "Apply DPI strategy"),
+                  () => void runDpiCmd("dpi_auto_apply", [data.section || ""], t("Применяем стратегию", "Applying strategy")),
+                  "lc-primary",
+                ),
+              ),
+            );
+          }
+          return;
+        }
+        if (cmd === "dpi_auto_apply") {
+          dpiStatus.textContent = t(
+            "Стратегия DPI применена без перезапуска sing-box.",
+            "DPI strategy applied without restarting sing-box.",
+          );
+          dpiActionsOut.replaceChildren();
+          return;
+        }
+        dpiStatus.textContent =
+          t("Запущен автоподбор DPI: ", "Started DPI auto-tune: ") +
+          (data.target || args[0] || "") +
+          t(" (без разрыва соединений).", " (without dropping connections).");
+      } catch {
+        dpiStatus.textContent = t(
+          "Не удалось обратиться к модулю автоподбора DPI.",
+          "Could not reach DPI auto-tune module.",
+        );
+      }
+    }
+
+    const dpiControls = writable
+      ? line(
+          button(
+            t("Автоподбор Discord (FullAuto)", "Discord Auto-tune (FullAuto)"),
+            () =>
+              void runDpiCmd(
+                "dpi_auto_start",
+                ["discord_full", "auto"],
+                t("Запускаем Discord FullAuto", "Starting Discord FullAuto"),
+              ),
+          ),
+          button(
+            t("Автоподбор YouTube", "YouTube Auto-tune"),
+            () =>
+              void runDpiCmd(
+                "dpi_auto_start",
+                ["youtube", "auto"],
+                t("Запускаем автоподбор YouTube", "Starting YouTube auto-tune"),
+              ),
+          ),
+          button(
+            t("Автоподбор всех DPI", "Auto-tune all DPI"),
+            () =>
+              void runDpiCmd(
+                "dpi_auto_start",
+                ["all_auto", "auto"],
+                t("Запускаем автоподбор всех секций", "Starting all DPI auto-tune"),
+              ),
+          ),
+          button(
+            t("Статус автоподбора DPI", "DPI auto-tune status"),
+            () =>
+              void runDpiCmd(
+                "dpi_auto_status",
+                [],
+                t("Проверяем статус DPI", "Checking DPI status"),
+              ),
+          ),
+        )
+      : note(t("Только чтение", "Read-only"));
+
+    return card(
+      t("Быстрая настройка секций и DPI", "Quick sections & DPI setup"),
+      note(
+        t(
+          "Включай/выключай секции и запускай автоподбор DPI прямо из простого меню, без перехода в экспертный режим.",
+          "Toggle sections and launch DPI auto-tuning right from simple mode without opening expert mode.",
+        ),
+      ),
+      dpiControls,
+      dpiStatus,
+      dpiActionsOut,
+      ...hints,
+      ...(sectionItems.length
+        ? sectionItems
+        : [note(t("Секции ещё не созданы.", "No sections configured yet."))]),
+    );
+  }
+
   panels.overview.append(
     status.panel,
     writable ? homeActions : note(t("Только чтение", "Read-only")),
+    buildQuickSetupCard(),
     card(t("Избранное", "Favorites"), pinned),
   );
   panels.routing.append(
@@ -719,11 +1062,65 @@ async function render(safetyPanel) {
       (r) => r.section === server.id && ["urltest", "priority_group"].includes(r[".type"]),
     );
     serverNames.set(server.id, note(empty));
+    const locSelect = h("select", { id: "lc-loc-" + server.id });
+    const locStatus = h("p", { class: "lc-note", role: "status" });
+    const locBtn = button(
+      t("Выбрать локацию", "Select location"),
+      async () => {
+        const chosen = locSelect.value;
+        if (!writable || !chosen) return;
+        locBtn.disabled = true;
+        locStatus.textContent =
+          t("Переключаем на ", "Switching to ") + routes.safeLabel(chosen, chosen) + "…";
+        try {
+          const res = await fs.exec("/usr/bin/loghorizon", [
+            "select_section_outbound",
+            server.id,
+            chosen,
+          ]);
+          const data = JSON.parse((res.stdout || "").trim().split("\n").pop() || "{}");
+          if (res.code || !data.ok) {
+            locStatus.textContent =
+              t("Не удалось выбрать локацию: ", "Location switch failed: ") +
+              (data.error || "error");
+          } else {
+            locStatus.textContent =
+              t("Выбрана локация: ", "Selected location: ") +
+              routes.safeLabel(data.selected || chosen, chosen);
+            await status.refresh();
+          }
+        } catch {
+          locStatus.textContent = t("Ошибка выбора локации.", "Location switch error.");
+        } finally {
+          locBtn.disabled = !writable || !locSelect.value;
+        }
+      },
+      "lc-primary",
+    );
+    locBtn.disabled = true;
+    serverPickers.set(server.id, (currentNow, options) => {
+      locSelect.replaceChildren(
+        ...options.map((tag) => {
+          const opt = h("option", { value: tag }, routes.safeLabel(tag, tag));
+          if (tag === currentNow) opt.setAttribute("selected", "selected");
+          return opt;
+        }),
+      );
+      if (currentNow && options.includes(currentNow)) locSelect.value = currentNow;
+      locBtn.disabled = !writable || options.length === 0;
+    });
     cards.append(
       card(
         server.label,
         note(server.types.map((type) => types[type]).join(" · ")),
         serverNames.get(server.id),
+        ...(writable
+          ? [
+              field(t("Локация / сервер подписки", "Subscription location / server"), locSelect),
+              line(locBtn),
+              locStatus,
+            ]
+          : []),
         ...groups.map((g) =>
           note(
             (g[".type"] === "priority_group"
@@ -754,6 +1151,239 @@ async function render(safetyPanel) {
         ),
       ),
     );
+  function buildLiveDevicesCard() {
+    const devStats = h("div", { class: "lc-stats" });
+    const devStatus = h("p", { class: "lc-note", role: "status" });
+    const devList = h("div", { id: "lc-live-devices" });
+    const devFilter = select("lc-dev-filter", [
+      ["all", t("Все устройства", "All devices")],
+      ["online", t("Только онлайн", "Online only")],
+      ["wifi", t("Только Wi-Fi", "Wi-Fi only")],
+      ["blocked", t("Заблокированные Wi-Fi", "Wi-Fi blocked")],
+    ]);
+    let loadedOnce = false;
+    let loading = false;
+    let items = [];
+    let wirelessAvailable = true;
+
+    function formatBytes(n) {
+      const val = Number(n) || 0;
+      if (val >= 1073741824) return (val / 1073741824).toFixed(1) + t(" ГБ", " GB");
+      if (val >= 1048576) return (val / 1048576).toFixed(1) + t(" МБ", " MB");
+      if (val >= 1024) return Math.round(val / 1024) + t(" КБ", " KB");
+      return val + t(" Б", " B");
+    }
+
+    function renderLiveDevices() {
+      const wifiOnline = items.filter((d) => d.online && d.medium === "wifi").length;
+      const lanOnline = items.filter((d) => d.online && d.medium === "lan").length;
+      const blockedCount = items.filter((d) => d.wifi_blocked).length;
+      devStats.replaceChildren(
+        h("div", {}, h("span", {}, t("Онлайн Wi-Fi", "Wi-Fi online")), h("strong", {}, String(wifiOnline))),
+        h("div", {}, h("span", {}, t("Онлайн LAN", "LAN online")), h("strong", {}, String(lanOnline))),
+        h("div", {}, h("span", {}, t("Заблокировано Wi-Fi", "Wi-Fi blocked")), h("strong", {}, String(blockedCount))),
+      );
+
+      const mode = devFilter.value || "all";
+      const filtered = items.filter((d) => {
+        if (mode === "online") return !!d.online;
+        if (mode === "wifi") return d.medium === "wifi";
+        if (mode === "blocked") return !!d.wifi_blocked;
+        return true;
+      });
+
+      if (!loadedOnce) {
+        devList.replaceChildren(
+          note(
+            t(
+              "Нажми «Обновить список устройств», чтобы загрузить подключённые Wi-Fi / LAN клиенты и статус блокировки.",
+              "Click Refresh devices to load connected Wi-Fi / LAN clients and Wi-Fi block status.",
+            ),
+          ),
+        );
+        return;
+      }
+
+      if (!filtered.length) {
+        devList.replaceChildren(
+          note(t("Устройств по выбранному фильтру не найдено.", "No devices match the selected filter.")),
+        );
+        return;
+      }
+
+      const nodes = filtered.map((d) => {
+        const displayName = routes.safeLabel(d.name, d.ip || d.mac);
+        const badges = [];
+        if (d.wifi_blocked) {
+          badges.push(h("span", { class: "lc-badge lc-badge--danger" }, t("Wi-Fi заблокирован", "Wi-Fi blocked")));
+        }
+        if (d.online && d.medium === "wifi") {
+          const parts = [t("Wi-Fi", "Wi-Fi")];
+          if (d.band) parts.push(d.band);
+          if (d.signal != null) parts.push(d.signal + " dBm");
+          parts.push(t("Онлайн", "Online"));
+          badges.push(h("span", { class: "lc-badge lc-badge--ok" }, parts.join(" · ")));
+        } else if (d.online && d.medium === "lan") {
+          badges.push(h("span", { class: "lc-badge lc-badge--ok" }, t("Кабель LAN · Онлайн", "Wired LAN · Online")));
+        } else if (!d.wifi_blocked) {
+          badges.push(h("span", { class: "lc-badge lc-badge--muted" }, t("Офлайн", "Offline")));
+        }
+
+        const metaParts = [];
+        if (d.ip) metaParts.push("IP: " + d.ip);
+        if (d.mac) metaParts.push("MAC: " + d.mac);
+        if (d.ssid) metaParts.push("SSID: " + d.ssid);
+        if (d.medium === "wifi" && (d.rx_bytes || d.tx_bytes)) {
+          metaParts.push("↓ " + formatBytes(d.rx_bytes) + " / ↑ " + formatBytes(d.tx_bytes));
+        }
+
+        const actionButtons = [];
+        if (writable && d.mac && wirelessAvailable) {
+          if (d.wifi_blocked) {
+            actionButtons.push(
+              button(
+                t("Разблокировать Wi-Fi", "Unblock Wi-Fi"),
+                () => void toggleWifiBlock(d, false),
+                "lc-primary",
+              ),
+            );
+          } else {
+            actionButtons.push(
+              button(
+                t("Заблокировать Wi-Fi", "Block Wi-Fi"),
+                () => void toggleWifiBlock(d, true),
+                "lc-danger",
+              ),
+            );
+          }
+        }
+        if (quick && d.ip && routes.network(d.ip)) {
+          actionButtons.push(
+            button(t("Добавить маршрут", "Add route"), () => {
+              go("routing");
+              quick.choose(d.ip);
+            }),
+          );
+        }
+
+        return h(
+          "div",
+          { class: "lc-item" },
+          line(h("strong", {}, displayName), ...badges),
+          note(metaParts.join("  ·  ")),
+          actionButtons.length ? line(...actionButtons) : null,
+        );
+      });
+      devList.replaceChildren(...nodes);
+    }
+
+    async function toggleWifiBlock(dev, block) {
+      if (!writable || loading) return;
+      const label = routes.safeLabel(dev.name, dev.ip || dev.mac);
+      if (block) {
+        const ok = window.confirm(
+          [
+            label + " (" + dev.mac + ")",
+            t(
+              "Заблокировать это устройство в Wi-Fi? Оно будет немедленно отключено от Wi-Fi, остальные устройства не затронутся. Убедись, что не блокируешь текущее устройство.",
+              "Block this device from Wi-Fi? It will be disconnected immediately without affecting other clients. Make sure you are not blocking your current device.",
+            ),
+          ].join("\n"),
+        );
+        if (!ok) return;
+      }
+      loading = true;
+      refreshBtn.disabled = true;
+      devStatus.textContent = block
+        ? t("Блокируем доступ к Wi-Fi…", "Blocking Wi-Fi access…")
+        : t("Разблокируем доступ к Wi-Fi…", "Unblocking Wi-Fi access…");
+      try {
+        const cmd = block ? "device_wifi_block" : "device_wifi_unblock";
+        const res = await fs.exec("/usr/bin/loghorizon", [cmd, dev.mac]);
+        const data = JSON.parse((res.stdout || "").trim().split("\n").pop() || "{}");
+        if (res.code || !data.ok) {
+          devStatus.textContent =
+            t("Не удалось изменить доступ Wi-Fi: ", "Failed to update Wi-Fi access: ") +
+            (data.error || "error");
+        } else {
+          devStatus.textContent = block
+            ? t("Устройство отключено и заблокировано в Wi-Fi: ", "Device disconnected and blocked from Wi-Fi: ") + label
+            : t("Доступ к Wi-Fi восстановлен: ", "Wi-Fi access restored: ") + label;
+        }
+      } catch {
+        devStatus.textContent = t("Ошибка управления Wi-Fi доступом.", "Wi-Fi access control error.");
+      } finally {
+        loading = false;
+        refreshBtn.disabled = false;
+      }
+      await refreshLiveDevices();
+    }
+
+    async function refreshLiveDevices() {
+      if (loading) return;
+      loading = true;
+      refreshBtn.disabled = true;
+      devStatus.textContent = t("Загружаем подключённые устройства…", "Loading connected devices…");
+      try {
+        const res = await fs.exec("/usr/bin/loghorizon", ["devices_list"]);
+        const data = JSON.parse((res.stdout || "").trim().split("\n").pop() || "{}");
+        if (res.code || !data.ok || !Array.isArray(data.devices)) {
+          throw new Error(data.error || "unavailable");
+        }
+        items = data.devices;
+        wirelessAvailable = data.wireless_available !== false;
+        loadedOnce = true;
+        devStatus.textContent =
+          t("Обновлено · устройств: ", "Updated · devices: ") +
+          items.length +
+          (wirelessAvailable ? "" : t(" (Wi-Fi интерфейс не найден)", " (Wi-Fi AP not found)"));
+      } catch {
+        devStatus.textContent = t(
+          "Не удалось получить живой список устройств с роутера.",
+          "Could not fetch live device list from router.",
+        );
+      } finally {
+        loading = false;
+        refreshBtn.disabled = false;
+        renderLiveDevices();
+      }
+    }
+
+    devFilter.addEventListener("change", renderLiveDevices);
+    const refreshBtn = button(
+      t("Обновить список устройств", "Refresh devices"),
+      () => void refreshLiveDevices(),
+      "lc-primary",
+    );
+    renderLiveDevices();
+
+    return {
+      panel: card(
+        t("Подключённые устройства и доступ к Wi-Fi", "Connected devices & Wi-Fi access"),
+        note(
+          t(
+            "Показывает живые подключения по Wi-Fi (сигнал, диапазон, трафик) и кабелю LAN. Блокировка отключает устройство от Wi-Fi мгновенно без разрыва остальных клиентов и VPN.",
+            "Shows live Wi-Fi (signal, band, traffic) and wired LAN clients. Blocking kicks the device off Wi-Fi immediately without disrupting other clients or VPN.",
+          ),
+        ),
+        devStats,
+        line(refreshBtn),
+        field(t("Фильтр устройств", "Filter devices"), devFilter),
+        devStatus,
+        devList,
+      ),
+      refreshIfNeeded() {
+        if (!loadedOnce && !loading) void refreshLiveDevices();
+      },
+    };
+  }
+
+  const liveDevicesCard = buildLiveDevicesCard();
+  onTabActivated = (tabKey) => {
+    if (tabKey === "devices") liveDevicesCard.refreshIfNeeded();
+  };
+  panels.devices.append(liveDevicesCard.panel);
+
   if (quick)
     panels.devices.append(
       card(
@@ -920,6 +1550,12 @@ const css = `
 .lc-center button:hover:not(:disabled) {background:var(--lh-elevated); border-color:var(--lh-primary)}
 .lc-center button.lc-primary {color:var(--lh-primary-ink,#fff); background:var(--lh-primary-fill,#0b57d0); border-color:var(--lh-primary-fill,#0b57d0); font-weight:600}
 .lc-center button.lc-primary:hover:not(:disabled) {background:var(--lh-primary-hover,#1b6ef3); border-color:var(--lh-primary-hover,#1b6ef3)}
+.lc-center button.lc-danger {color:var(--lh-danger,#f28b82); background:transparent; border-color:rgba(242,139,130,.55)}
+.lc-center button.lc-danger:hover:not(:disabled) {background:rgba(242,139,130,.14); border-color:var(--lh-danger,#f28b82)}
+.lc-center .lc-badge {display:inline-flex; align-items:center; padding:3px 10px; border-radius:999px; font-size:12px; font-weight:500; border:1px solid var(--lh-border); background:var(--lh-surface-raised); color:var(--lh-ink)}
+.lc-center .lc-badge--ok {border-color:rgba(129,201,149,.4); background:rgba(129,201,149,.12); color:var(--lh-ok,#81c995)}
+.lc-center .lc-badge--danger {border-color:rgba(242,139,130,.45); background:rgba(242,139,130,.14); color:var(--lh-danger,#f28b82)}
+.lc-center .lc-badge--muted {color:var(--lh-muted); opacity:.8}
 .lc-center button:disabled {opacity:.5; cursor:wait}
 .lc-center :focus-visible, .lh-shell .lc-mode:focus-visible {outline:2px solid var(--lh-primary)!important; outline-offset:2px}
 .lc-center h2,.lc-center h3,.lc-center h4 {color:var(--lh-ink); background:none; padding:0; border:0; margin:0 0 12px; line-height:1.3; letter-spacing:-0.015em}

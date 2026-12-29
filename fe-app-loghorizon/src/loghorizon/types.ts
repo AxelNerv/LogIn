@@ -92,6 +92,7 @@ export namespace logIn {
     COMPONENT_UPDATE_CHECK_CACHE = 'component_update_check_cache',
     SUBSCRIPTION_UPDATE_ASYNC = 'subscription_update_async',
     SUBSCRIPTION_UPDATE_STATUS = 'subscription_update_status',
+    SELECT_SECTION_OUTBOUND = 'select_section_outbound',
   }
 
   export enum AvailableClashAPIMethods {
