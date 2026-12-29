@@ -420,7 +420,7 @@ cat >"$WORK_DIR/comma-ports-ok.json" <<'JSON'
   ]
 }
 JSON
-assert_accepts "comma-separated ports list" "$WORK_DIR/comma-ports-ok.json"
+validate_fixture "$WORK_DIR/comma-ports-ok.json" || fail "comma-separated ports list should be accepted"
 
 cat >"$WORK_DIR/bad-subscription.json" <<'JSON'
 {
