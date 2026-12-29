@@ -868,7 +868,7 @@ async function render(safetyPanel) {
                   action: "zapret",
                   dpi_autotune: "1",
                   community_lists: ["discord"],
-                  ports: "443,2053,2083,2087,2096,8443",
+                  ports: ["443", "2053", "2083", "2087", "2096", "8443"],
                   nfqws_opt:
                     "--filter-tcp=443,2053,2083,2087,2096,8443 --dpi-desync=fake,multisplit --dpi-desync-split-pos=1,midsld --dpi-desync-split-seqovl=681 --dpi-desync-fooling=badseq --dpi-desync-repeats=6",
                 });

@@ -400,6 +400,24 @@ async function test() {
   await button(root, "Заблокировать Wi-Fi").fire("click");
   assert.deepEqual(calls.shift(), ["device_wifi_block", "aa:bb:cc:dd:ee:02"]);
   assert.deepEqual(calls.shift(), ["devices_list"]);
+  // Quick create Discord FullAuto writes UCI list array for ports (not comma string)
+  rows = [
+    nl,
+    {
+      ".name": "discord_voice",
+      ".type": "section",
+      enabled: "1",
+      action: "zapret",
+      domain_ip_lists: ["/etc/loghorizon/lists/discord-subnets.txt"],
+      ports: ["19294-19344", "50000-65535"],
+      nfqws_opt: "--filter-udp=19294-19344,50000-65535 --dpi-desync=fake",
+    },
+  ];
+  root = await mount();
+  writes.length = 0;
+  await button(root, "Создать секцию Discord FullAuto").fire("click");
+  const discordPortsWrite = writes.find((w) => w && w.id === "discord" && w.name === "ports");
+  assert.deepEqual(discordPortsWrite.value, ["443", "2053", "2083", "2087", "2096", "8443"]);
   console.log("LuCI control center DOM and save checks passed");
 }
 module.exports = {

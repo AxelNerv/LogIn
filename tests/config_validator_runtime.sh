@@ -402,6 +402,26 @@ cat >"$WORK_DIR/bad-port.json" <<'JSON'
 JSON
 assert_rejects "bad port" "$WORK_DIR/bad-port.json" "Invalid port condition '70000'"
 
+cat >"$WORK_DIR/bad-comma-port.json" <<'JSON'
+{
+  "settings": { ".name": "settings", ".type": "settings" },
+  "section": [
+    { ".name": "proxy", ".type": "section", "enabled": "1", "action": "proxy", "ports": [ "443,70000" ] }
+  ]
+}
+JSON
+assert_rejects "bad comma port" "$WORK_DIR/bad-comma-port.json" "Invalid port condition '443,70000'"
+
+cat >"$WORK_DIR/comma-ports-ok.json" <<'JSON'
+{
+  "settings": { ".name": "settings", ".type": "settings" },
+  "section": [
+    { ".name": "discord", ".type": "section", "enabled": "1", "action": "bypass", "ports": [ "443,2053,2083,2087,2096,8443" ] }
+  ]
+}
+JSON
+assert_accepts "comma-separated ports list" "$WORK_DIR/comma-ports-ok.json"
+
 cat >"$WORK_DIR/bad-subscription.json" <<'JSON'
 {
   "settings": { ".name": "settings", ".type": "settings" },

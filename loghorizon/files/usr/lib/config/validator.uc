@@ -1029,7 +1029,16 @@ function normalize_port_condition_value(value) {
 }
 
 function validate_port_condition_value(value, section) {
-    if (normalize_port_condition_value(value) != null)
+    let raw = trim(as_string(value));
+    let parts = raw == "" ? [] : split(raw, /[, \t\r\n]+/);
+    let ok = length(parts) > 0;
+    for (let part in parts) {
+        if (part == "" || normalize_port_condition_value(part) == null) {
+            ok = false;
+            break;
+        }
+    }
+    if (ok)
         return;
 
     fail_validation("Invalid port condition '" + value + "' in rule '" + section + "'. Use a single port or range like 80 or 1000-2000. Aborted.");

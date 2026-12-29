@@ -271,20 +271,27 @@ function create({
       return true;
     }
 
-    const match = normalized.match(/^(\d+)(?:-(\d+))?$/);
-    if (!match) {
+    const parts = normalized.split(/[\s,]+/).filter(Boolean);
+    if (!parts.length) {
       return _("Invalid port or range. Use 80 or 1000-2000");
     }
 
-    const start = Number.parseInt(match[1], 10);
-    const end = match[2] ? Number.parseInt(match[2], 10) : start;
+    for (const part of parts) {
+      const match = part.match(/^(\d+)(?:-(\d+))?$/);
+      if (!match) {
+        return _("Invalid port or range. Use 80 or 1000-2000");
+      }
 
-    if (start < 1 || start > 65535 || end < 1 || end > 65535) {
-      return _("Port must be between 1 and 65535");
-    }
+      const start = Number.parseInt(match[1], 10);
+      const end = match[2] ? Number.parseInt(match[2], 10) : start;
 
-    if (start > end) {
-      return _("Port range start must be less than or equal to end");
+      if (start < 1 || start > 65535 || end < 1 || end > 65535) {
+        return _("Port must be between 1 and 65535");
+      }
+
+      if (start > end) {
+        return _("Port range start must be less than or equal to end");
+      }
     }
 
     return true;

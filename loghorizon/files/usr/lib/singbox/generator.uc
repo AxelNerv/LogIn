@@ -2846,7 +2846,8 @@ function normalize_port_number_value(value) {
 function add_port_matchers(rule, section) {
     let values = [];
     for (let value in list_option(section, "ports"))
-        push(values, value);
+        for (let token in rule_config.text_list_values(value, "comma-space"))
+            push(values, token);
     for (let value in rule_config.text_list_values(option(section, "ports_text", ""), "comma-space"))
         push(values, value);
 
