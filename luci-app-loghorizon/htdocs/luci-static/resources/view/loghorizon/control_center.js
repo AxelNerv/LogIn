@@ -1,6 +1,7 @@
 "use strict";
 "require baseclass";
 "require fs";
+"require rpc";
 "require uci";
 "require view.loghorizon.main as main";
 "require view.loghorizon.local_devices as localDevices";
@@ -10,6 +11,10 @@
 "require view.loghorizon.faq as faq";
 
 const pkg = main.LOGHORIZON_UCI_PACKAGE;
+const uciCommit =
+  typeof rpc !== "undefined" && typeof rpc.declare === "function"
+    ? rpc.declare({ object: "uci", method: "commit", params: ["config"], reject: true })
+    : null;
 const english = /^en/i.test(document.documentElement.lang || "");
 const t = (ru, en) => (english ? en : ru);
 const now = () => Math.floor(Date.now() / 1000);
@@ -247,14 +252,8 @@ function overview(serverNames, serverPickers, writable) {
     stats,
     updated,
     line(reload, testButton),
-    h("div", { class: "lc-field" }, h("label", {}, t("Мгновенный профиль (0 мс, без рестарта)", "Instant profile (0 ms, no restart)")), line(...modeButtons)),
+    h("div", { class: "lc-field" }, h("label", {}, t("Профиль (0 мс)", "Profile (0 ms)")), line(...modeButtons)),
     modeStatus,
-    note(
-      t(
-        "Ручная проверка обращается к gstatic, DNS и настроенным серверам с роутера.",
-        "A manual check contacts gstatic, DNS and configured servers from the router.",
-      ),
-    ),
     message,
   );
   display();
@@ -303,7 +302,7 @@ async function render(safetyPanel) {
   }
   // This view has no LuCI form.Map. Write only after a fresh comparison and
   // leave the session changes for LuCI's normal review, apply and rollback.
-  async function save(id, values) {
+  async function save(id, values, moveBeforeVpn = false) {
     if (!writable || saving) return;
     saving = true;
     notice.textContent = t("Сохранение…", "Saving…");
@@ -324,6 +323,14 @@ async function render(safetyPanel) {
         if (routes.expired(values, now())) throw new Error("expired");
         if (uci.add(pkg, "section", id) !== id) throw new Error("id");
         for (const [key, value] of Object.entries(values)) uci.set(pkg, id, key, value);
+        if (moveBeforeVpn && typeof uci.move === "function") {
+          const firstVpn = current.find(
+            (s) =>
+              s[".type"] === "section" &&
+              ["connection", "proxy", "outbound", "vpn"].includes(s.action),
+          );
+          if (firstVpn?.[".name"]) uci.move(pkg, id, firstVpn[".name"], false);
+        }
       } else {
         uci.set(pkg, id, "enabled", routes.toggle(current, id, now()));
       }
@@ -439,7 +446,19 @@ async function render(safetyPanel) {
     window.location.hash = key;
     show(key, !focusId);
     if (typeof onTabActivated === "function") onTabActivated(key);
-    if (focusId) (panels[key].querySelector("#" + focusId) || headings[key]).focus();
+    if (focusId) {
+      const targetEl = panels[key].querySelector("#" + focusId);
+      if (targetEl) {
+        let cur = targetEl.parentElement;
+        while (cur && cur !== panels[key]) {
+          if (String(cur.tagName || "").toUpperCase() === "DETAILS") cur.open = true;
+          cur = cur.parentElement;
+        }
+        targetEl.focus();
+      } else {
+        headings[key].focus();
+      }
+    }
   }
   // Browser Back should return to the action in the open answer. A normal
   // navigation click already focused its heading or the requested field.
@@ -719,14 +738,96 @@ async function render(safetyPanel) {
   renderHistory();
   renderRules();
   renderPinned();
-  const statusNote = h("div", { role: "status" });
-  if (changes == null)
-    statusNote.textContent = t("Статус применения неизвестен.", "Apply status unavailable.");
-  else if (changes[pkg]?.length)
-    statusNote.textContent = t(
-      "Есть неприменённые изменения. Проверьте их в LuCI и подтвердите применение. Диагностика использует действующую конфигурацию.",
-      "Pending changes. Review and apply them in LuCI. Diagnostics uses the active configuration.",
-    );
+  const pendingCount = changes?.[pkg]?.length || 0;
+  const applyStatusText = h(
+    "span",
+    { class: "lc-apply-label" },
+    changes == null
+      ? t("Статус применения неизвестен", "Apply status unavailable")
+      : pendingCount > 0
+        ? t("Изменений в черновике: ", "Pending changes: ") + pendingCount
+        : t("Все настройки применены", "All changes applied"),
+  );
+  const applyFeedback = h("span", { role: "status", class: "lc-note" });
+  const applyBar = writable
+    ? h(
+        "div",
+        {
+          id: "lc-apply-bar",
+          class: "lc-apply-bar" + (pendingCount > 0 ? " lc-apply-bar--dirty" : ""),
+        },
+        h(
+          "div",
+          { class: "lc-apply-meta" },
+          h("span", {
+            class: "lc-dot " + (pendingCount > 0 ? "lc-dot--warn" : "lc-dot--ok"),
+            "aria-hidden": "true",
+          }),
+          applyStatusText,
+          applyFeedback,
+        ),
+        h(
+          "div",
+          { class: "lc-apply-actions" },
+          pendingCount > 0
+            ? button(t("Сбросить черновик", "Discard"), async () => {
+                if (
+                  !window.confirm(
+                    t("Сбросить неприменённые изменения logIn?", "Discard pending logIn changes?"),
+                  )
+                )
+                  return;
+                try {
+                  if (typeof uci.revert === "function") await uci.revert(pkg);
+                  else await fs.exec("/sbin/uci", ["revert", pkg]);
+                  window.location.reload();
+                } catch {
+                  applyFeedback.textContent = t("Не удалось сбросить черновик.", "Discard failed.");
+                }
+              })
+            : null,
+          button(
+            t("Применить изменения", "Apply changes"),
+            async () => {
+              if (saving) return;
+              if (
+                pendingCount > 0 &&
+                !window.confirm(
+                  t(
+                    "Применить изменения logIn? Активные соединения могут кратко прерваться.",
+                    "Apply logIn changes? Active connections may briefly reconnect.",
+                  ),
+                )
+              )
+                return;
+              saving = true;
+              applyFeedback.textContent = t("Применяем…", "Applying…");
+              try {
+                if (pendingCount > 0) {
+                  if (uciCommit) await uciCommit(pkg);
+                  else if (typeof uci.apply === "function") await uci.apply();
+                  else {
+                    const rc = await fs.exec("/sbin/uci", ["commit", pkg]);
+                    if (rc.code) throw new Error("commit_failed");
+                  }
+                }
+                const rel = await fs.exec("/usr/bin/loghorizon", ["service_action_async", "reload"]);
+                if (rel.code) throw new Error("reload_failed");
+                applyFeedback.textContent = t("Применено. Обновляем…", "Applied. Reloading…");
+                window.setTimeout(() => window.location.reload(), 1200);
+              } catch {
+                applyFeedback.textContent = t(
+                  "Не удалось применить. Проверь статус в разделе «Проверка и откат».",
+                  "Apply failed. Check status in Trial & rollback.",
+                );
+                saving = false;
+              }
+            },
+            "lc-primary",
+          ),
+        ),
+      )
+    : h("div", { role: "status", class: "lc-note" }, applyStatusText.textContent);
   const homeActions = line(
     button(t("Добавить сайт", "Add site"), () => go("routing"), "lc-primary"),
     button(t("Проверить маршрут", "Check a route"), () => go("checks")),
@@ -738,11 +839,20 @@ async function render(safetyPanel) {
     const dpiActionsOut = h("div", {});
     const sectionItems = [];
 
+    const isUdpOnlyRow = (row) =>
+      row[".name"] === "discord_voice" ||
+      (row.action === "zapret" &&
+        String(row.nfqws_opt || "").includes("--filter-udp") &&
+        !String(row.nfqws_opt || "").includes("--filter-tcp"));
+
     function modeBadge(row) {
       if (row.action === "zapret") {
-        return row.dpi_autotune === "1"
-          ? t("Zapret · Авто-DPI", "Zapret · Auto-DPI")
-          : "Zapret";
+        if (isUdpOnlyRow(row)) return "Zapret · UDP";
+        let label = row.dpi_autotune === "1" ? t("Zapret · Авто", "Zapret · Auto") : "Zapret";
+        if (row.dpi_prefer_over_vpn === "1") {
+          label += row.dpi_fallback_to_vpn === "1" ? " · → VPN" : " · DPI > VPN";
+        }
+        return label;
       }
       return destination(row);
     }
@@ -752,12 +862,22 @@ async function render(safetyPanel) {
       const id = row[".name"];
       const active = routes.enabled(row);
       const isZapret = row.action === "zapret";
+      const udpOnly = isUdpOnlyRow(row);
       const autoOn = row.dpi_autotune === "1";
       const btns = [];
       if (writable && !routes.expired(row, now())) {
+        if (isZapret && !udpOnly) {
+          btns.push(
+            button(
+              autoOn ? t("Авто: ВКЛ", "Auto: ON") : t("Авто: ВЫКЛ", "Auto: OFF"),
+              () => void saveOption(id, "dpi_autotune", autoOn ? "0" : "1"),
+              autoOn ? "lc-primary lc-btn-sm" : "lc-btn-sm",
+            ),
+          );
+        }
         btns.push(
           button(
-            active ? t("Выключить секцию", "Disable section") : t("Включить секцию", "Enable section"),
+            active ? t("Выкл", "Off") : t("Вкл", "On"),
             () => {
               if (
                 window.confirm(
@@ -772,32 +892,25 @@ async function render(safetyPanel) {
                 void saveOption(id, "enabled", active ? "0" : "1");
               }
             },
+            "lc-btn-sm",
           ),
         );
-        if (isZapret) {
-          btns.push(
-            button(
-              autoOn ? t("Авто-DPI: ВКЛ", "Auto-DPI: ON") : t("Авто-DPI: ВЫКЛ", "Auto-DPI: OFF"),
-              () => void saveOption(id, "dpi_autotune", autoOn ? "0" : "1"),
-              autoOn ? "lc-primary" : "",
-            ),
-          );
-        }
       }
       sectionItems.push(
         h(
           "div",
-          { class: "lc-item" },
-          line(
+          { class: "lc-sec-row" },
+          h(
+            "div",
+            { class: "lc-sec-info" },
+            h("span", {
+              class: "lc-dot " + (active ? "lc-dot--ok" : "lc-dot--off"),
+              "aria-hidden": "true",
+            }),
             h("strong", {}, routes.title(row)),
             h("span", { class: "lc-badge" }, modeBadge(row)),
-            h(
-              "span",
-              { class: "lc-badge " + (active ? "lc-badge--ok" : "lc-badge--muted") },
-              active ? t("Включена", "Enabled") : t("Выключена", "Disabled"),
-            ),
-            ...btns,
           ),
+          h("div", { class: "lc-sec-actions" }, ...btns),
         ),
       );
     }
@@ -857,21 +970,26 @@ async function render(safetyPanel) {
               if (
                 window.confirm(
                   t(
-                    "Создать секцию «Discord DPI» (Zapret + Автоподбор) для TCP 443, 2053, 2083, 2087, 2096, 8443 и сохранить в LuCI?",
-                    "Create 'Discord DPI' section (Zapret + Auto-tune) for TCP 443, 2053, 2083, 2087, 2096, 8443 and save in LuCI?",
+                    "Создать секцию «Discord DPI» (Zapret + Автоподбор, выше VPN) для TCP 443, 2053, 2083, 2087, 2096, 8443?",
+                    "Create 'Discord DPI' section (Zapret + Auto-tune, above VPN) for TCP 443, 2053, 2083, 2087, 2096, 8443?",
                   ),
                 )
               ) {
-                void save("discord", {
-                  label: "Discord DPI",
-                  enabled: "1",
-                  action: "zapret",
-                  dpi_autotune: "1",
-                  community_lists: ["discord"],
-                  ports: ["443", "2053", "2083", "2087", "2096", "8443"],
-                  nfqws_opt:
-                    "--filter-tcp=443,2053,2083,2087,2096,8443 --dpi-desync=fake,multisplit --dpi-desync-split-pos=1,midsld --dpi-desync-split-seqovl=681 --dpi-desync-fooling=badseq --dpi-desync-repeats=6",
-                });
+                void save(
+                  "discord",
+                  {
+                    label: "Discord DPI",
+                    enabled: "1",
+                    action: "zapret",
+                    dpi_autotune: "1",
+                    dpi_prefer_over_vpn: "1",
+                    community_lists: ["discord"],
+                    ports: ["443", "2053", "2083", "2087", "2096", "8443"],
+                    nfqws_opt:
+                      "--filter-tcp=443,2053,2083,2087,2096,8443 --dpi-desync=fake,multisplit --dpi-desync-split-pos=1,midsld --dpi-desync-split-seqovl=681 --dpi-desync-fooling=badseq --dpi-desync-repeats=6",
+                  },
+                  true,
+                );
               }
             },
             "lc-primary",
@@ -883,11 +1001,60 @@ async function render(safetyPanel) {
           { class: "lc-item" },
           note(
             t(
-              "Для Discord сейчас включён только голос (UDP), а TCP (чаты, видео, демонстрация экрана) идёт без обхода DPI.",
-              "Only Discord voice (UDP) is currently active; Discord TCP (chat, video, screen share) has no DPI section.",
+              "Для Discord активен только голос (UDP), а TCP (чаты/видео/экран) идёт без DPI.",
+              "Only Discord voice (UDP) is active; TCP (chat/video/screen share) has no DPI.",
             ),
           ),
           createBtn ? line(createBtn) : null,
+        ),
+      );
+    }
+
+    const hasTelegramDpi = rules.some(
+      (r) =>
+        routes.enabled(r) &&
+        ["zapret", "zapret2", "byedpi"].includes(r.action) &&
+        (String(r[".name"] || "").toLowerCase().includes("telegram") ||
+          routes.words(r.community_lists).includes("telegram")),
+    );
+    if (!hasTelegramDpi && writable) {
+      const createTgBtn = button(
+        t("Создать секцию Telegram DPI", "Create Telegram DPI section"),
+        () => {
+          if (
+            window.confirm(
+              t(
+                "Создать секцию «Telegram DPI» (Zapret + Автоподбор + MTProto, приоритет выше VPN)?",
+                "Create 'Telegram DPI' section (Zapret + Auto-tune + MTProto, priority above VPN)?",
+              ),
+            )
+          ) {
+            void save(
+              "telegram",
+              {
+                label: "Telegram DPI",
+                enabled: "1",
+                action: "zapret",
+                dpi_autotune: "1",
+                dpi_prefer_over_vpn: "1",
+                community_lists: ["telegram"],
+                nfqws_opt:
+                  "--filter-tcp=80 --filter-l7=http --dpi-desync=fake,multisplit --dpi-desync-split-pos=method+2 --dpi-desync-fooling=badseq --new --filter-tcp=443 --filter-l7=tls --dpi-desync=fake,multisplit --dpi-desync-split-pos=1,midsld --dpi-desync-split-seqovl=681 --dpi-desync-fooling=badseq --dpi-desync-repeats=6 --new --filter-tcp=80,443,5222 --filter-l7=unknown --dpi-desync=fake,multisplit --dpi-desync-split-pos=2 --dpi-desync-fooling=badseq --dpi-desync-repeats=4 --dpi-desync-any-protocol=1 --dpi-desync-cutoff=d3 --new --filter-udp=596-599,1400,3478,50000-65535 --dpi-desync=fake --dpi-desync-any-protocol=1 --dpi-desync-repeats=2 --dpi-desync-cutoff=d6 --dpi-desync-fake-unknown-udp=/opt/zapret/files/fake/stun.bin",
+              },
+              true,
+            );
+          }
+        },
+        "lc-primary",
+      );
+      hints.push(
+        h(
+          "div",
+          { class: "lc-item" },
+          line(
+            note(t("Telegram пока без отдельной DPI-секции.", "Telegram has no DPI section yet.")),
+            createTgBtn,
+          ),
         ),
       );
     }
@@ -949,7 +1116,7 @@ async function render(safetyPanel) {
     const dpiControls = writable
       ? line(
           button(
-            t("Автоподбор Discord (FullAuto)", "Discord Auto-tune (FullAuto)"),
+            t("Автоподбор Discord", "Discord Auto-tune"),
             () =>
               void runDpiCmd(
                 "dpi_auto_start",
@@ -967,6 +1134,15 @@ async function render(safetyPanel) {
               ),
           ),
           button(
+            t("Автоподбор Telegram", "Telegram Auto-tune"),
+            () =>
+              void runDpiCmd(
+                "dpi_auto_start",
+                ["telegram", "auto"],
+                t("Запускаем автоподбор Telegram", "Starting Telegram auto-tune"),
+              ),
+          ),
+          button(
             t("Автоподбор всех DPI", "Auto-tune all DPI"),
             () =>
               void runDpiCmd(
@@ -976,7 +1152,7 @@ async function render(safetyPanel) {
               ),
           ),
           button(
-            t("Статус автоподбора DPI", "DPI auto-tune status"),
+            t("Статус DPI", "DPI status"),
             () =>
               void runDpiCmd(
                 "dpi_auto_status",
@@ -988,13 +1164,7 @@ async function render(safetyPanel) {
       : note(t("Только чтение", "Read-only"));
 
     return card(
-      t("Быстрая настройка секций и DPI", "Quick sections & DPI setup"),
-      note(
-        t(
-          "Включай/выключай секции и запускай автоподбор DPI прямо из простого меню, без перехода в экспертный режим.",
-          "Toggle sections and launch DPI auto-tuning right from simple mode without opening expert mode.",
-        ),
-      ),
+      t("Секции и автоподбор DPI", "Sections & DPI auto-tune"),
       dpiControls,
       dpiStatus,
       dpiActionsOut,
@@ -1485,7 +1655,7 @@ async function render(safetyPanel) {
   );
   syncCollapseButton();
   const sidebar = h("aside", { class: "lc-sidebar" }, nav, h("div", { class: "lc-sidebar-foot" }, collapseBtn));
-  const mainCol = h("div", { class: "lc-main" }, notice, statusNote, ...Object.values(panels));
+  const mainCol = h("div", { class: "lc-main" }, notice, applyBar, ...Object.values(panels));
   const root = h(
     "div",
     { class: collapsed ? "lc-center lc-collapsed" : "lc-center" },
@@ -1556,6 +1726,34 @@ const css = `
 .lc-center .lc-badge--ok {border-color:rgba(129,201,149,.4); background:rgba(129,201,149,.12); color:var(--lh-ok,#81c995)}
 .lc-center .lc-badge--danger {border-color:rgba(242,139,130,.45); background:rgba(242,139,130,.14); color:var(--lh-danger,#f28b82)}
 .lc-center .lc-badge--muted {color:var(--lh-muted); opacity:.8}
+.lc-center .lc-btn-sm {min-height:32px; padding:4px 12px; font-size:12.5px}
+.lc-center .lc-dot {display:inline-block; width:8px; height:8px; border-radius:999px; flex:0 0 auto; background:var(--lh-muted)}
+.lc-center .lc-dot--ok {background:var(--lh-ok,#81c995); box-shadow:0 0 0 3px rgba(129,201,149,.16)}
+.lc-center .lc-dot--warn {background:var(--lh-warning,#fdd663); box-shadow:0 0 0 3px rgba(253,214,99,.18)}
+.lc-center .lc-dot--off {background:var(--lh-muted); opacity:.5}
+.lc-center .lc-apply-bar {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 14px;
+  padding:12px 18px; margin-bottom:16px; border:1px solid var(--lh-border);
+  border-radius:var(--lh-radius-lg,20px); background:var(--lh-surface);
+}
+.lc-center .lc-apply-bar--dirty {border-color:rgba(253,214,99,.5); background:rgba(253,214,99,.06)}
+.lc-center .lc-apply-meta {display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; min-width:0}
+.lc-center .lc-apply-label {font-size:13.5px; font-weight:600; color:var(--lh-ink)}
+.lc-center .lc-apply-actions {display:flex; flex-wrap:wrap; align-items:center; gap:8px}
+.lc-center .lc-sec-row {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px;
+  padding:10px 0; border-top:1px solid var(--lh-border);
+}
+.lc-center .lc-sec-info {display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; min-width:0}
+.lc-center .lc-sec-actions {display:flex; flex-wrap:wrap; align-items:center; gap:6px}
+.lc-center .lc-advanced-drawer {
+  border:1px solid var(--lh-border); border-radius:var(--lh-radius-lg,20px);
+  background:var(--lh-surface); padding:4px 18px 16px; margin-bottom:16px;
+}
+.lc-center .lc-advanced-drawer > summary {
+  color:var(--lh-ink); font-weight:600; font-size:14px; padding:12px 0; list-style:revert;
+}
+.lc-center .lc-advanced-drawer > .lc-safety-grid {margin-top:8px; margin-bottom:0}
 .lc-center button:disabled {opacity:.5; cursor:wait}
 .lc-center :focus-visible, .lh-shell .lc-mode:focus-visible {outline:2px solid var(--lh-primary)!important; outline-offset:2px}
 .lc-center h2,.lc-center h3,.lc-center h4 {color:var(--lh-ink); background:none; padding:0; border:0; margin:0 0 12px; line-height:1.3; letter-spacing:-0.015em}

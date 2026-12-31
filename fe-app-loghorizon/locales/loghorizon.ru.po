@@ -7,8 +7,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: LOGHORIZON\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 05:51+0300\n"
-"PO-Revision-Date: 2026-12-29 05:51+0300\n"
+"POT-Creation-Date: 2026-12-31 03:32+0300\n"
+"PO-Revision-Date: 2026-12-31 03:32+0300\n"
 "Last-Translator: logIn\n"
 "Language-Team: none\n"
 "Language: ru\n"
@@ -1886,6 +1886,9 @@ msgstr "Начало диапазона портов должно быть ме�
 msgid "Ports"
 msgstr "Порты"
 
+msgid "Prefer DPI over VPN"
+msgstr "Приоритет DPI над VPN"
+
 msgid "Prefer IPv4"
 msgstr "Предпочитать IPv4"
 
@@ -2857,6 +2860,9 @@ msgstr "Отслеживает прямые TCP/TLS-соединения чер�
 
 msgid "What logIn should do when this section matches"
 msgstr "Что logIn должен делать при совпадении этой секции"
+
+msgid "When enabled, routes this DPI section above VPN rules while DPI works, and falls back to VPN only if all DPI profiles fail while WAN is up."
+msgstr "Пока обход DPI работает, ставит эту секцию выше правил VPN, а если все профили DPI перестанут отвечать при живом интернете — временно пропускает трафик через VPN."
 
 msgid "When switching to another level, test every server and select the fastest instead of the first working one."
 msgstr "При переходе на другой уровень тестировать все сервера и выбирать самый быстрый, а не первый работающий."

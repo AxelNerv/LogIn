@@ -63,8 +63,11 @@ const panel = option.cfgvalue();
 const [start, stop] = nodes(panel).filter((n) => n.tag === "button");
 const [target, mode] = nodes(panel).filter((n) => n.tag === "select");
 assert.equal(calls.length, 0);
-// Discord FullAuto and YouTube both support auto mode now
+// Discord FullAuto, YouTube and Telegram are primary options; manual RTC ports sit inside optgroup
 assert.equal(target.children[0].value, "discord_full");
+assert.ok(target.children.some((c) => c.value === "telegram"));
+const manualGroup = target.children.find((c) => c.tag === "optgroup");
+assert.ok(manualGroup && manualGroup.children.some((c) => c.value === "rtc2096"));
 target.value = "youtube";
 mode.value = "auto";
 target.onchange();
@@ -185,6 +188,24 @@ assert.equal(stop.type, "button");
   assert.match(enduranceText, /HELLO: тайм-аут/);
   assert.match(enduranceText, /разрыв соединения/);
   assert.match(enduranceText, /Применить самую стабильную стратегию/);
+  // Real-time stall recovery chip renders when state includes realtime_recovery/stall_host
+  state = {
+    phase: "complete",
+    running: false,
+    decision: "candidate",
+    target: "stall:telegram:web.telegram.org:443",
+    section: "telegram",
+    realtime_recovery: true,
+    stall_host: "web.telegram.org",
+    winner: "hostfakesplit",
+    rows: [{ id: "hostfakesplit", ok: 2, n: 2, median: 180 }],
+  };
+  visible([{ isIntersecting: true }]);
+  await new Promise((resolve) => setImmediate(resolve));
+  const recoveryText = nodes(panel)
+    .map((n) => n.text || "")
+    .join(" ");
+  assert.match(recoveryText, /Восстановление в реальном времени: web\.telegram\.org/);
   console.log("DPI autotune LuCI checks passed");
 })().catch((err) => {
   console.error(err);

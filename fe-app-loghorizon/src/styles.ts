@@ -1174,4 +1174,27 @@ body.modal-overlay-active > #modal_overlay > .modal.cbi-modal .cbi-value-field t
         max-width: 100%;
     }
 }
+
+.lh-compact-note {
+    margin: 2px 0;
+    border: 1px solid var(--lh-border, rgba(255, 255, 255, 0.1));
+    border-radius: 10px;
+    padding: 4px 10px;
+    background: var(--lh-surface-raised, rgba(255, 255, 255, 0.03));
+    font-size: 12.5px;
+    color: var(--lh-muted, #c4c7c5);
+}
+
+.lh-compact-note > summary {
+    cursor: pointer;
+    font-weight: 500;
+    color: var(--lh-ink, #e3e3e3);
+    padding: 4px 0;
+}
+
+.lh-compact-note__body {
+    padding: 4px 0 6px;
+    line-height: 1.45;
+    color: var(--lh-muted, #c4c7c5);
+}
 `;

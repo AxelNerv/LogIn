@@ -164,4 +164,98 @@ if (!found.winner || found.winner.outbound !== "Main-out") {
 UC
 ucode -L "$LIB" "$W/test_match.uc" "$W/out.json"
 
+# 4. dpi_prefer_over_vpn places working DPI above VPN, and dpi_fallback_to_vpn drops it below VPN
+cat >"$W/dpi_pref.json" <<'JSON'
+{
+  "settings": { "dns_server": "1.1.1.1" },
+  "section": [
+    {
+      ".type": "section",
+      ".name": "Main",
+      "enabled": "1",
+      "action": "outbound",
+      "outbound_json": "{\"type\":\"direct\"}",
+      "domain_suffix": ["telegram.org"]
+    },
+    {
+      ".type": "section",
+      ".name": "telegram",
+      "enabled": "1",
+      "action": "zapret",
+      "dpi_prefer_over_vpn": "1",
+      "domain_suffix": ["telegram.org"],
+      "nfqws_opt": "--filter-tcp=443 --filter-l7=tls --dpi-desync=fake"
+    }
+  ]
+}
+JSON
+
+cat >"$W/dpi_fb.json" <<'JSON'
+{
+  "settings": { "dns_server": "1.1.1.1" },
+  "section": [
+    {
+      ".type": "section",
+      ".name": "Main",
+      "enabled": "1",
+      "action": "outbound",
+      "outbound_json": "{\"type\":\"direct\"}",
+      "domain_suffix": ["telegram.org"]
+    },
+    {
+      ".type": "section",
+      ".name": "telegram",
+      "enabled": "1",
+      "action": "zapret",
+      "dpi_prefer_over_vpn": "1",
+      "dpi_fallback_to_vpn": "1",
+      "domain_suffix": ["telegram.org"],
+      "nfqws_opt": "--filter-tcp=443 --filter-l7=tls --dpi-desync=fake"
+    }
+  ]
+}
+JSON
+
+ucode -L "$LIB" "$GEN_UC" generate-config-fixture "$W/dpi_pref.json" "$W/out_pref.json" 127.0.0.1 0
+ucode -L "$LIB" "$GEN_UC" generate-config-fixture "$W/dpi_fb.json" "$W/out_fb.json" 127.0.0.1 0
+
+cat >"$W/rg_dpi_pref.json" <<'JSON'
+[
+  {
+    ".name": "Main",
+    "enabled": "1",
+    "action": "outbound",
+    "community_lists": ["telegram"]
+  },
+  {
+    ".name": "telegram",
+    "enabled": "1",
+    "action": "zapret",
+    "dpi_prefer_over_vpn": "1",
+    "community_lists": ["telegram"],
+    "nfqws_opt": "--filter-tcp=443 --filter-l7=tls --dpi-desync=fake"
+  }
+]
+JSON
+out_rg_dpi="$(ucode -L "$LIB" "$GUARD_UC" check-fixture "$W/rg_dpi_pref.json")"
+
+node - "$W/out_pref.json" "$W/out_fb.json" "$out_rg_dpi" <<'JS'
+const assert = require('node:assert/strict');
+const pref = require(process.argv[2]);
+const fb = require(process.argv[3]);
+const rg = JSON.parse(process.argv[4]);
+
+const idx = (cfg, tag) =>
+  cfg.route.rules.findIndex((r) => r.outbound === tag && Array.isArray(r.domain_suffix) && r.domain_suffix.includes('telegram.org'));
+const pTg = idx(pref, 'telegram-out');
+const pMain = idx(pref, 'Main-out');
+assert(pTg >= 0 && pMain >= 0 && pTg < pMain, `expected telegram-out (${pTg}) before Main-out (${pMain})`);
+
+const fTg = idx(fb, 'telegram-out');
+const fMain = idx(fb, 'Main-out');
+assert(fTg >= 0 && fMain >= 0 && fMain < fTg, `expected Main-out (${fMain}) before telegram-out (${fTg}) on fallback`);
+
+assert(!rg.findings.some((f) => f.code === 'duplicate_community_list'), 'intentional DPI>VPN fallback must not trigger duplicate_community_list');
+JS
+
 printf 'Route Guard and clash_mode profile checks passed\n'

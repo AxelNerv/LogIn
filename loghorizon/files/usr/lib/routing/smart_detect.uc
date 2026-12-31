@@ -994,18 +994,118 @@ function cmd_clear() {
     });
 }
 
+function has_auto_dpi_zapret_section(sections) {
+    for (let s in sections) {
+        if (bool_option(s, "enabled", true) &&
+            option(s, "action", "") == "zapret" &&
+            bool_option(s, "dpi_autotune", false))
+            return true;
+    }
+    return false;
+}
+
+function dpi_autotune_running() {
+    let raw = fs.readfile("/tmp/loghorizon-dpi-auto/status.json");
+    if (!raw)
+        return false;
+    try {
+        let st = json(raw);
+        return type(st) == "object" && !!st.running;
+    }
+    catch (e) {
+        return false;
+    }
+}
+
+function check_dpi_section_stalls(conns, state, now, sections) {
+    let auto_by_tag = {};
+    for (let s in sections) {
+        if (bool_option(s, "enabled", true) &&
+            option(s, "action", "") == "zapret" &&
+            bool_option(s, "dpi_autotune", false)) {
+            let sid = as_string(s[".name"]);
+            let opt = option(s, "nfqws_opt", "");
+            let udp_only = sid == "discord_voice" ||
+                (index(opt, "--filter-udp") >= 0 && index(opt, "--filter-tcp") < 0);
+            if (!udp_only)
+                auto_by_tag[runtime_constants.outbound_tag(sid)] = sid;
+        }
+    }
+    if (length(keys(auto_by_tag)) == 0)
+        return [];
+
+    if (type(state.dpi_tracked) != "object")
+        state.dpi_tracked = {};
+    if (type(state.dpi_cooldowns) != "object")
+        state.dpi_cooldowns = {};
+
+    let active_cd = {};
+    for (let k, ts in state.dpi_cooldowns)
+        if (now - int(ts) < 180)
+            active_cd[k] = int(ts);
+    state.dpi_cooldowns = active_cd;
+
+    let active_ids = {};
+    let stalled = [];
+    for (let c in conns) {
+        if (type(c) != "object" || !c.id)
+            continue;
+        let id = as_string(c.id);
+        let meta = object_or_empty(c.metadata);
+        if (lc(as_string(meta.network)) != "tcp")
+            continue;
+        let dport = int(meta.destinationPort || 0);
+        if (dport != 443 && dport != 2053 && dport != 2083 && dport != 2087 && dport != 2096 && dport != 8443)
+            continue;
+        let host = normalize_host(meta.host);
+        if (!host)
+            continue;
+        let matched_sec = "";
+        for (let tag in array_or_empty(c.chains)) {
+            if (auto_by_tag[tag]) {
+                matched_sec = auto_by_tag[tag];
+                break;
+            }
+        }
+        if (matched_sec == "")
+            continue;
+
+        active_ids[id] = true;
+        let dl = int(c.download || 0);
+        let prev = state.dpi_tracked[id];
+        let first_seen = prev ? int(prev.first_seen || now) : now;
+        let stagnant = prev && dl == int(prev.download || 0) ? int(prev.stagnant || 0) + 1 : 0;
+        state.dpi_tracked[id] = { sec: matched_sec, host, port: dport, download: dl, first_seen, stagnant };
+
+        let age = now - first_seen;
+        let is_stall = (dl >= STALL_MIN_BYTES && dl <= STALL_MAX_BYTES && (age >= STALL_MIN_AGE_SECS || stagnant >= 1)) ||
+            (dl == 0 && age >= ZERO_BYTE_MIN_AGE_SECS);
+        if (is_stall && !state.dpi_cooldowns[matched_sec])
+            push(stalled, { section: matched_sec, host, port: dport, download: dl, age });
+    }
+
+    let kept = {};
+    let cnt = 0;
+    for (let id, rec in state.dpi_tracked) {
+        if (active_ids[id] && cnt < MAX_TRACKED_CONNS) {
+            kept[id] = rec;
+            cnt++;
+        }
+    }
+    state.dpi_tracked = kept;
+    return stalled;
+}
+
 function cmd_tick() {
     let settings = load_settings();
-    if (!bool_option(settings, "smart_detect_enabled", false)) {
+    let sections = load_sections();
+    let sd_enabled = bool_option(settings, "smart_detect_enabled", false);
+    let dpi_auto_enabled = has_auto_dpi_zapret_section(sections);
+    if (!sd_enabled && !dpi_auto_enabled) {
         common.write_json({ ok: true, state: "disabled" });
         return 0;
     }
-    let sections = load_sections();
-    let target = resolve_target(settings, sections);
-    if (target == "") {
-        common.write_json({ ok: true, state: "no_target" });
-        return 0;
-    }
+    let target = sd_enabled ? resolve_target(settings, sections) : "";
     if (!acquire_lock()) {
         common.write_json({ ok: true, state: "busy" });
         return 0;
@@ -1030,31 +1130,47 @@ function cmd_tick() {
             return 0;
         }
 
-        let excl = collect_exclusion_domains(sections, target);
-        let suspects = collect_stall_suspects(conns, state, now, data.entries, excl);
-        let proxy_addr = probe_proxy_endpoint(settings);
+        let suspects = [];
         let probed = 0;
         let results = [];
+        if (sd_enabled && target != "") {
+            let excl = collect_exclusion_domains(sections, target);
+            suspects = collect_stall_suspects(conns, state, now, data.entries, excl);
+            let proxy_addr = probe_proxy_endpoint(settings);
 
-        for (let s in suspects) {
-            if (probed >= MAX_PROBES_PER_TICK)
-                break;
-            if (state.cooldowns[s.host])
-                continue;
-            probed++;
-            let res = probe_host(s.host, proxy_addr);
-            if (res.state == "wan_down") {
-                record_event(state, { at: now, state: "wan_down" });
-                break;
+            for (let s in suspects) {
+                if (probed >= MAX_PROBES_PER_TICK)
+                    break;
+                if (state.cooldowns[s.host])
+                    continue;
+                probed++;
+                let res = probe_host(s.host, proxy_addr);
+                if (res.state == "wan_down") {
+                    record_event(state, { at: now, state: "wan_down" });
+                    break;
+                }
+                if (res.state == "confirmed") {
+                    let applied = apply_confirmed(s.host, res.reason, settings, sections, data, state, now, false);
+                    push(results, applied);
+                }
+                else {
+                    state.cooldowns[s.host] = now;
+                    record_event(state, { at: now, host: s.host, state: res.state, direct_size: res.direct_size || 0 });
+                    push(results, { host: s.host, state: res.state });
+                }
             }
-            if (res.state == "confirmed") {
-                let applied = apply_confirmed(s.host, res.reason, settings, sections, data, state, now, false);
-                push(results, applied);
-            }
-            else {
-                state.cooldowns[s.host] = now;
-                record_event(state, { at: now, host: s.host, state: res.state, direct_size: res.direct_size || 0 });
-                push(results, { host: s.host, state: res.state });
+        }
+
+        let dpi_triggered = null;
+        if (dpi_auto_enabled && !dpi_autotune_running()) {
+            let dpi_stalls = check_dpi_section_stalls(conns, state, now, sections);
+            if (length(dpi_stalls) > 0 && wan_canary_ok()) {
+                let first = dpi_stalls[0];
+                state.dpi_cooldowns[first.section] = now;
+                let stall_target = "stall:" + first.section + ":" + first.host + ":" + as_string(first.port);
+                system([ "sh", "-c", "/usr/bin/loghorizon dpi_auto_start " + shell_quote(stall_target) + " auto >/dev/null 2>&1 &" ]);
+                dpi_triggered = stall_target;
+                log_msg("Triggered real-time DPI recovery for " + first.section + " (" + first.host + ":" + as_string(first.port) + ")", "info");
             }
         }
 
@@ -1064,7 +1180,8 @@ function cmd_tick() {
             state: "tick_done",
             suspects: length(suspects),
             probed,
-            results
+            results,
+            dpi_triggered
         });
         return 0;
     });
@@ -1082,6 +1199,7 @@ if (sourcepath(1) != null && sourcepath(1) != "") {
         host_is_excluded,
         choose_rule_entry,
         collect_stall_suspects,
+        check_dpi_section_stalls,
         ruleset_payload,
         install
     };

@@ -679,7 +679,11 @@ function cron_refresh_plan_rows(settings, sections, bin, list_marker, subscripti
             maintenance = true;
     if (maintenance)
         push(rows, "timed_rules\t* * * * * " + as_string(bin) + " timed_rules_tick >/dev/null 2>&1 " + as_string(list_marker));
-    if (bool_option(settings, "smart_detect_enabled", false))
+    let has_dpi_auto_tick = false;
+    for (let row in sections)
+        if (bool_option(row, "enabled", true) && option(row, "action", "") == "zapret" && bool_option(row, "dpi_autotune", false))
+            has_dpi_auto_tick = true;
+    if (bool_option(settings, "smart_detect_enabled", false) || has_dpi_auto_tick)
         push(rows, "smart_detect\t* * * * * " + as_string(bin) + " smart_detect_tick >/dev/null 2>&1 " + as_string(list_marker));
     if (lc(trim(option(settings, "self_heal_mode", "observe"))) == "safe_auto")
         push(rows, "self_heal\t* * * * * " + as_string(bin) + " self_heal_tick >/dev/null 2>&1 " + as_string(list_marker));

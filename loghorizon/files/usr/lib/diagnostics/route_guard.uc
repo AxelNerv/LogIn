@@ -195,8 +195,66 @@ function analyze_sections(raw_sections) {
             cidrs: section_cidrs(sec),
             communities: connections.community_lists(sec),
             domain_ip_lists: list_option(sec, "domain_ip_lists"),
-            nfqws_opt: as_string(option(sec, "nfqws_opt", ""))
+            nfqws_opt: as_string(option(sec, "nfqws_opt", "")),
+            dpi_prefer_over_vpn: bool_option(sec, "dpi_prefer_over_vpn", false),
+            dpi_fallback_to_vpn: bool_option(sec, "dpi_fallback_to_vpn", false)
         });
+    }
+
+    let has_dpi_pref = false;
+    for (let s in sections) {
+        if (s.dpi_prefer_over_vpn) {
+            has_dpi_pref = true;
+            break;
+        }
+    }
+    if (has_dpi_pref) {
+        let prefer_dpi = [];
+        let fallback_dpi = [];
+        let rest = [];
+        for (let s in sections) {
+            let is_dpi = (s.action == "zapret" || s.action == "zapret2" || s.action == "byedpi");
+            if (is_dpi && s.dpi_prefer_over_vpn) {
+                if (s.dpi_fallback_to_vpn)
+                    push(fallback_dpi, s);
+                else
+                    push(prefer_dpi, s);
+            }
+            else {
+                push(rest, s);
+            }
+        }
+        let first_vpn = -1;
+        let last_vpn = -1;
+        for (let i = 0; i < length(rest); i++) {
+            let act = rest[i].action;
+            if (act == "connection" || act == "proxy" || act == "outbound" || act == "vpn") {
+                if (first_vpn < 0)
+                    first_vpn = i;
+                last_vpn = i;
+            }
+        }
+        let ordered = [];
+        if (first_vpn < 0) {
+            for (let s in prefer_dpi)
+                push(ordered, s);
+            for (let s in rest)
+                push(ordered, s);
+            for (let s in fallback_dpi)
+                push(ordered, s);
+        }
+        else {
+            for (let i = 0; i < length(rest); i++) {
+                if (i == first_vpn)
+                    for (let s in prefer_dpi)
+                        push(ordered, s);
+                push(ordered, rest[i]);
+                if (i == last_vpn)
+                    for (let s in fallback_dpi)
+                        push(ordered, s);
+            }
+        }
+        sections = ordered;
     }
 
     let findings = [];
@@ -277,13 +335,16 @@ function analyze_sections(raw_sections) {
             }
 
             // 5. Conflicting duplicate community list
-            for (let com in up.communities) {
-                if (index(lo.communities, com) >= 0) {
-                    add_finding(
-                        "duplicate_community_list", "warning", lo.name, up.name, com,
-                        "Список «" + com + "» в «" + lo.label + "» перекрыт тем же списком в «" + up.label + "» выше.",
-                        "Built-in list '" + com + "' in '" + lo.label + "' is shadowed by the same list in '" + up.label + "' above."
-                    );
+            let lo_is_vpn = (lo.action == "connection" || lo.action == "proxy" || lo.action == "outbound" || lo.action == "vpn");
+            if (!(up.dpi_prefer_over_vpn && !up.dpi_fallback_to_vpn && lo_is_vpn)) {
+                for (let com in up.communities) {
+                    if (index(lo.communities, com) >= 0) {
+                        add_finding(
+                            "duplicate_community_list", "warning", lo.name, up.name, com,
+                            "Список «" + com + "» в «" + lo.label + "» перекрыт тем же списком в «" + up.label + "» выше.",
+                            "Built-in list '" + com + "' in '" + lo.label + "' is shadowed by the same list in '" + up.label + "' above."
+                        );
+                    }
                 }
             }
         }

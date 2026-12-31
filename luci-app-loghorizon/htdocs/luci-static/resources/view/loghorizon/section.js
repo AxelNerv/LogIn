@@ -4337,23 +4337,30 @@ function getActionOptionLabel(action) {
   }
 }
 
+function isUdpOnlyNfqwsSection(section_id) {
+  if (section_id === "discord_voice") return true;
+  const raw = String(uci.get(UCI_PACKAGE, section_id, "nfqws_opt") || "");
+  return raw.includes("--filter-udp") && !raw.includes("--filter-tcp");
+}
+
 function getRuleActionDisplayValue(section_id) {
   const action = getRuleResolvedAction(section_id);
 
   if (action === "zapret") {
+    if (isUdpOnlyNfqwsSection(section_id)) {
+      return "Zapret · UDP";
+    }
     const autoOn = uci.get(UCI_PACKAGE, section_id, "dpi_autotune") === "1";
+    const preferDpi = uci.get(UCI_PACKAGE, section_id, "dpi_prefer_over_vpn") === "1";
+    const fallbackVpn = uci.get(UCI_PACKAGE, section_id, "dpi_fallback_to_vpn") === "1";
     const info = dpiAutoSectionsState && dpiAutoSectionsState[section_id];
     const winner = info && info.winner ? `${info.winner}` : "";
-    if (autoOn && winner) {
-      return `Zapret (${_("Auto")}: ${winner})`;
-    }
-    if (autoOn) {
-      return `Zapret (${_("Auto")})`;
-    }
-    if (winner && info && info.applied) {
-      return `Zapret (${winner})`;
-    }
-    return "Zapret";
+    const parts = [];
+    if (autoOn && winner) parts.push(`${_("Auto")}: ${winner}`);
+    else if (autoOn) parts.push(_("Auto"));
+    else if (winner && info && info.applied) parts.push(winner);
+    if (preferDpi) parts.push(fallbackVpn ? "→ VPN" : "DPI > VPN");
+    return parts.length ? `Zapret (${parts.join(" · ")})` : "Zapret";
   }
 
   if (action === "zapret2") {
@@ -4370,18 +4377,34 @@ function getRuleActionDisplayValue(section_id) {
 function getRuleActionDisplayMarkup(section_id) {
   const action = getRuleResolvedAction(section_id);
   if (action === "zapret") {
-    const autoOn = uci.get(UCI_PACKAGE, section_id, "dpi_autotune") === "1";
-    const info = dpiAutoSectionsState && dpiAutoSectionsState[section_id];
-    const winner = info && info.winner ? `${info.winner}` : "";
-    if (autoOn || (winner && info && info.applied)) {
-      const badgeText = autoOn
-        ? winner
-          ? `${_("Auto")}: ${winner}`
-          : _("Auto-tune")
-        : winner;
+    if (isUdpOnlyNfqwsSection(section_id)) {
       return E("span", { class: "lh-action-cell" }, [
         E("span", {}, "Zapret"),
-        E("span", { class: "lh-dpi-auto-badge" }, badgeText),
+        E("span", { class: "lh-dpi-auto-badge" }, "UDP"),
+      ]);
+    }
+    const autoOn = uci.get(UCI_PACKAGE, section_id, "dpi_autotune") === "1";
+    const preferDpi = uci.get(UCI_PACKAGE, section_id, "dpi_prefer_over_vpn") === "1";
+    const fallbackVpn = uci.get(UCI_PACKAGE, section_id, "dpi_fallback_to_vpn") === "1";
+    const info = dpiAutoSectionsState && dpiAutoSectionsState[section_id];
+    const winner = info && info.winner ? `${info.winner}` : "";
+    const badges = [];
+    if (autoOn || (winner && info && info.applied)) {
+      badges.push(
+        autoOn
+          ? winner
+            ? `${_("Auto")}: ${winner}`
+            : _("Auto-tune")
+          : winner,
+      );
+    }
+    if (preferDpi) {
+      badges.push(fallbackVpn ? "Fallback → VPN" : "DPI > VPN");
+    }
+    if (badges.length) {
+      return E("span", { class: "lh-action-cell" }, [
+        E("span", {}, "Zapret"),
+        ...badges.map((b) => E("span", { class: "lh-dpi-auto-badge" }, b)),
       ]);
     }
   }
@@ -4413,12 +4436,15 @@ function addProviderVisibilityNote(section, key, actions, summary, details) {
     form.DummyValue,
     `_provider_visibility_${key}`,
     _("Provider visibility"),
-    details,
   );
   actions.forEach((action) => option.depends("action", action));
   option.modalonly = true;
+  option.rawhtml = true;
   option.cfgvalue = function () {
-    return summary;
+    return E("details", { class: "lh-compact-note" }, [
+      E("summary", {}, summary),
+      E("div", { class: "lh-compact-note__body" }, details),
+    ]);
   };
 }
 
@@ -6065,6 +6091,22 @@ function createSectionContent(section) {
       refreshDpiPresetOption(sectionId, "zapret", this.section).catch(() => {});
     }
   };
+
+  o = section.taboption(
+    "settings",
+    form.Flag,
+    "dpi_prefer_over_vpn",
+    _("Prefer DPI over VPN"),
+    _(
+      "When enabled, routes this DPI section above VPN rules while DPI works, and falls back to VPN only if all DPI profiles fail while WAN is up.",
+    ),
+  );
+  o.depends("action", "zapret");
+  o.depends("action", "zapret2");
+  o.depends("action", "byedpi");
+  o.default = "0";
+  o.rmempty = true;
+  o.modalonly = true;
 
   o = section.taboption(
     "settings",

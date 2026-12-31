@@ -20,7 +20,8 @@ local file=assert(io.open(arg[1] or "loghorizon/files/usr/lib/diagnostics/dpi_au
 local source=file:read("*a")
 file:close()
 local prefix=assert(source:match("^(.-)local function queue_ok"))
-local test=assert(loadstring(prefix.."\nreturn {public=public,parse=parse_response,rank=rank,summarize=summarize,rtc=select_rtc,classify_fail=classify_probe_failure,scan_discord=scan_discord_connections,scan_youtube=scan_youtube_connections,block_matches_port=block_matches_port,merge_nfqws_block=merge_nfqws_block}"))()
+local vt_src=assert(source:match("(local function valid_target%(target%).-\nend)\n"))
+local test=assert(loadstring(prefix.."\n"..vt_src.."\nreturn {public=public,parse=parse_response,rank=rank,summarize=summarize,rtc=select_rtc,classify_fail=classify_probe_failure,scan_discord=scan_discord_connections,scan_youtube=scan_youtube_connections,scan_telegram=scan_telegram_connections,block_matches_port=block_matches_port,merge_nfqws_block=merge_nfqws_block,valid_target=valid_target}"))()
 local function connection(name,port,network,chain)
     return {metadata={host=name,destinationPort=port,network=network or "tcp"},chains={chain or "discord-out"}}
 end
@@ -132,8 +133,30 @@ local merged = test.merge_nfqws_block(orig_opt, 443, "--filter-tcp=443 --dpi-des
 assert(merged:find("--filter-tcp=80 --dpi-desync=fake", 1, true))
 assert(merged:find("--filter-tcp=80,443,5222 --filter-l7=unknown", 1, true))
 assert(merged:find("--filter-udp=19294-19344,50000-65535", 1, true))
-assert(merged:find("--filter-tcp=443 --dpi-desync=multisplit --dpi-desync-split-pos=1", 1, true))
+assert(merged:find("--filter-tcp=443 --filter-l7=tls --dpi-desync=multisplit --dpi-desync-split-pos=1", 1, true))
 assert(not merged:find("--filter-tcp=80,443 ", 1, true))
+
+-- Telegram FullAuto scanner, HTTP parsing, --filter-l7=tls merge protection, and stall: target validation
+local tg_conns = { connections = {
+    connection("zws5.web.telegram.org", "443", "tcp", "telegram-out"),
+    connection("web.telegram.org", "443", "tcp", "telegram-out"),
+    { metadata = { host = "", destinationPort = "5222", network = "tcp" }, chains = { "telegram-out" } },
+    { metadata = { host = "", destinationPort = "1400", network = "udp" }, chains = { "telegram-out" } },
+}}
+local tscan = test.scan_telegram(tg_conns, "telegram")
+assert(tscan.web_host == "web.telegram.org" and tscan.web_hosts[2] == "zws5.web.telegram.org")
+assert(tscan.mtproto_flows == 1 and tscan.voice_udp_flows == 1 and tscan.total_flows == 4)
+assert(test.parse("telegram", "HTTP/1.1 200 OK\r\n\r\n" .. string.rep("T", 600)) == "ok")
+assert(test.parse("telegram", "HTTP/1.1 302 Found\r\n\r\n") == "ok")
+assert(test.parse("telegram", "HTTP/1.1 502 Bad Gateway\r\n\r\n") == "http")
+local tg_preset = "--filter-tcp=80 --filter-l7=http --dpi-desync=fake --new --filter-tcp=443 --filter-l7=tls --dpi-desync=fake,multisplit --new --filter-tcp=80,443,5222 --filter-l7=unknown --dpi-desync=multisplit --dpi-desync-any-protocol=1"
+local tg_merged = test.merge_nfqws_block(tg_preset, 443, "--filter-tcp=443 --dpi-desync=fake,hostfakesplit")
+assert(tg_merged:find("--filter-tcp=443 --filter-l7=tls --dpi-desync=fake,hostfakesplit", 1, true))
+assert(tg_merged:find("--filter-tcp=80,443,5222 --filter-l7=unknown", 1, true))
+assert(test.valid_target("telegram") == true)
+assert(test.valid_target("stall:telegram:web.telegram.org:443") == true)
+assert(test.valid_target("stall:telegram:bad..host:443") == false)
+assert(test.valid_target("stall:telegram:web.telegram.org:99999") == false)
 
 -- Mixed TCP+UDP block must keep its UDP filter when TCP 443 is replaced
 local mixed = test.merge_nfqws_block("--filter-tcp=443 --filter-udp=443 --dpi-desync=fake", 443, "--filter-tcp=443 --dpi-desync=multisplit")

@@ -1136,6 +1136,12 @@ function cron_signature_body(settings, sections) {
     let body = signature_add_value("", "settings.update_interval", settings_update_interval(settings));
     if (bool_option_value(settings, "smart_detect_enabled", false) == "1")
         body = signature_add_value(body, "settings.smart_detect_enabled", "1");
+    let has_dpi_auto = false;
+    for (let row in sections)
+        if (bool_option(row, "enabled", true) && option(row, "action", "") == "zapret" && bool_option_value(row, "dpi_autotune", false) == "1")
+            has_dpi_auto = true;
+    if (has_dpi_auto)
+        body = signature_add_value(body, "settings.dpi_auto_tick", "1");
     for (let row in sections)
         if (option(row, "temporary_until", "") != "" && bool_option(row, "enabled", true))
             body = signature_add_value(body, "timed." + section_name(row), option(row, "temporary_until", ""));
@@ -1310,6 +1316,10 @@ function append_sing_box_rule_signature_body(body, section, sections) {
     if (action != "dns")
         body = signature_add_value(body, prefix + ".rule_set_with_subnets", connections.rule_sets_with_subnets_value(section));
     body = signature_add_value(body, prefix + ".domain_ip_lists", option(section, "domain_ip_lists", ""));
+    if (bool_option_value(section, "dpi_prefer_over_vpn", false) == "1")
+        body = signature_add_value(body, prefix + ".dpi_prefer_over_vpn", "1");
+    if (bool_option_value(section, "dpi_fallback_to_vpn", false) == "1")
+        body = signature_add_value(body, prefix + ".dpi_fallback_to_vpn", "1");
 
     return body;
 }

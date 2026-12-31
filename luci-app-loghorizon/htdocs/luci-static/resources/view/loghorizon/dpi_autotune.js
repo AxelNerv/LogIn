@@ -11,6 +11,10 @@ const labels = {
     "Discord · FullAuto (voice, video, screen, decorations)",
   ),
   youtube: t("YouTube · 443 (видео и CDN)", "YouTube · 443 (video & CDN)"),
+  telegram: t(
+    "Telegram · Web, CDN и MTProto",
+    "Telegram · Web, CDN & MTProto",
+  ),
   all_auto: t(
     "Все DPI-секции с автоподбором",
     "All DPI sections with auto-tune",
@@ -23,6 +27,8 @@ const labels = {
   rtc8443: "Discord RTC · 8443",
   gateway: "Discord Gateway · 443",
 };
+const primaryTargetIds = ["discord_full", "youtube", "telegram", "all_auto"];
+const manualTargetIds = ["rtc", "rtc2096", "rtc2053", "rtc2083", "rtc2087", "rtc8443", "gateway"];
 const modes = {
   auto: t("Авто · подбор и применение", "Auto · tune and apply"),
   once: t("Одна серия", "One round"),
@@ -238,6 +244,10 @@ const subsystemLabel = (sub) => {
     return t("Чат, аватары и украшения · TCP 443", "Chat, avatars & decorations · TCP 443");
   if (sub.name === "youtube_443")
     return t("YouTube Web + видео CDN · TCP 443", "YouTube Web + video CDN · TCP 443");
+  if (sub.name === "telegram_443")
+    return t("Telegram Web + CDN · TCP 443 (MTProto сохранён)", "Telegram Web + CDN · TCP 443 (MTProto preserved)");
+  if (sub.name && sub.name.startsWith("stall_"))
+    return t("Автовосстановление · ", "Real-time recovery · ") + sub.name.slice(6) + " · TCP " + (sub.port || 443);
   if (sub.name && sub.name.startsWith("rtc_"))
     return t("Голос / видео / экран · TCP ", "Voice / video / screen · TCP ") + sub.port;
   if (sub.section) return sub.section + " · TCP " + (sub.port || 443);
@@ -303,6 +313,17 @@ function renderReport(s, handlers) {
 
   const scannedEl = renderScanned(s.scanned);
   if (scannedEl) view.push(scannedEl);
+  if (s.realtime_recovery || s.stall_host) {
+    view.push(
+      E("div", { class: "la-chips" }, [
+        chip(
+          t("Восстановление в реальном времени: ", "Real-time recovery: ") +
+            (s.stall_host || s.section || ""),
+          "warn",
+        ),
+      ]),
+    );
+  }
 
   if (s.applied) {
     view.push(
@@ -765,7 +786,14 @@ function makeEndurance(onApplyStrategy) {
 function makePanel() {
   const options = (obj) =>
     Object.keys(obj).map((id) => E("option", { value: id }, [obj[id]]));
-  const target = E("select", {}, options(labels));
+  const target = E("select", {}, [
+    ...primaryTargetIds.map((id) => E("option", { value: id }, [labels[id]])),
+    E(
+      "optgroup",
+      { label: t("Ручной выбор портов Discord", "Manual Discord ports") },
+      manualTargetIds.map((id) => E("option", { value: id }, [labels[id]])),
+    ),
+  ]);
   const mode = E("select", {}, options(modes));
   const run = E(
     "button",
@@ -791,8 +819,8 @@ function makePanel() {
     line(
       "la-note",
       t(
-        "Сканирует живые соединения, изолированно сравнивает стратегии и при включённом Авто-режиме обновляет секцию без разрыва активных звонков и VPN.",
-        "Scans live connections, compares strategies in isolation, and updates sections in Auto mode without dropping active calls or VPN.",
+        "Изолированное сравнение стратегий без разрыва активных звонков и VPN.",
+        "Isolated strategy comparison without dropping active calls or VPN.",
       ),
     ),
     E("div", { class: "la-tools" }, [
@@ -930,7 +958,9 @@ function makePanel() {
             ? "discord_full"
             : sec.id === "youtube"
               ? "youtube"
-              : "section:" + sec.id;
+              : sec.id === "telegram"
+                ? "telegram"
+                : "section:" + sec.id;
         const buttons = [];
         if (canWrite) {
           buttons.push(
@@ -1012,9 +1042,14 @@ function makePanel() {
           )
         : target.value === "youtube"
           ? t(
-              "Проверяет www.youtube.com и живые видео-узлы CDN (googlevideo.com / ytimg.com) на залипание 16 КБ и скорость, и автоматически обновляет секцию YouTube.",
-              "Checks www.youtube.com and live video CDN nodes (googlevideo.com / ytimg.com) for 16 KB stalls and speed, and automatically updates the YouTube section.",
+              "Проверяет www.youtube.com и CDN (googlevideo.com / ytimg.com) на залипание 16 КБ и скорость.",
+              "Checks www.youtube.com and CDN (googlevideo.com / ytimg.com) for 16 KB stalls and speed.",
             )
+          : target.value === "telegram"
+            ? t(
+                "Проверяет Telegram Web/CDN (TCP 443), сохраняя блок MTProto (--filter-l7=unknown) и голос UDP.",
+                "Checks Telegram Web/CDN (TCP 443) while preserving MTProto (--filter-l7=unknown) and voice UDP.",
+              )
           : target.value === "all_auto"
             ? t(
                 "По очереди проверяет все включённые секции Zapret с опцией «Автоподбор DPI» (Discord, YouTube и др.) и применяет рабочие стратегии.",

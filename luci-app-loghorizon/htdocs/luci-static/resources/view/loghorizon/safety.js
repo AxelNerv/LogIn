@@ -221,8 +221,8 @@ function recovery() {
     E("h3", {}, title),
     note(
       t(
-        "Проба затрагивает все отложенные изменения logIn. Если связь пропадёт, дождитесь автоматического отката.",
-        "Trial includes all pending logIn changes. If disconnected, wait for automatic rollback.",
+        "Тест всех правок logIn с автооткатом, если связь пропадёт.",
+        "Tests pending logIn changes with automatic rollback on disconnect.",
       ),
     ),
     controls,
@@ -396,8 +396,8 @@ function smartDetectCard() {
     summary,
     note(
       t(
-        "Отслеживает зависания на 12–36 КБ (ТСПУ на Cloudflare/CloudFront), сверяет напрямую и через выход, и добавляет домен на лету без перезапуска служб.",
-        "Detects 12–36 KB stalls (Cloudflare/CloudFront throttling), verifies direct vs proxy, and hot-reloads domains without restarting services.",
+        "Ловит 16 КБ-залипания и добавляет домен без перезапуска.",
+        "Detects 16 KB stalls and hot-reloads domains without restart.",
       ),
     ),
     E("label", { for: flag.id }, [flag, " " + t("Включить автодетектор 16 КБ", "Enable 16 KB auto-detector")]),
@@ -472,8 +472,8 @@ function dnsDoctorCard() {
     E("h3", {}, title),
     note(
       t(
-        "Разделяет сбой WAN, Bootstrap DNS, локального DNS, коллизии FakeIP и поломку VPN-туннеля — без изменения настроек.",
-        "Isolates WAN, Bootstrap DNS, local DNS, FakeIP collisions and VPN tunnel faults without changing settings.",
+        "Отделяет сбой WAN/DNS от поломки VPN-туннеля.",
+        "Separates WAN/DNS faults from VPN tunnel issues.",
       ),
     ),
     line([act(t("Проверить DNS vs VPN", "Run DNS vs VPN check"), runCheck, true)]),
@@ -529,8 +529,8 @@ function routeGuardCard() {
     E("h3", {}, title),
     note(
       t(
-        "Находит перекрытые домены, подсети, дубли встроенных списков и catch-all правила, которые перехватывают трафик выше других секций.",
-        "Detects shadowed domains, CIDRs, duplicate conflicting built-in lists, and catch-all rules above other sections.",
+        "Ищет перекрытые домены, подсети и конфликты порядка правил.",
+        "Detects shadowed domains, CIDRs and rule order conflicts.",
       ),
     ),
     line([act(t("Проверить правила", "Check rules"), runGuard, true)]),
@@ -597,8 +597,8 @@ function selfHealCard() {
     summary,
     note(
       t(
-        "Автоматически восстанавливает упавший sing-box, nftables и защиту Flow Offloading с паузами backoff (30с→15м), подавлением при падении WAN и жёстким лимитом 2 записи/час на NAND.",
-        "Automatically recovers crashed sing-box, nftables and Flow Offloading guard with backoff (30s→15m), WAN-down suppression, and a hard 2/hour NAND flash write cap.",
+        "Автовосстановление sing-box/nftables с лимитом записей на NAND.",
+        "Auto-recovers sing-box/nftables with a NAND write cap.",
       ),
     ),
     field(t("Режим самолечения", "Self-Heal mode"), modeSel),
@@ -609,6 +609,9 @@ function selfHealCard() {
 
 function render() {
   if (!L.hasViewPermission()) return E("div");
-  return E("div", { class: "lc-safety-grid" }, [dnsDoctorCard(), routeGuardCard(), smartDetectCard(), selfHealCard(), recovery()]);
+  return E("details", { class: "lc-advanced-drawer" }, [
+    E("summary", {}, t("Защита, автодетектор 16 КБ и диагностика", "Protection, 16 KB detector & diagnostics")),
+    E("div", { class: "lc-safety-grid" }, [dnsDoctorCard(), routeGuardCard(), smartDetectCard(), selfHealCard(), recovery()]),
+  ]);
 }
 return baseclass.extend({ render, trial, describeSmartDetect, describeDnsDoctor, describeRouteGuard, restoreNativeInternet });

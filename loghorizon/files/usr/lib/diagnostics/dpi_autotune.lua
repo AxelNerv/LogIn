@@ -18,7 +18,7 @@ local lib_dir = os.getenv("LOGHORIZON_LIB") or "/usr/lib/loghorizon"
 local targets = {
     auto=0, discord_full=0, all_auto=0,
     rtc=0, gateway=443, rtc2053=2053, rtc2083=2083, rtc2087=2087,
-    rtc2096=2096, rtc8443=8443, youtube=443
+    rtc2096=2096, rtc8443=8443, youtube=443, telegram=443
 }
 local endurance_targets = {
     auto=true, rtc=true, gateway=true,
@@ -271,6 +271,62 @@ local function scan_youtube_connections(data, section_name)
     }
 end
 
+-- Scan active Telegram flows (Web, media/CDN nodes, MTProto TCP, and Voice UDP).
+local function scan_telegram_connections(data, section_name)
+    local out_tag = (type(section_name) == "string" and section_name ~= "" and section_name or "telegram") .. "-out"
+    local web_seen, web_hosts = {}, {}
+    local mtproto_flows, voice_udp_flows, total_flows = 0, 0, 0
+    for _, conn in ipairs(type(data) == "table" and type(data.connections) == "table" and data.connections or {}) do
+        local m = type(conn) == "table" and conn.metadata or nil
+        if type(m) == "table" then
+            local in_tg = false
+            for _, tag in ipairs(conn.chains or {}) do
+                if tag == out_tag or tag == "telegram-out" then
+                    in_tg = true
+                    break
+                end
+            end
+            if in_tg then
+                total_flows = total_flows + 1
+                local net = tostring(m.network or ""):lower()
+                local dport = tonumber(m.destinationPort) or 0
+                local host = type(m.host) == "string" and m.host:lower() or ""
+                if net == "udp" then
+                    if dport == 1400 or dport == 596 or dport == 597 or dport == 598 or dport == 599 or dport == 32000 or dport >= 1024 then
+                        voice_udp_flows = voice_udp_flows + 1
+                    end
+                elseif net == "tcp" then
+                    if dport == 5222 or dport == 80 or (dport == 443 and host == "") then
+                        mtproto_flows = mtproto_flows + 1
+                    end
+                    if dport == 443 and safe_hostname(host) then
+                        if host == "web.telegram.org" or host:match("%.telegram%.org$") or
+                           host == "t.me" or host:match("%.t%.me$") or
+                           host:match("telegram%-cdn%.org$") or host:match("%.tdesktop%.com$") then
+                            if not web_seen[host] then
+                                web_seen[host] = true
+                                if host == "web.telegram.org" then
+                                    table.insert(web_hosts, 1, host)
+                                else
+                                    web_hosts[#web_hosts + 1] = host
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if #web_hosts == 0 then web_hosts[1] = "web.telegram.org" end
+    return {
+        web_host = web_hosts[1],
+        web_hosts = web_hosts,
+        mtproto_flows = mtproto_flows,
+        voice_udp_flows = voice_udp_flows,
+        total_flows = total_flows,
+    }
+end
+
 -- Normalize space-separated --filter-tcp <val> to --filter-tcp=<val>.
 local function normalize_filter_syntax(block)
     if type(block) ~= "string" then return "" end
@@ -339,36 +395,61 @@ end
 
 -- Merge a winning TCP port block into an existing multi-block nfqws_opt string
 -- while preserving untouched blocks (HTTP 80, QUIC UDP 443, Discord Voice UDP, L7 unknown, etc.).
+-- When an L7 unknown/mtproto block covers the same port (e.g. Telegram MTProto),
+-- inject --filter-l7=tls into the new TCP block so it never shadows MTProto packets.
 local function merge_nfqws_block(existing_opt, port, new_block)
-    new_block = trim(tostring(new_block or ""):gsub("%s+", " "))
+    new_block = trim(normalize_filter_syntax(tostring(new_block or "")):gsub("%s+", " "))
     if new_block == "" then return trim(existing_opt or "") end
     port = tonumber(port)
     local out = {}
     local replaced = false
+    local need_l7_tls = false
     local src = trim(existing_opt or "")
+    local parsed_blocks = {}
     if src ~= "" then
         for part in (src .. " --new "):gmatch("(.-) %-%-new ") do
             local block = trim(part:gsub("%s+", " "))
             if block ~= "" then
-                local is_l7_unknown = block:find("%-%-filter%-l7[=%s]unknown") ~= nil
-                if not is_l7_unknown and block_matches_port(block, port) then
-                    local remainder, _, removed_all = strip_port_from_tcp_filter(block, port)
-                    if removed_all then
-                        if not replaced then
-                            out[#out + 1] = new_block
-                            replaced = true
-                        end
-                    else
-                        out[#out + 1] = remainder
-                    end
-                else
-                    out[#out + 1] = block
+                parsed_blocks[#parsed_blocks + 1] = block
+                local is_l7_unknown = block:find("%-%-filter%-l7[=%s]unknown") ~= nil or
+                    block:find("%-%-filter%-l7[=%s]mtproto") ~= nil
+                if is_l7_unknown and block_matches_port(block, port) then
+                    need_l7_tls = true
                 end
             end
         end
     end
+    for _, block in ipairs(parsed_blocks) do
+        local is_l7_unknown = block:find("%-%-filter%-l7[=%s]unknown") ~= nil or
+            block:find("%-%-filter%-l7[=%s]mtproto") ~= nil
+        if not is_l7_unknown and block_matches_port(block, port) then
+            if block:find("%-%-filter%-l7[=%s]tls") ~= nil then
+                need_l7_tls = true
+            end
+            local remainder, _, removed_all = strip_port_from_tcp_filter(block, port)
+            if removed_all then
+                if not replaced then
+                    out[#out + 1] = new_block
+                    replaced = true
+                end
+            else
+                out[#out + 1] = remainder
+            end
+        else
+            out[#out + 1] = block
+        end
+    end
     if not replaced then
         out[#out + 1] = new_block
+    end
+    if need_l7_tls and new_block:find("%-%-filter%-l7[=%s]") == nil then
+        local tagged = new_block:gsub("(%-%-filter%-tcp=[%d,%-]+)", "%1 --filter-l7=tls", 1)
+        for i, b in ipairs(out) do
+            if b == new_block then
+                out[i] = tagged
+                break
+            end
+        end
     end
     return table.concat(out, " --new ")
 end
@@ -376,6 +457,7 @@ end
 local function target_host(target, port)
     if target=="gateway" then return "gateway.discord.gg",port end
     if target=="youtube" then return "www.youtube.com",port end
+    if target=="telegram" then return "web.telegram.org",port end
     local data = decode(run({cli,"clash_api","get_connections"}, "no_rtc", 2097152))
     return select_rtc(data,port)
 end
@@ -459,8 +541,12 @@ local function uci_get_opt(section, key)
     return ""
 end
 
+local function strip_l7_tls(block)
+    return trim(tostring(block or ""):gsub("%s*%-%-filter%-l7[=%s]tls", ""):gsub("%s+", " "))
+end
+
 local function profiles(target, port, section_override)
-    local section = section_override or (target=="youtube" and "youtube" or "discord")
+    local section = section_override or (target=="youtube" and "youtube" or (target=="telegram" and "telegram" or "discord"))
     check(uci_get_opt(section, "action")=="zapret","unsupported")
     local enabled = uci_get_opt(section, "enabled") ~= "0"
     local all = catalog(port)
@@ -468,12 +554,15 @@ local function profiles(target, port, section_override)
     local opt_str = effective_section_nfqws_opt(uci_get_opt(section, "nfqws_opt"))
     for part in (opt_str.." --new "):gmatch("(.-) %-%-new ") do
         local normalized = trim(part:gsub("%s+", " "))
-        if normalized:find("%-%-filter%-l7[=%s]unknown") == nil and block_matches_port(normalized, port) then
+        local is_l7_unknown = normalized:find("%-%-filter%-l7[=%s]unknown") ~= nil or
+            normalized:find("%-%-filter%-l7[=%s]mtproto") ~= nil
+        if not is_l7_unknown and block_matches_port(normalized, port) then
             local single_port_block = normalize_block_for_port(normalized, port)
             if nfqws_block_supported(single_port_block) then
                 saved_block = single_port_block
+                local cmp_block = strip_l7_tls(single_port_block)
                 for id, text in pairs(all) do
-                    if trim(text:gsub("%s+", " ")) == single_port_block then
+                    if strip_l7_tls(text) == cmp_block then
                         saved = id
                         break
                     end
@@ -487,7 +576,7 @@ local function profiles(target, port, section_override)
         end
     end
     local order
-    if port == 443 and (target == "youtube" or target == "https" or target == "discord_full") then
+    if port == 443 and (target == "youtube" or target == "telegram" or target == "https" or target == "discord_full") then
         order = {"video", "hostfakesplit", "overlap681", "two_splits", "disorder", "overlap768", "short"}
     else
         order = {"overlap681", "overlap768", "two_splits", "short", "video", "disorder"}
@@ -530,7 +619,7 @@ local function parse_response(target, data)
         if code >= 400 then return "http" end
         return
     end
-    if target=="https" or target=="cdn" or target=="youtube_cdn" then
+    if target=="https" or target=="cdn" or target=="youtube_cdn" or target=="telegram" then
         local code = tonumber(status)
         if not code then return "http" end
         if code >= 200 and code < 500 then
@@ -579,7 +668,7 @@ local function probe(target, host, port, ip, sport, uid, path_override)
     if target=="youtube" then
         -- Bypass EU/NL consent.youtube.com 302 redirect so full YouTube HTML (>20 KB) is returned.
         cmd[#cmd+1]="-H"; cmd[#cmd+1]="Cookie: SOCS=CAI"
-    elseif target~="https" and target~="cdn" and target~="youtube_cdn" and target~="youtube_cdn_bulk" then
+    elseif target~="https" and target~="cdn" and target~="youtube_cdn" and target~="youtube_cdn_bulk" and target~="telegram" then
         for _,header in ipairs({"Upgrade: websocket","Connection: Upgrade","Sec-WebSocket-Version: 13",
                 "Sec-WebSocket-Key: "..n.bin.b64encode(fs.readfile("/dev/urandom",16))}) do
             cmd[#cmd+1]="-H";cmd[#cmd+1]=header
@@ -589,6 +678,7 @@ local function probe(target, host, port, ip, sport, uid, path_override)
     local path = path_override
     if not path then
         if target=="youtube" then path="/"
+        elseif target=="telegram" then path="/"
         elseif target=="cdn" then path="/embed/avatars/0.png"
         elseif target=="youtube_cdn" then
             if tostring(host or ""):lower():match("%.googlevideo%.com$") then
@@ -833,6 +923,8 @@ local function list_zapret_sections()
                 label = (item.label and item.label ~= "") and item.label or sec,
                 enabled = item.enabled ~= "0",
                 dpi_autotune = item.dpi_autotune == "1",
+                dpi_prefer_over_vpn = item.dpi_prefer_over_vpn == "1",
+                dpi_fallback_to_vpn = item.dpi_fallback_to_vpn == "1",
                 nfqws_opt = item.nfqws_opt or "",
                 community_lists = item.community_lists or "",
                 domain = item.domain or "",
@@ -1330,6 +1422,7 @@ local function benchmark_discord_full(s, section_name, controller, pending_out)
             subsystems = s.subsystems,
         }, any_candidate and {} or { "recommended_strategy" })
     end
+    sync_dpi_vpn_override(section_name, s.winner ~= nil)
     return last_rtc_job or job443
 end
 
@@ -1399,6 +1492,220 @@ local function benchmark_youtube_full(s, section_name)
             subsystems = s.subsystems,
         }, is_cand and {} or { "recommended_strategy" })
     end
+    sync_dpi_vpn_override(section_name, res.winner ~= nil)
+    return job
+end
+
+local function wan_canary_ok()
+    local raw, rc = capture({"/usr/bin/curl", "-q", "-sS", "--noproxy", "*", "--connect-timeout", "2", "-m", "3", "-o", "/dev/null", "-w", "%{http_code}", "https://connectivitycheck.gstatic.com/generate_204"}, 4, 256)
+    local code = trim(raw or "")
+    return rc == 0 and (code == "204" or code == "200")
+end
+
+-- Toggle dpi_fallback_to_vpn when a DPI section has dpi_prefer_over_vpn='1'.
+-- When DPI works, clear fallback so DPI overrides VPN.
+-- When all DPI profiles fail while WAN is reachable, flip fallback='1' so VPN catches traffic.
+local function sync_dpi_vpn_override(section_name, dpi_working)
+    if type(section_name) ~= "string" or not section_name:match("^[A-Za-z0-9_%-]+$") then return false end
+    if uci_get(section_name, "dpi_prefer_over_vpn") ~= "1" then return false end
+    local current_fb = uci_get(section_name, "dpi_fallback_to_vpn") == "1"
+    local next_fb = nil
+    if dpi_working and current_fb then
+        next_fb = "0"
+    elseif (not dpi_working) and (not current_fb) then
+        if not wan_canary_ok() then return false end
+        next_fb = "1"
+    end
+    if not next_fb then return false end
+    local _, src = capture({"/sbin/uci", "set", "loghorizon." .. section_name .. ".dpi_fallback_to_vpn=" .. next_fb}, 4, 1024)
+    local _, crc = capture({"/sbin/uci", "commit", "loghorizon"}, 4, 1024)
+    if src ~= 0 or crc ~= 0 then return false end
+    record_section_auto_state(section_name, {
+        dpi_fallback_to_vpn = (next_fb == "1"),
+        dpi_fallback_changed_at = os.time(),
+    })
+    -- Trigger reload in a detached child so routing order updates without blocking the tuner.
+    local pid = n.fork()
+    if pid == 0 then
+        n.setsid()
+        sink()
+        n.exec(cli, "reload")
+        os.exit(0)
+    end
+    return true
+end
+
+local function benchmark_telegram_full(s, section_name, pending_out)
+    section_name = section_name or "telegram"
+    local conn_data = nil
+    local ok_conn, raw_conn = pcall(run, {cli, "clash_api", "get_connections"}, "no_rtc", 2097152)
+    if ok_conn then conn_data = decode(raw_conn) end
+    local scan = scan_telegram_connections(conn_data, section_name)
+
+    s.section = section_name
+    s.port = 443
+    s.scanned = {
+        web = scan.web_host,
+        mtproto_flows = scan.mtproto_flows,
+        voice_udp_flows = scan.voice_udp_flows,
+        total_flows = scan.total_flows,
+    }
+    s.subsystems = {}
+    local probe_specs = { { kind = "telegram", host = scan.web_host } }
+    if scan.web_hosts[2] and scan.web_hosts[2] ~= scan.web_host then
+        probe_specs[#probe_specs + 1] = { kind = "telegram", host = scan.web_hosts[2] }
+    end
+    s.total = #probe_specs * 3 * 3
+    s.done = 0
+    publish(s)
+
+    local raw_prev_opt = uci_get(section_name, "nfqws_opt")
+    local existing_opt = effective_section_nfqws_opt(raw_prev_opt)
+    local res, job = run_multi_job(s, section_name, 443, probe_specs, 3, "tg443")
+
+    s.rows = res.rows
+    s.winner = res.winner
+    s.decision = res.decision
+    s.profile = res.profile
+    local hosts = { scan.web_host }
+    if probe_specs[2] then hosts[2] = probe_specs[2].host end
+    s.subsystems = {{
+        name = "telegram_443",
+        port = 443,
+        hosts = hosts,
+        winner = res.winner,
+        decision = res.decision,
+        rows = res.rows,
+    }}
+
+    local is_cand = res.decision == "candidate" and res.profile ~= nil
+    local merged_opt = is_cand and merge_nfqws_block(existing_opt, 443, res.profile) or existing_opt
+    s.merged_strategy = is_cand and merged_opt or nil
+
+    local applied_now = false
+    if s.automatic and is_cand and s.section_enabled then
+        applied_now = apply_section_strategy(section_name, merged_opt, {
+            winner = res.winner,
+            target = "telegram",
+            scanned = s.scanned,
+            subsystems = s.subsystems,
+            expected_prev_opt = raw_prev_opt,
+        })
+    end
+    s.applied = applied_now
+    if not applied_now then
+        record_section_auto_state(section_name, {
+            winner = res.winner,
+            decision = res.decision,
+            recommended_strategy = is_cand and merged_opt or nil,
+            applied = false,
+            target = "telegram",
+            scanned = s.scanned,
+            subsystems = s.subsystems,
+        }, is_cand and {} or { "recommended_strategy" })
+    end
+    sync_dpi_vpn_override(section_name, res.winner ~= nil)
+    return job
+end
+
+local function benchmark_stall_target(s, section_name, host, port, pending_out)
+    check(not is_udp_only_section(section_name), "udp_only")
+    check(safe_hostname(host), "invalid")
+    port = tonumber(port) or 443
+    check(port >= 1 and port <= 65535, "invalid")
+    local kind = "https"
+    local hl = host:lower()
+    if hl:find("telegram", 1, true) or hl == "t.me" then kind = "telegram"
+    elseif hl:find("youtube", 1, true) then kind = "youtube" end
+
+    s.section = section_name
+    s.port = port
+    s.realtime_recovery = true
+    s.stall_host = host
+    s.stall_port = port
+    s.scanned = { host = host, port = port }
+    s.total = 2 * 3
+    s.done = 0
+    publish(s)
+
+    local raw_prev_opt = uci_get(section_name, "nfqws_opt")
+    local existing_opt = effective_section_nfqws_opt(raw_prev_opt)
+    local res, job = run_multi_job(s, section_name, port, {
+        { kind = kind, host = host },
+    }, 2, "stall_" .. section_name)
+
+    s.rows = res.rows
+    s.winner = res.winner
+    s.decision = res.decision
+    s.profile = res.profile
+    s.subsystems = {{
+        name = "stall_" .. section_name,
+        port = port,
+        hosts = { host },
+        winner = res.winner,
+        decision = res.decision,
+        rows = res.rows,
+    }}
+
+    local is_cand = res.decision == "candidate" and res.profile ~= nil
+    local merged_opt = is_cand and merge_nfqws_block(existing_opt, port, res.profile) or existing_opt
+    s.merged_strategy = is_cand and merged_opt or nil
+
+    local applied_now = false
+    local apply_deferred = false
+    if s.automatic and is_cand and s.section_enabled then
+        local conn_data = nil
+        local ok_c, raw_c = pcall(run, {cli, "clash_api", "get_connections"}, "no_rtc", 2097152)
+        if ok_c then conn_data = decode(raw_c) end
+        local cl = uci_get(section_name, "community_lists"):lower()
+        local is_discord = section_name == "discord" or list_has_token(cl, "discord")
+        local flows_busy = false
+        if is_discord then
+            if type(conn_data) ~= "table" then
+                flows_busy = true
+            else
+                local sc = scan_discord_connections(conn_data, section_name)
+                flows_busy = sc.voice_udp_flows > 0 or #sc.rtc_endpoints > 0
+            end
+        end
+        local apply_meta = {
+            winner = res.winner,
+            target = "stall:" .. section_name .. ":" .. host .. ":" .. tostring(port),
+            scanned = s.scanned,
+            subsystems = s.subsystems,
+            realtime_recovery = true,
+            stall_host = host,
+            expected_prev_opt = raw_prev_opt,
+        }
+        if not flows_busy then
+            applied_now = apply_section_strategy(section_name, merged_opt, apply_meta)
+        else
+            apply_deferred = true
+            s.apply_pending = true
+            if type(pending_out) == "table" then
+                pending_out.section = section_name
+                pending_out.strategy = merged_opt
+                pending_out.meta = apply_meta
+                pending_out.idle_since = nil
+            end
+        end
+    end
+    s.applied = applied_now
+    if not applied_now then
+        record_section_auto_state(section_name, {
+            winner = res.winner,
+            decision = res.decision,
+            recommended_strategy = is_cand and merged_opt or nil,
+            applied = false,
+            apply_pending = apply_deferred,
+            realtime_recovery = true,
+            stall_host = host,
+            target = "stall:" .. section_name .. ":" .. host .. ":" .. tostring(port),
+            scanned = s.scanned,
+            subsystems = s.subsystems,
+        }, is_cand and {} or { "recommended_strategy" })
+    end
+    sync_dpi_vpn_override(section_name, res.winner ~= nil)
     return job
 end
 
@@ -1413,6 +1720,9 @@ local function benchmark_generic_section(s, section_name, pending_out)
     end
     if section_name == "youtube" or list_has_token(cl, "youtube") then
         return benchmark_youtube_full(s, section_name)
+    end
+    if section_name == "telegram" or list_has_token(cl, "telegram") then
+        return benchmark_telegram_full(s, section_name, pending_out)
     end
     local host = detect_section_probe_host(section_name, conn_data)
     check(host, "no_host")
@@ -1464,6 +1774,7 @@ local function benchmark_generic_section(s, section_name, pending_out)
             subsystems = s.subsystems,
         }, is_cand and {} or { "recommended_strategy" })
     end
+    sync_dpi_vpn_override(section_name, res.winner ~= nil)
     return job
 end
 
@@ -1649,10 +1960,15 @@ local function session(s,controller)
 
         local success, why, job
         local next_pending = {}
+        local stall_sec, stall_host, stall_port = s.target:match("^stall:([A-Za-z0-9_%-]+):([A-Za-z0-9%.%-]+):(%d+)$")
         if s.target == "discord_full" then
             success, why = pcall(benchmark_discord_full, s, "discord", controller, next_pending)
         elseif s.target == "youtube" then
             success, why = pcall(benchmark_youtube_full, s, "youtube")
+        elseif s.target == "telegram" then
+            success, why = pcall(benchmark_telegram_full, s, "telegram", next_pending)
+        elseif stall_sec then
+            success, why = pcall(benchmark_stall_target, s, stall_sec, stall_host, tonumber(stall_port), next_pending)
         elseif s.target == "all_auto" then
             success, why = pcall(function()
                 local secs = list_zapret_sections()
@@ -1741,36 +2057,94 @@ local function session(s,controller)
             s.next_run=os.time()+remaining
             publish(s)
             local last_idle_poll = 0
+            local last_stall_scan = 0
+            local stall_tracker = {}
+            local stall_cooldown = {}
             for _=1,remaining do
                 check(not cancelled(s),"cancelled")
                 if controller and controller.tick(s) then publish(s) end
-                -- Poll Clash API every 15s while a deferred Discord call strategy waits for idle.
-                if pending_apply and (uptime() - last_idle_poll) >= 15 then
+                -- Poll Clash API every 15s for deferred Discord applies and real-time DPI stalls.
+                if (pending_apply or s.automatic) and (uptime() - last_idle_poll) >= 15 then
                     last_idle_poll = uptime()
                     local ok_c, raw_c = pcall(run, {cli, "clash_api", "get_connections"}, "no_rtc", 2097152)
                     local cdata = ok_c and decode(raw_c) or nil
                     if type(cdata) == "table" then
-                        local sc = scan_discord_connections(cdata, pending_apply.section)
-                        local busy = sc.voice_udp_flows > 0 or #sc.rtc_endpoints > 0
-                        if busy then
-                            pending_apply.idle_since = nil
-                        elseif not pending_apply.idle_since then
-                            pending_apply.idle_since = uptime()
-                        elseif (uptime() - pending_apply.idle_since) >= 30 then
-                            local ok_ap = apply_section_strategy(pending_apply.section, pending_apply.strategy, pending_apply.meta)
-                            if ok_ap then
-                                s.applied = true
-                                s.apply_pending = false
-                                pending_apply = nil
-                                publish(s)
-                            else
-                                -- Drop deferred apply if user edited UCI in the meantime or apply failed.
-                                s.apply_pending = false
-                                pending_apply = nil
+                        if pending_apply then
+                            local sc = scan_discord_connections(cdata, pending_apply.section)
+                            local busy = sc.voice_udp_flows > 0 or #sc.rtc_endpoints > 0
+                            if busy then
+                                pending_apply.idle_since = nil
+                            elseif not pending_apply.idle_since then
+                                pending_apply.idle_since = uptime()
+                            elseif (uptime() - pending_apply.idle_since) >= 30 then
+                                local ok_ap = apply_section_strategy(pending_apply.section, pending_apply.strategy, pending_apply.meta)
+                                if ok_ap then
+                                    s.applied = true
+                                    s.apply_pending = false
+                                    pending_apply = nil
+                                    publish(s)
+                                else
+                                    s.apply_pending = false
+                                    pending_apply = nil
+                                    publish(s)
+                                end
+                            end
+                        end
+                        if s.automatic and (uptime() - last_stall_scan) >= 15 then
+                            last_stall_scan = uptime()
+                            local secs = list_zapret_sections()
+                            local auto_by_tag = {}
+                            for _, sec in ipairs(secs) do
+                                if sec.enabled and sec.dpi_autotune and not is_udp_only_section(sec.id) then
+                                    auto_by_tag[sec.id .. "-out"] = sec.id
+                                end
+                            end
+                            local seen_ids = {}
+                            local found_stall = nil
+                            local tnow = uptime()
+                            for _, conn in ipairs(cdata.connections or {}) do
+                                local cid = conn.id
+                                local m = conn.metadata or {}
+                                if cid and tostring(m.network or ""):lower() == "tcp" and safe_hostname(m.host) then
+                                    local matched_sec = nil
+                                    for _, tag in ipairs(conn.chains or {}) do
+                                        if auto_by_tag[tag] then matched_sec = auto_by_tag[tag]; break end
+                                    end
+                                    if matched_sec then
+                                        seen_ids[cid] = true
+                                        local dl = tonumber(conn.download) or 0
+                                        local prev = stall_tracker[cid]
+                                        if not prev then
+                                            stall_tracker[cid] = { dl = dl, at = tnow, stuck = 0 }
+                                        elseif dl == prev.dl and dl <= 36864 then
+                                            prev.stuck = prev.stuck + 1
+                                            local cd = stall_cooldown[matched_sec] or 0
+                                            if not found_stall and prev.stuck >= 1 and (tnow - prev.at) >= 12 and (tnow - cd) >= 180 then
+                                                local dp = tonumber(m.destinationPort) or 443
+                                                if dp == 443 or dp == 2053 or dp == 2083 or dp == 2087 or dp == 2096 or dp == 8443 then
+                                                    found_stall = { section = matched_sec, host = m.host:lower(), port = dp }
+                                                end
+                                            end
+                                        else
+                                            prev.dl = dl; prev.at = tnow; prev.stuck = 0
+                                        end
+                                    end
+                                end
+                            end
+                            for cid in pairs(stall_tracker) do
+                                if not seen_ids[cid] then stall_tracker[cid] = nil end
+                            end
+                            if found_stall then
+                                stall_cooldown[found_stall.section] = tnow
+                                local ok_st = pcall(benchmark_stall_target, s, found_stall.section, found_stall.host, found_stall.port, next_pending)
+                                if ok_st and next_pending.section and next_pending.strategy then
+                                    pending_apply = next_pending
+                                end
+                                s.phase = "waiting"
                                 publish(s)
                             end
                         end
-                    else
+                    elseif pending_apply then
                         pending_apply.idle_since = nil
                     end
                 end
@@ -1792,7 +2166,13 @@ local function valid_target(target)
     if type(target) ~= "string" then return false end
     if targets[target] ~= nil then return true end
     local sec = target:match("^section:([A-Za-z0-9_%-]+)$")
-    return sec ~= nil
+    if sec ~= nil then return true end
+    local s_sec, s_host, s_port = target:match("^stall:([A-Za-z0-9_%-]+):([A-Za-z0-9%.%-]+):(%d+)$")
+    if s_sec and safe_hostname(s_host) then
+        local pn = tonumber(s_port)
+        return pn ~= nil and pn >= 1 and pn <= 65535
+    end
+    return false
 end
 local function start(target, mode)
     local automatic = mode == "auto"
@@ -1818,7 +2198,7 @@ local function start(target, mode)
     local lock=check(n.open(dir.."/lock","w","600"),"storage")
     check(lock:lock("tlock"),"busy")
     check(not running().running,"busy")
-    local use_switch = (not endurance) and automatic and target ~= "discord_full" and target ~= "youtube" and target ~= "all_auto" and target:sub(1, 8) ~= "section:"
+    local use_switch = (not endurance) and automatic and target ~= "discord_full" and target ~= "youtube" and target ~= "telegram" and target ~= "all_auto" and target:sub(1, 8) ~= "section:" and target:sub(1, 6) ~= "stall:"
     local controller = use_switch and new_controller() or nil
     local s={target=target,port=targets[target] or 443,phase="starting",running=true,started=os.time(),
         automatic=automatic,job=token(),history={},cycles=(mode=="watch" or automatic) and 0 or mode=="hour" and 4 or 1,cycle=1}

@@ -3083,6 +3083,67 @@ function reserve_section_outbound_tags(sections, taken) {
     }
 }
 
+function order_sections_for_routing(sections) {
+    let has_pref = false;
+    for (let s in sections) {
+        if (bool_option(s, "dpi_prefer_over_vpn", false)) {
+            has_pref = true;
+            break;
+        }
+    }
+    if (!has_pref)
+        return sections;
+
+    let prefer_dpi = [];
+    let fallback_dpi = [];
+    let rest = [];
+    for (let s in sections) {
+        let act = option(s, "action", "");
+        let is_dpi = (act == "zapret" || act == "zapret2" || act == "byedpi");
+        if (is_dpi && bool_option(s, "dpi_prefer_over_vpn", false)) {
+            if (bool_option(s, "dpi_fallback_to_vpn", false))
+                push(fallback_dpi, s);
+            else
+                push(prefer_dpi, s);
+        }
+        else {
+            push(rest, s);
+        }
+    }
+
+    let first_vpn = -1;
+    let last_vpn = -1;
+    for (let i = 0; i < length(rest); i++) {
+        if (connections.is_connections_action(option(rest[i], "action", ""))) {
+            if (first_vpn < 0)
+                first_vpn = i;
+            last_vpn = i;
+        }
+    }
+    if (first_vpn < 0) {
+        let merged = [];
+        for (let s in prefer_dpi)
+            push(merged, s);
+        for (let s in rest)
+            push(merged, s);
+        for (let s in fallback_dpi)
+            push(merged, s);
+        return merged;
+    }
+
+    let ordered = [];
+    for (let i = 0; i < length(rest); i++) {
+        if (i == first_vpn)
+            for (let s in prefer_dpi)
+                push(ordered, s);
+        push(ordered, rest[i]);
+        if (i == last_vpn)
+            for (let s in fallback_dpi)
+                push(ordered, s);
+    }
+    return ordered;
+}
+
 function add_route_for_section(config, section) {
     if (option(section, "action", "") == "dns")
         add_dns_action_rules_for_section(config, section);
@@ -3297,7 +3358,8 @@ function generate_config(output_path, service_address, mwan3_active, supports_xh
         add_outbound_for_section(config, section, taken, sections);
     add_service_route_rules(config, sections);
     add_clash_mode_profile_rules(config, settings, sections);
-    for (let section in sections)
+    let route_sections = order_sections_for_routing(sections);
+    for (let section in route_sections)
         add_route_for_section(config, section);
     if (bool_option(settings, "smart_detect_enabled", false) &&
         !require("routing.smart_detect").install(config, settings, sections, runtime_ruleset_folder))

@@ -418,6 +418,20 @@ async function test() {
   await button(root, "Создать секцию Discord FullAuto").fire("click");
   const discordPortsWrite = writes.find((w) => w && w.id === "discord" && w.name === "ports");
   assert.deepEqual(discordPortsWrite.value, ["443", "2053", "2083", "2087", "2096", "8443"]);
+  // Simple Mode Apply changes bar + quick Telegram DPI preset
+  root = await mount();
+  assert.ok(byId(root, "lc-apply-bar"));
+  assert.ok(button(root, "Применить изменения"));
+  writes.length = 0;
+  await button(root, "Создать секцию Telegram DPI").fire("click");
+  const tgAutoWrite = writes.find((w) => w && w.id === "telegram" && w.name === "dpi_autotune");
+  const tgPreferWrite = writes.find((w) => w && w.id === "telegram" && w.name === "dpi_prefer_over_vpn");
+  const tgListsWrite = writes.find((w) => w && w.id === "telegram" && w.name === "community_lists");
+  const tgOptWrite = writes.find((w) => w && w.id === "telegram" && w.name === "nfqws_opt");
+  assert.equal(tgAutoWrite.value, "1");
+  assert.equal(tgPreferWrite.value, "1");
+  assert.deepEqual(tgListsWrite.value, ["telegram"]);
+  assert.match(tgOptWrite.value, /--filter-l7=unknown/);
   console.log("LuCI control center DOM and save checks passed");
 }
 module.exports = {
